@@ -266,6 +266,16 @@ table.data tbody tr:hover td{background:var(--bg3);color:var(--text)}
 .badge-pending{background:rgba(234,179,8,.12);color:var(--pending)}
 .badge-purple{background:rgba(155,127,240,.1);color:var(--purple)}
 .badge-gray{background:rgba(107,115,138,.1);color:var(--text2)}
+/* Trade-detail top-bar chips that mirror a Log Trade option pill (same colour family as .opt-*) */
+.dm-chip{padding:1px 6px;border:1px solid transparent}
+.dm-chip-blue{background:rgba(77,127,255,.18);color:#4d7fff;border-color:rgba(77,127,255,.4)}
+.dm-chip-green{background:rgba(52,201,122,.18);color:#34c97a;border-color:rgba(52,201,122,.4)}
+.dm-chip-amber{background:rgba(232,160,48,.18);color:#e8a030;border-color:rgba(232,160,48,.4)}
+.dm-chip-purple{background:rgba(155,127,240,.18);color:#9b7ff0;border-color:rgba(155,127,240,.4)}
+.dm-chip-teal{background:rgba(52,210,200,.18);color:#34d8c8;border-color:rgba(52,210,200,.4)}
+.dm-chip-red{background:rgba(232,85,85,.18);color:#e85555;border-color:rgba(232,85,85,.4)}
+.dm-chip-pink{background:rgba(240,100,170,.18);color:#f064aa;border-color:rgba(240,100,170,.4)}
+.dm-chip-gray{background:rgba(107,115,138,.18);color:var(--text2);border-color:var(--border)}
 /* ── Calendar view: month/week/year grids, heatmap intensity classes, streak bar, day detail panel (page-calendar) ── */
 .cal-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap;overflow:visible}
 .cal-toolbar-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -938,6 +948,12 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .dm-hl-btn:hover{opacity:1;background:var(--bg3)}
 .dm-hl-btn.on{opacity:1;color:var(--amber);background:rgba(232,160,48,.12);border-color:rgba(232,160,48,.35)}
 .dm-cust-sec.off .dm-hl-btn{pointer-events:none}
+/* Two clearly separate groups in the drawer: Top bar chips / Fields in the modal. Each header sticks while its group scrolls. */
+.dm-cust-group-head{position:sticky;top:-8px;z-index:2;margin:18px -16px 6px;padding:9px 16px;background:var(--bg3);border-top:1px solid var(--border);border-bottom:1px solid var(--border);border-left:3px solid var(--accent);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dm-cust-body>.dm-cust-group:first-child>.dm-cust-group-head{margin-top:-8px;border-top:none}
+.dm-cust-group-title{font-size:12px;font-weight:700;color:var(--text)}
+.dm-cust-group-sub{font-size:11px;color:var(--text3);line-height:1.4;margin-top:2px}
+.dm-cust-group-note{font-size:11px;color:var(--text3);line-height:1.45;margin:2px 0 6px}
 /* ── Modal overlay: generic .modal-overlay/.modal-box wrapper reused by every modal in the app (theme modal, detail modal, etc.) ── */
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:none;align-items:center;justify-content:center;padding:16px}
 .modal-overlay.open{display:flex}
@@ -6823,11 +6839,11 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="dm-cust" id="dm-cust">
       <div class="dm-cust-panel">
         <div class="dm-cust-head">
-          <div><div class="dm-cust-title">Customize trade details</div><div class="dm-cust-sub">Untick what you don't need when reviewing. Click the marker beside a field to highlight it in yellow. Applies to every trade; fields with no data are already hidden.</div></div>
+          <div><div class="dm-cust-title">Customize trade details</div><div class="dm-cust-sub">Changes preview live; press Save to keep them. Applies to every trade.</div></div>
           <button class="btn btn-ghost btn-sm btn-icon" title="Close" onclick="dmCustClose()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
         <div class="dm-cust-body" id="dm-cust-body"></div>
-        <div class="dm-cust-foot"><button class="btn btn-ghost btn-sm" onclick="dmCustReset()">Show all</button><button class="btn btn-primary btn-sm" onclick="dmCustClose()">Done</button></div>
+        <div class="dm-cust-foot"><button class="btn btn-ghost btn-sm" onclick="dmCustReset()">Show all</button><span style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" onclick="dmCustClose()">Cancel</button><button class="btn btn-primary btn-sm" onclick="dmCustSave()">Save</button></span></div>
       </div>
     </div>
   </div>
@@ -15039,10 +15055,15 @@ async function openDetail(id,opts){
   var trade=await dbGet('trades',id);if(!trade)return;
   var _dC=tradeCcy(trade);
   var _dS=ccySym(_dC); // detail view shows this trade's own currency symbol
+  // If the customize drawer is open with unsaved changes (prev/next while customizing), keep that draft instead of re-reading saved prefs.
+  var _dmKeepDraft=!!(opts.keepNav&&_dmCustSnap),_dmDraftKeep={h:_dmHiddenPrefs,l:_dmHighlightPrefs,c:_dmTopChipPrefs};
   // Customize-fields preference (which detail fields/sections the user hid) — see dmApplyFieldPrefs().
   try{var _hp=await getSetting('dmHiddenFields',[]);_dmHiddenPrefs=Array.isArray(_hp)?_hp:[];}catch(e){_dmHiddenPrefs=[];}
   // Highlighted fields (yellow), picked in the customize drawer.
   try{var _hl=await getSetting('dmHighlightFields',null);_dmHighlightPrefs=Array.isArray(_hl)?_hl:DM_HIGHLIGHT_DEFAULT.slice();}catch(e){_dmHighlightPrefs=DM_HIGHLIGHT_DEFAULT.slice();}
+  // Top-bar chip selection (null = built-in defaults, i.e. exactly the chips that were always shown).
+  try{var _tc=await getSetting('dmTopChips',null);_dmTopChipPrefs=Array.isArray(_tc)?_tc:null;}catch(e){_dmTopChipPrefs=null;}
+  if(_dmKeepDraft){_dmHiddenPrefs=_dmDraftKeep.h;_dmHighlightPrefs=_dmDraftKeep.l;_dmTopChipPrefs=_dmDraftKeep.c;}
   if(!opts.keepNav){try{dmCustClose();}catch(e){}}
   var _dmSess=null;try{if(trade.sessionId)_dmSess=await dbGet('sessions',trade.sessionId);}catch(e){}
   var _pf=function(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:6});};
@@ -15068,15 +15089,41 @@ async function openDetail(id,opts){
   var _dmClItems=_clTemplateForDetail.reduce(function(a,s){return a.concat(s.items);},[]);
   var dmSetupScoreInfo=computeSetupScoreInfo(trade.checklist,_dmClItems);
   var dmSetupRatingHtml=dmSetupScoreInfo.name?'<span class="badge" style="display:inline-flex;align-items:center;'+srBadgeStyle(dmSetupScoreInfo.color)+'" title="Setup rating"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" style="margin-right:3px;vertical-align:-1px"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>'+escHtml(dmSetupScoreInfo.name)+'</span>':'';
-  document.getElementById('dm-badges').innerHTML=
-    (trade.skipped?'<span class="skipped-badge">⊘ Skipped</span>':'')+
-    (pendingTrade?'<span class="badge badge-amber">Pending</span>':'<span class="badge '+(win?'badge-green':(_dBE?'badge-amber':'badge-red'))+'">'+(win?'Win':(_dBE?'BE':'Loss'))+'</span>')+
-    '<span class="badge '+(trade.type==='Long'?'badge-green':'badge-red')+'">'+trade.type+'</span>'+
-    dmArrHtml+
-    '<span class="badge badge-gray" title="Account currency">'+_dC+'</span>'+
-    dmSetupRatingHtml+
-    (trade.strategy?'<span class="badge badge-gray">'+escHtml(trade.strategy)+'</span>':'')+
-    '<span class="stars">'+trade.rating+'</span>';
+  // Top-bar chips: each chip's HTML is built once here (same markup as before for the original
+  // chips) and dmRenderTopChips() picks which ones show, in catalog order — see DM_TOPCHIP_CATALOG.
+  var _dmPlN=parseFloat(trade.plDollar),_dmPpN=parseFloat(trade.plPct);
+  var _dmPlClr=win?'var(--green)':(_dBE?'var(--amber)':'var(--red)'); // same rule as plColor below (that var isn't assigned yet at this point)
+  var _dmDurTxt=(function(){var tot=trade.durationMin;if(!tot)return'';var d=Math.floor(tot/1440),h=Math.floor((tot%1440)/60),m=tot%60;return(d>0?d+'d ':'')+(h>0?h+'h ':'')+(m>0||(!d&&!h)?m+'m':'');})().trim();
+  var _dmMsChip=getMarketSession(trade.entryTime,trade.assetType);
+  var _dmErrs=tradeErrorList(trade);
+  _dmChipState.skipped=(trade.skipped?'<span class="skipped-badge">⊘ Skipped</span>':'');
+  _dmChipState.map={
+    status:(pendingTrade?'<span class="badge badge-amber">Pending</span>':'<span class="badge '+(win?'badge-green':(_dBE?'badge-amber':'badge-red'))+'">'+(win?'Win':(_dBE?'BE':'Loss'))+'</span>'),
+    direction:'<span class="badge '+(trade.type==='Long'?'badge-green':'badge-red')+'">'+trade.type+'</span>',
+    actualRR:dmArrHtml,
+    pl:((!pendingTrade&&isFinite(_dmPlN))?'<span class="badge badge-gray mono" style="color:'+_dmPlClr+'" title="Gross P/L">'+(_dmPlN<0?'-':'+')+_dS+Math.abs(_dmPlN).toFixed(2)+'</span>':''),
+    plPct:((!pendingTrade&&isFinite(_dmPpN))?'<span class="badge badge-gray mono" style="color:'+_dmPlClr+'" title="P/L %">'+(_dmPpN>0?'+':'')+_dmPpN.toFixed(2)+'%</span>':''),
+    targetRR:(trade.targetRR?'<span class="badge badge-gray mono" title="Target RR">Target '+escHtml(String(trade.targetRR))+'R</span>':''),
+    risk:(function(){var hR=trade.riskDollar!=null&&trade.riskDollar!=='',hP=trade.riskpct!=null&&trade.riskpct!=='';if(!hR&&!hP)return'';return'<span class="badge badge-gray mono" title="Risk">Risk '+(hR?_dS+escHtml(String(trade.riskDollar))+(hP?' ('+escHtml(String(trade.riskpct))+'%)':''):escHtml(String(trade.riskpct))+'%')+'</span>';})(),
+    ltf:(trade.ltf?_dmChip(trade.ltf,'LTF entry','f-ltf-val',trade.ltf):''),
+    model:(trade.model?_dmChip(trade.model,'Model','f-model-val',trade.model):''),
+    method:(trade.method?_dmChip('Entry: '+trade.method,'Entry method','f-method-val',trade.method):''),
+    exitCriteria:(trade.tpExitA?_dmChip('Exit: '+trade.tpExitA,'Exit criteria','tp-exit-a-val',trade.tpExitA):''),
+    slPlace:(trade.tpSlPlace?_dmChip('SL: '+trade.tpSlPlace,'SL placed at','tp-slplace-val',trade.tpSlPlace):''),
+    tpPlace:(trade.tpTpPlace?_dmChip('TP: '+trade.tpTpPlace,'TP placed at','tp-tpplace-val',trade.tpTpPlace):''),
+    slTrailing:(trade.tpTrail?_dmChip('SL trail: '+trade.tpTrail,'SL trailing','f-trail-val',trade.tpTrail):''),
+    tpChanged:(trade.tpTpChg?_dmChip('TP changed: '+trade.tpTpChg,'TP changed','f-tpchg-val',trade.tpTpChg):''),
+    assetType:(trade.assetType?'<span class="badge badge-gray" title="Asset type">'+escHtml(trade.assetType)+'</span>':''),
+    currency:'<span class="badge badge-gray" title="Account currency">'+_dC+'</span>',
+    setupRating:dmSetupRatingHtml,
+    strategy:(trade.strategy?'<span class="badge badge-gray">'+escHtml(trade.strategy)+'</span>':''),
+    duration:(_dmDurTxt?'<span class="badge badge-gray mono" title="Duration">'+escHtml(_dmDurTxt)+'</span>':''),
+    session:(_dmMsChip?'<span class="badge '+_dmMsChip.badge+'" title="Market session">'+escHtml(_dmMsChip.label)+'</span>':''),
+    entryDate:((trade.entryTime&&String(trade.entryTime).length>=10)?'<span class="badge badge-gray mono" title="Entry date">'+escHtml(String(trade.entryTime).slice(0,10))+'</span>':''),
+    errors:(_dmErrs.length?'<span class="badge badge-red" title="'+escHtml(_dmErrs.join(', '))+'">'+_dmErrs.length+(_dmErrs.length>1?' mistakes':' mistake')+'</span>':''),
+    stars:'<span class="stars">'+trade.rating+'</span>'
+  };
+  dmRenderTopChips();
   document.getElementById('dm-edit-btn').onclick=function(){editTrade(id)};
   // Prev/next navigation — reuse the ordered id list from the last history render,
   // unless this call came from dmNav itself (which already set the list/index).
@@ -15415,6 +15462,97 @@ var DM_FIELD_CATALOG=[
   {key:'lessons',title:'Lessons',fields:[['lessonMistakes','Mistakes'],['lessonLearned','Lessons learned'],['lessonWell','What went well']]},
   {key:'news',title:'News'}
 ];
+// ── Trade detail modal: top-bar chips ───────────────────────────────────────────────
+// Which chips show beside the trade title. Settings key 'dmTopChips' = array of enabled chip keys,
+// or null/absent = defaults (on:true below — exactly the chips the modal always showed).
+// Only short, selection-based or auto-calculated values are offered; long free-text fields are not.
+// A chip with no data on a given trade is simply skipped. The Skipped badge always shows.
+var _dmTopChipPrefs=null;
+// Snapshot (JSON) of the three saved prefs taken when the customize drawer opens. While it is set, changes are an
+// unsaved preview: Save writes them, anything else that closes the drawer restores this snapshot.
+var _dmCustSnap=null;
+var _dmChipState={skipped:'',map:{}};
+var DM_TOPCHIP_CATALOG=[
+  {key:'status',label:'Result (Win / Loss / BE)',on:true},
+  {key:'direction',label:'Direction (Long / Short)',on:true},
+  {key:'actualRR',label:'Actual RR',on:true},
+  {key:'pl',label:'Gross P/L ($)',on:false},
+  {key:'plPct',label:'P/L %',on:false},
+  {key:'targetRR',label:'Target RR',on:false},
+  {key:'risk',label:'Risk',on:false},
+  {key:'ltf',label:'LTF entry',on:true},
+  {key:'model',label:'Model',on:false},
+  {key:'method',label:'Entry method',on:false},
+  {key:'exitCriteria',label:'Exit criteria',on:false},
+  {key:'slPlace',label:'SL placed at',on:false},
+  {key:'tpPlace',label:'TP placed at',on:false},
+  {key:'slTrailing',label:'SL trailing',on:false},
+  {key:'tpChanged',label:'TP changed',on:false},
+  {key:'assetType',label:'Asset type',on:false},
+  {key:'currency',label:'Currency',on:true},
+  {key:'setupRating',label:'Setup rating',on:true},
+  {key:'strategy',label:'Strategy',on:true},
+  {key:'duration',label:'Duration',on:false},
+  {key:'session',label:'Market session',on:false},
+  {key:'entryDate',label:'Entry date',on:false},
+  {key:'errors',label:'Mistake count',on:false},
+  {key:'stars',label:'Star rating',on:true}
+];
+function _dmChipOnMap(){
+  var on={};
+  if(Array.isArray(_dmTopChipPrefs)){_dmTopChipPrefs.forEach(function(k){on[k]=1;});}
+  else{DM_TOPCHIP_CATALOG.forEach(function(c){if(c.on)on[c.key]=1;});}
+  return on;
+}
+// Colour family of the Log Trade option pill for this value (blue/green/amber/purple/teal/red/pink/gray),
+// read straight off the pill so the chip always matches what you picked when logging.
+function _dmOptClr(hiddenId,val){
+  try{
+    if(val===undefined||val===null||val==='')return '';
+    var ps=document.querySelectorAll('.opt-pill[onclick*="\''+hiddenId+'\'"]');
+    for(var i=0;i<ps.length;i++){
+      if(ps[i].getAttribute('data-val')===String(val)){
+        var m=/(?:^|\s)opt-(blue|green|amber|purple|teal|red|pink|gray)(?:\s|$)/.exec(ps[i].className);
+        return m?m[1]:'';
+      }
+    }
+  }catch(e){}
+  return '';
+}
+function _dmChip(text,title,hiddenId,val){
+  var c=_dmOptClr(hiddenId,val);
+  return '<span class="badge '+(c?'dm-chip dm-chip-'+c:'badge-gray')+'" title="'+escHtml(title)+'">'+escHtml(text)+'</span>';
+}
+function dmRenderTopChips(){
+  var el=document.getElementById('dm-badges');if(!el)return;
+  var on=_dmChipOnMap();
+  el.innerHTML=(_dmChipState.skipped||'')+DM_TOPCHIP_CATALOG.filter(function(c){return on[c.key];}).map(function(c){return (_dmChipState.map&&_dmChipState.map[c.key])||'';}).join('');
+}
+function _dmChipSectionHtml(){
+  var on=_dmChipOnMap();
+  return '<div class="dm-cust-group">'
+    +'<div class="dm-cust-group-head"><div><div class="dm-cust-group-title">Top bar</div><div class="dm-cust-group-sub">Chips shown beside the trade title</div></div>'
+    +'<button type="button" class="btn btn-ghost btn-sm" onclick="dmCustChipsReset()" title="Back to the default chips">Reset</button></div>'
+    +'<div class="dm-cust-sec"><div class="dm-cust-fields" style="padding-left:0">'+DM_TOPCHIP_CATALOG.map(function(c){
+      return '<div class="dm-cust-frow"><label class="dm-cust-row"><input type="checkbox" data-c="'+c.key+'"'+(on[c.key]?' checked':'')+' onchange="dmCustToggleChip(this)"><span>'+escHtml(c.label)+'</span></label></div>';
+    }).join('')+'</div></div></div>';
+}
+function _dmFieldsHeadHtml(){
+  return '<div class="dm-cust-group-head"><div><div class="dm-cust-group-title">Fields in the modal</div><div class="dm-cust-group-sub">Sections and fields in the panel below the title</div></div></div>'
+    +'<div class="dm-cust-group-note">Untick what you don\'t need when reviewing. Click the marker beside a field to highlight it in yellow. Fields with no data are already hidden.</div>';
+}
+function dmCustToggleChip(cb){
+  var k=cb.getAttribute('data-c');if(!k)return;
+  var on=_dmChipOnMap();
+  if(cb.checked)on[k]=1;else delete on[k];
+  _dmTopChipPrefs=DM_TOPCHIP_CATALOG.filter(function(c){return on[c.key];}).map(function(c){return c.key;});
+  try{dmRenderTopChips();}catch(e){console.warn('dmRenderTopChips failed',e);}
+}
+function dmCustChipsReset(){
+  _dmTopChipPrefs=null;
+  dmCustRender();
+  try{dmRenderTopChips();}catch(e){}
+}
 function dmApplyFieldPrefs(){
   var host=document.getElementById('dm-panel-left')||document.getElementById('dm-body');
   if(!host)return;
@@ -15459,7 +15597,7 @@ function dmCustRender(){
   var body=document.getElementById('dm-cust-body');if(!body)return;
   var hid={};(_dmHiddenPrefs||[]).forEach(function(k){hid[k]=1;});
   var hl={};(_dmHighlightPrefs||[]).forEach(function(k){hl[k]=1;});
-  body.innerHTML=DM_FIELD_CATALOG.map(function(sec){
+  body.innerHTML=_dmChipSectionHtml()+'<div class="dm-cust-group">'+_dmFieldsHeadHtml()+DM_FIELD_CATALOG.map(function(sec){
     var secOn=!hid['s.'+sec.key];
     var h='<div class="dm-cust-sec'+(secOn?'':' off')+'">'
       +'<label class="dm-cust-row dm-cust-sec-row"><input type="checkbox" data-k="s.'+sec.key+'"'+(secOn?' checked':'')+' onchange="dmCustToggle(this)"><span>'+escHtml(sec.title)+'</span></label>';
@@ -15473,7 +15611,7 @@ function dmCustRender(){
       }).join('')+'</div>';
     }
     return h+'</div>';
-  }).join('');
+  }).join('')+'</div>';
 }
 function dmCustToggle(cb){
   var k=cb.getAttribute('data-k');if(!k)return;
@@ -15481,7 +15619,6 @@ function dmCustToggle(cb){
   if(!cb.checked)set.push(k);
   _dmHiddenPrefs=set;
   if(k.indexOf('s.')===0){var secEl=cb.closest('.dm-cust-sec');if(secEl)secEl.classList.toggle('off',!cb.checked);}
-  Promise.resolve(setSetting('dmHiddenFields',set.slice())).then(function(){ghAutoSyncConfig();}).catch(function(){});
   try{dmApplyFieldPrefs();}catch(e){console.warn('dmApplyFieldPrefs failed',e);}
 }
 function dmCustToggleHl(btn){
@@ -15493,29 +15630,49 @@ function dmCustToggleHl(btn){
   btn.classList.toggle('on',on);
   btn.setAttribute('aria-pressed',on?'true':'false');
   btn.title=on?'Remove highlight':'Highlight in yellow';
-  Promise.resolve(setSetting('dmHighlightFields',set.slice())).then(function(){ghAutoSyncConfig();}).catch(function(){});
   try{dmApplyFieldPrefs();}catch(e){console.warn('dmApplyFieldPrefs failed',e);}
 }
 function dmCustReset(){
   _dmHiddenPrefs=[];
-  Promise.resolve(setSetting('dmHiddenFields',[])).then(function(){ghAutoSyncConfig();}).catch(function(){});
   dmCustRender();
   try{dmApplyFieldPrefs();}catch(e){}
 }
 function dmCustOpen(){
   var el=document.getElementById('dm-cust');if(!el)return;
   if(el.classList.contains('open')){dmCustClose();return;}
+  _dmCustSnap=JSON.stringify([_dmHiddenPrefs,_dmHighlightPrefs,_dmTopChipPrefs]);
   dmCustRender();
   el.classList.add('open');
   var b=document.getElementById('dm-cust-btn');if(b)b.classList.add('active');
 }
+function dmCustSave(){
+  var sn=null;try{sn=JSON.parse(_dmCustSnap||'null');}catch(e){}
+  var keys=['dmHiddenFields','dmHighlightFields','dmTopChips'];
+  var cur=[_dmHiddenPrefs,_dmHighlightPrefs,_dmTopChipPrefs];
+  var jobs=[];
+  keys.forEach(function(k,i){
+    if(!sn||JSON.stringify(cur[i])!==JSON.stringify(sn[i]))jobs.push(Promise.resolve(setSetting(k,Array.isArray(cur[i])?cur[i].slice():cur[i])));
+  });
+  _dmCustSnap=null; // committed — closing must not revert
+  dmCustClose();
+  if(!jobs.length)return;
+  Promise.all(jobs).then(function(){ghAutoSyncConfig();toast('Detail view saved ✓','ok');}).catch(function(){toast('Could not save detail view settings','err');});
+}
 function dmCustClose(){
+  // Closing without Save = discard: put back what was saved when the drawer opened.
+  if(_dmCustSnap){
+    try{var _sn=JSON.parse(_dmCustSnap);_dmHiddenPrefs=_sn[0]||[];_dmHighlightPrefs=_sn[1]||[];_dmTopChipPrefs=Array.isArray(_sn[2])?_sn[2]:null;}catch(e){}
+    _dmCustSnap=null;
+    try{dmApplyFieldPrefs();}catch(e){}
+    try{dmRenderTopChips();}catch(e){}
+  }
   var el=document.getElementById('dm-cust');if(el)el.classList.remove('open');
   var b=document.getElementById('dm-cust-btn');if(b)b.classList.remove('active');
 }
 function closeDetail(e){
   if(e&&e.target!==document.getElementById('detail-overlay'))return;
   var overlay=document.getElementById('detail-overlay');
+  try{dmCustClose();}catch(e){} // discards any unsaved customize-drawer changes
   overlay.classList.remove('open');
   if(_dmReviewModeActive){
     overlay.classList.remove('review-mode');
