@@ -3718,9 +3718,12 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
     <div class="page" id="page-checklist-editor">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
         <div><div style="font-size:15px;font-weight:600">Checklist editor</div><div style="font-size:12px;color:var(--text3);margin-top:2px">Edit items globally · Drag blocks to reorder · Drag items to move within or across blocks — auto-reflects in trade logs</div></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-ghost btn-sm" onclick="repairChecklistRenames()" title="Fix trades that still use an old checklist item name">Repair renamed items</button>
         <button class="btn btn-primary" onclick="saveChecklistEditor()">
           <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save checklist
         </button>
+        </div>
       </div>
       <div id="cl-unsaved-banner" style="display:none;background:rgba(232,160,48,.1);border:1px solid rgba(232,160,48,.35);border-radius:var(--radius);padding:7px 12px;margin-bottom:12px;font-size:11px;color:var(--amber);display:none;align-items:center;gap:8px">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -8617,6 +8620,70 @@ async function saveChecklistEditor(){
   if(synced)msg+=' — synced '+synced+' trade'+(synced>1?'s':'');
   toast(msg,'ok');
   ghAutoSyncConfig();
+  if(synced)ghAutoSync(); // the rename cascade rewrote trades — config push alone never sent them to tj_data.json
+}
+// One-time repair for trades whose checklist still holds an OLD item name (rename didn't reach them).
+// Lists old names found in trades (keys that match no current item), asks what each was renamed to,
+// and moves the value over to the new name. Only fills the new name when the trade has no value for it.
+async function repairChecklistRenames(){
+  var cl=await getChecklist();
+  var cur={};
+  cl.forEach(function(sec){sec.items.forEach(function(it){var x=clItemText(it);cur[x.trim().toLowerCase()]=x;});});
+  var trades=await dbGetAll('trades');
+  var orphan={};
+  trades.forEach(function(t){
+    if(!t.checklist||typeof t.checklist!=='object'||Array.isArray(t.checklist))return;
+    Object.keys(t.checklist).forEach(function(k){
+      if(/^\d+(-\d+)?$/.test(k)||cur[k.trim().toLowerCase()])return; // legacy index keys / current items
+      orphan[k]=(orphan[k]||0)+1;
+    });
+  });
+  var olds=Object.keys(orphan);
+  if(!olds.length){toast('No old checklist names found in your trades','ok');return;}
+  var map={},used={};
+  var curTexts=Object.keys(cur).map(function(k){return cur[k];});
+  var words=function(x){var m={};x.toLowerCase().split(/[^a-z0-9]+/).forEach(function(w){if(w)m[w]=1;});return m;};
+  // Suggest the new name: the current item that is MISSING from (almost) all trades holding the old name,
+  // ties broken by how many words the two names share. Only a suggestion — the person confirms each one.
+  var suggest=function(o){
+    var having=trades.filter(function(t){return t.checklist&&typeof t.checklist==='object'&&!Array.isArray(t.checklist)&&(o in t.checklist);});
+    var wo=words(o),best='',bestS=0;
+    curTexts.forEach(function(c){
+      if(used[c])return;
+      var lack=having.filter(function(t){return!(c in t.checklist);}).length/having.length;
+      if(lack<0.8)return;
+      var wc=words(c),inter=0,uni=0,k;
+      for(k in wo){uni++;if(wc[k])inter++;}
+      for(k in wc){if(!wo[k])uni++;}
+      var sc=lack+(uni?inter/uni:0);
+      if(sc>bestS){bestS=sc;best=c;}
+    });
+    return best;
+  };
+  for(var i=0;i<olds.length;i++){
+    var sug=suggest(olds[i]);
+    var ans=prompt('Old checklist name found in '+orphan[olds[i]]+' trade(s):\n\n"'+olds[i]+'"\n\n'+(sug?'Suggested new name is pre-filled — press OK to accept, edit it, or clear it to skip.':'Type the NEW name it was renamed to (exactly as in the checklist). Leave blank to skip.'),sug);
+    if(ans===null)break; // cancel = stop
+    ans=ans.trim();if(!ans)continue;
+    var target=cur[ans.toLowerCase()];
+    if(!target){toast('"'+ans+'" is not a current checklist item — skipped','err');continue;}
+    map[olds[i]]=target;used[target]=true;  }
+  var fixed=0;
+  for(var t of trades){
+    if(!t.checklist||typeof t.checklist!=='object'||Array.isArray(t.checklist))continue;
+    var ch=false;
+    Object.keys(map).forEach(function(o){
+      if(!(o in t.checklist))return;
+      if(!(map[o] in t.checklist))t.checklist[map[o]]=t.checklist[o];
+      delete t.checklist[o];ch=true;
+    });
+    if(ch){await dbPut('trades',t);fixed++;}
+  }
+  if(!fixed){toast('Nothing changed','ok');return;}
+  toast('Repaired checklist on '+fixed+' trade'+(fixed>1?'s':''),'ok');
+  await loadClAllItemsCache();
+  try{renderChecklist();refreshUI();}catch(e){}
+  ghAutoSync();
 }
 async function addClItem(secIdx){
   if(!_clWorkingCopy){_clWorkingCopy=_clTagOrigins(JSON.parse(JSON.stringify(await getChecklist())));}
