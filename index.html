@@ -3719,7 +3719,6 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
         <div><div style="font-size:15px;font-weight:600">Checklist editor</div><div style="font-size:12px;color:var(--text3);margin-top:2px">Edit items globally · Drag blocks to reorder · Drag items to move within or across blocks — auto-reflects in trade logs</div></div>
         <div style="display:flex;gap:8px;align-items:center">
-          <button class="btn btn-ghost btn-sm" onclick="repairChecklistRenames()" title="Fix trades that still use an old checklist item name">Repair renamed items</button>
         <button class="btn btn-primary" onclick="saveChecklistEditor()">
           <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save checklist
         </button>
@@ -7612,13 +7611,44 @@ var DEFAULT_ERROR_TYPES=['Invalid - Manual','Checklist'];
 function clItemText(it){return typeof it==='string'?it:((it&&it.text)||'');}
 function clItemOptional(it){return typeof it==='object'&&it!==null&&it.optional===true;}
 function clItemWeight(it){var w=(typeof it==='object'&&it!==null)?it.weight:undefined;return typeof w==='number'&&isFinite(w)?w:1;}
+// ── Item IDs ── every checklist item has a permanent id (item.id). Trades store their checked state under the ID
+// ({ck_x1y2:'yes'}), so renaming an item only changes its text in the checklist config — no trade is touched.
+// Items saved before IDs existed get a deterministic id from their text (same on every device) the moment they are
+// read (see getChecklist). Trades saved before IDs existed are keyed by text: clGetVal() falls back to the text key,
+// and saveChecklistEditor() converts any text-keyed trade to IDs before a rename can orphan it.
+function clItemId(it){return(typeof it==='object'&&it!==null&&typeof it.id==='string')?it.id:'';}
+function clItemKey(it){return clItemId(it)||clItemText(it);}
+function clHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return(h>>>0).toString(36);}
+function clNewId(){return'ck_'+Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);}
+function clGetVal(state,it){
+  if(!state||typeof state!=='object')return undefined;
+  var id=clItemId(it);
+  if(id&&(id in state))return state[id];
+  return state[clItemText(it)];
+}
+function clIsYes(v){return v==='yes'||v===true||v===1;}
+// Gives every item an id (in place) without changing anything else. Existing ids are kept.
+function clEnsureIds(cl){
+  var seen={};
+  (cl||[]).forEach(function(sec){
+    sec.items=(sec.items||[]).map(function(it){
+      var id=clItemId(it)||('ck_'+clHash(clItemText(it)));
+      var base=id,n=2;while(seen[id]){id=base+'_'+(n++);}
+      seen[id]=1;
+      if(typeof it==='string')return{text:it,id:id};
+      it.id=id;return it;
+    });
+  });
+  return cl;
+}
 // Builds an item back into its minimal shape: stays a plain string when possible
 // (not optional, default weight), otherwise an object carrying only the flags that
 // differ from default — keeps old/unedited items byte-identical after a save.
-function clMakeItem(text,optional,weight){
+function clMakeItem(text,optional,weight,id){
   var w=(typeof weight==='number'&&isFinite(weight))?weight:1;
-  if(!optional&&w===1)return text;
+  if(!optional&&w===1&&!id)return text;
   var obj={text:text};
+  if(id)obj.id=id;
   if(optional)obj.optional=true;
   if(w!==1)obj.weight=w;
   return obj;
@@ -7628,8 +7658,8 @@ var DEFAULT_CHECKLIST=[
   {section:'2. Narrative',items:['Bias match — MTF','Consolidation check']},
   {section:'3. Setup',items:['Imbalance check']},
   {section:'4. Entry',items:['Zone = Bias','Liquidity check (zoom out)','Pullback type check (fast/slow/liquidity)','Buy and sell momentum (speed, size)','Candle pressure check near zones','Strong BoS / MSS','Confirmation (MSS / internal structure shift)','Risk tolerance check and position sizing',{text:'EMA',optional:true},{text:'Early buyers/sellers',optional:true}]},
-  {section:'5. TP check',items:['Technical (swing / zone)','Not greedy','3+ RR']},
-  {section:'6. SL check',items:['Technical (candle / zone H/L)','Not greedy']}
+  {section:'5. TP check',items:['Technical (swing / zone)','Not greedy (TP)','3+ RR']},
+  {section:'6. SL check',items:['Technical (candle / zone H/L)','Not greedy (SL)']}
 ];
 function openDB(){
   return new Promise(function(res,rej){
@@ -7751,7 +7781,7 @@ async function getChecklist(){
       await setSetting('cl-optional-items-migrated',true);
     }
   }
-  return await getSetting('checklist',JSON.parse(JSON.stringify(DEFAULT_CHECKLIST)));
+  return clEnsureIds(await getSetting('checklist',JSON.parse(JSON.stringify(DEFAULT_CHECKLIST))));
 }
 // ══ Strategy manager ══════════════════════════════
 // Strategies are just a plain string array in settings ('strategies'), shown as
@@ -8257,26 +8287,19 @@ async function reorderEmotionTags(srcIdx,dstIdx){
 // lazily clones the persisted checklist into _clWorkingCopy on first open, every edit
 // (addClItem/removeClItem/drag-reorder) mutates that clone and re-renders from it, and
 // clMarkUnsaved() surfaces the "unsaved changes" banner. saveChecklistEditor() is the only
-// place that commits the draft to settings — and it also cascades the change into every
-// trade's stored checklist state (see the rename/drop logic in its body), so item text is
-// effectively a "soft" identifier for checkbox state, not just editor display text. Closing
-// the modal without saving should call clDiscardWorkingCopy() to drop the draft.
+// place that commits the draft to settings. Trades store their checked state under each item's
+// permanent id, so renaming, moving or reordering items only changes this config — no trade is
+// touched (the one exception: trades saved before ids existed are converted to ids on save, see
+// clNormalizeTradeKeys). Closing the editor without saving calls clDiscardWorkingCopy() to drop the draft.
 var clDragSrcIdx=null;          // block-level drag: source block index
 var clItemDragSrc=null;         // item-level drag: {secIdx, itemIdx}
 var _clWorkingCopy=null;        // in-memory draft; null = no unsaved changes
-// Tags every item in a freshly-loaded working copy with the text it had at load time
-// (item._origText) and normalizes items to full objects for the duration of editing.
-// This tag is the single source of truth for rename-tracking: it's carried by object
-// identity through every add/remove/reorder/drag done in this editing session, so
-// saveChecklistEditor() can diff item._origText vs. its live text directly instead of
-// inferring renames from before/after array *position* (which breaks the moment a
-// sibling item is added, removed, or dragged in the same session — see saveChecklistEditor).
-// Items added mid-session via addClItem() deliberately get NO _origText: they're new,
-// not a rename of anything, so they must never be picked up as a rename source/target.
-function _clTagOrigins(cl){
+// Turns every item in a freshly-loaded working copy into a full {text,optional,weight,id} object for the duration
+// of editing (items keep their id through renames, moves and reorders; brand-new items get a fresh id).
+function _clToDraft(cl){
   cl.forEach(function(sec){
     sec.items=sec.items.map(function(it){
-      return{text:clItemText(it),optional:clItemOptional(it),weight:clItemWeight(it),_origText:clItemText(it)};
+      return{text:clItemText(it),optional:clItemOptional(it),weight:clItemWeight(it),id:clItemId(it)||clNewId()};
     });
   });
   return cl;
@@ -8306,10 +8329,9 @@ function _clFlushItemInputs(){
       var wInp=document.getElementById('cliw-'+si+'-'+ii);
       var w=wInp?parseFloat(wInp.value):clItemWeight(it);
       if(isNaN(w))w=clItemWeight(it);
-      // Mutate in place (rather than replacing with a fresh clMakeItem() object) so
-      // item._origText — the rename-tracking tag — survives the flush. Working-copy
-      // items are always full objects for the duration of editing (see _clTagOrigins);
-      // they're only collapsed back to clMakeItem()'s minimal shape at save time.
+      // Mutate in place so the item keeps its id. Working-copy items are always full objects
+      // for the duration of editing (see _clToDraft); they're only collapsed back to
+      // clMakeItem()'s minimal shape at save time.
       if(typeof it==='object'&&it!==null){it.text=v;it.weight=w;}
       else{s.items[ii]={text:v,optional:false,weight:w};}
     });
@@ -8317,7 +8339,7 @@ function _clFlushItemInputs(){
 }
 async function renderChecklistEditor(){
   // Use working copy if one exists, otherwise load from IDB and start a fresh copy
-  if(!_clWorkingCopy){_clWorkingCopy=_clTagOrigins(JSON.parse(JSON.stringify(await getChecklist())));}
+  if(!_clWorkingCopy){_clWorkingCopy=_clToDraft(JSON.parse(JSON.stringify(await getChecklist())));}
   else{clMarkUnsaved();} // working copy already existed = unsaved changes present
   var cl=_clWorkingCopy;
   var el=document.getElementById('cl-editor-area');
@@ -8545,69 +8567,53 @@ function buildEditorCard(sec,idx,total){
   return div;
 }
 async function toggleClItemOptional(secIdx,itemIdx){
-  if(!_clWorkingCopy){_clWorkingCopy=_clTagOrigins(JSON.parse(JSON.stringify(await getChecklist())));}
+  if(!_clWorkingCopy){_clWorkingCopy=_clToDraft(JSON.parse(JSON.stringify(await getChecklist())));}
   _clFlushItemInputs(); // commit any typed-but-uncommitted item text/weight before re-rendering
   var item=_clWorkingCopy[secIdx].items[itemIdx];
-  item.optional=!clItemOptional(item); // mutate in place — preserves item._origText
+  item.optional=!clItemOptional(item); // mutate in place — keeps the item's id
   clMarkUnsaved();
   renderChecklistEditor();
 }
+// Converts text-keyed trade checklist state to id-keyed (idempotent). Returns the number of trades rewritten.
+async function clNormalizeTradeKeys(cl){
+  var items=[];cl.forEach(function(sec){sec.items.forEach(function(it){if(clItemId(it))items.push(it);});});
+  var trades=await dbGetAll('trades'),n=0;
+  for(var t of trades){
+    var st=t.checklist;
+    if(!st||typeof st!=='object'||Array.isArray(st))continue;
+    var ch=false,drop={};
+    items.forEach(function(it){
+      var tx=clItemText(it),id=clItemId(it);
+      if(tx===id||!(tx in st))return;
+      if(!(id in st))st[id]=st[tx];
+      drop[tx]=1;ch=true; // removed after the loop, so two items sharing one text both get the value
+    });
+    Object.keys(drop).forEach(function(tx){delete st[tx];});
+    if(ch){await dbPut('trades',t);n++;}
+  }
+  return n;
+}
 async function saveChecklistEditor(){
   // Flush current input values into working copy — preserves each item's optional
-  // flag (and its _origText rename-tracking tag) rather than collapsing it back to
-  // a plain string.
-  var cl=_clWorkingCopy||_clTagOrigins(JSON.parse(JSON.stringify(await getChecklist())));
+  // flag and id rather than collapsing it back to a plain string.
+  var cl=_clWorkingCopy||_clToDraft(JSON.parse(JSON.stringify(await getChecklist())));
   _clFlushItemInputs();
-  // Build the rename map directly from each item's own tracked origin (item._origText,
-  // set once when the item entered this editing session — see _clTagOrigins) vs. its
-  // live text right now. This is accurate no matter what else happened in the same
-  // session (adds, deletes, drag-reorders), because the tag travels with the item by
-  // object identity rather than being re-derived from array position at save time.
-  // (The previous implementation compared before/after array position, which produced
-  // false-positive renames — and silently corrupted other items' trade history — as
-  // soon as a sibling item was added/removed/reordered in the same save. E.g. section
-  // [A,B,C] → drag C to front → rename it → [C2,A,B]: position-based matching saw slot
-  // 2 change from "C" to "B" and wrongly concluded "C was renamed to B", clobbering B's
-  // real checklist data with C's old value across every trade.)
-  // Items added this session via addClItem() carry no _origText, so they're only ever
-  // a rename *target* via this loop below, never mistaken for a rename source.
-  var renameMap={};
+  // Items are identified by id (item.id), which travels with the item through renames, moves and reorders, and trades
+  // store their checked state under that id — so a rename or move only changes this config; no trade is rewritten.
   cl.forEach(function(sec){
     var updated=[];
     sec.items.forEach(function(item){
       var v=clItemText(item).trim();
       if(!v)return; // blanked out = drop this item (same as delete)
-      var origText=item&&item._origText;
-      if(origText&&origText!==v)renameMap[origText]=v;
-      updated.push(clMakeItem(v,clItemOptional(item),clItemWeight(item)));
+      updated.push(clMakeItem(v,clItemOptional(item),clItemWeight(item),clItemId(item)||clNewId()));
     });
     sec.items=updated; // mutate in place — preserves .section/.optional and any other section props
   });
+  // Trades saved before ids existed are keyed by item TEXT. Convert them to ids using the checklist as it stood
+  // BEFORE this save, so a rename in this save can never orphan their values.
+  var synced=await clNormalizeTradeKeys(await getChecklist());
   _clWorkingCopy=null; // clear draft before writing to IDB
   await setSetting('checklist',cl);
-  // Build set of all text keys in new config (for existence check)
-  var newTextSet={};
-  cl.forEach(function(sec){sec.items.forEach(function(item){newTextSet[clItemText(item)]=true;});});
-  // Sync all trades:
-  // - keys whose text still exists in new config: keep as-is (covers moves, unchanged items)
-  // - keys whose text was renamed (per the item-identity-tracked renameMap above): remap to new text
-  // - keys whose text is gone entirely and not a rename: drop
-  var trades=await dbGetAll('trades');
-  var synced=0;
-  for(var t of trades){
-    if(!t.checklist)continue;
-    var newState={};
-    Object.keys(t.checklist).forEach(function(text){
-      if(newTextSet[text]){
-        newState[text]=t.checklist[text]; // still exists (including moved items)
-      } else if(renameMap[text]){
-        newState[renameMap[text]]=t.checklist[text]; // renamed: carry value under new text
-      }
-      // else: deleted — drop it
-    });
-    var changed=JSON.stringify(newState)!==JSON.stringify(t.checklist);
-    if(changed){t.checklist=newState;await dbPut('trades',t);synced++;}
-  }
   // Note: score-based tiers (name + minScore) are item-text-agnostic, so unlike the old
   // allowUnchecked tiers there's nothing here that can be orphaned by a rename/delete —
   // no rename/drop sync needed. Just keep the in-memory cache current.
@@ -8620,82 +8626,17 @@ async function saveChecklistEditor(){
   if(synced)msg+=' — synced '+synced+' trade'+(synced>1?'s':'');
   toast(msg,'ok');
   ghAutoSyncConfig();
-  if(synced)ghAutoSync(); // the rename cascade rewrote trades — config push alone never sent them to tj_data.json
-}
-// One-time repair for trades whose checklist still holds an OLD item name (rename didn't reach them).
-// Lists old names found in trades (keys that match no current item), asks what each was renamed to,
-// and moves the value over to the new name. Only fills the new name when the trade has no value for it.
-async function repairChecklistRenames(){
-  var cl=await getChecklist();
-  var cur={};
-  cl.forEach(function(sec){sec.items.forEach(function(it){var x=clItemText(it);cur[x.trim().toLowerCase()]=x;});});
-  var trades=await dbGetAll('trades');
-  var orphan={};
-  trades.forEach(function(t){
-    if(!t.checklist||typeof t.checklist!=='object'||Array.isArray(t.checklist))return;
-    Object.keys(t.checklist).forEach(function(k){
-      if(/^\d+(-\d+)?$/.test(k)||cur[k.trim().toLowerCase()])return; // legacy index keys / current items
-      orphan[k]=(orphan[k]||0)+1;
-    });
-  });
-  var olds=Object.keys(orphan);
-  if(!olds.length){toast('No old checklist names found in your trades','ok');return;}
-  var map={},used={};
-  var curTexts=Object.keys(cur).map(function(k){return cur[k];});
-  var words=function(x){var m={};x.toLowerCase().split(/[^a-z0-9]+/).forEach(function(w){if(w)m[w]=1;});return m;};
-  // Suggest the new name: the current item that is MISSING from (almost) all trades holding the old name,
-  // ties broken by how many words the two names share. Only a suggestion — the person confirms each one.
-  var suggest=function(o){
-    var having=trades.filter(function(t){return t.checklist&&typeof t.checklist==='object'&&!Array.isArray(t.checklist)&&(o in t.checklist);});
-    var wo=words(o),best='',bestS=0;
-    curTexts.forEach(function(c){
-      if(used[c])return;
-      var lack=having.filter(function(t){return!(c in t.checklist);}).length/having.length;
-      if(lack<0.8)return;
-      var wc=words(c),inter=0,uni=0,k;
-      for(k in wo){uni++;if(wc[k])inter++;}
-      for(k in wc){if(!wo[k])uni++;}
-      var sc=lack+(uni?inter/uni:0);
-      if(sc>bestS){bestS=sc;best=c;}
-    });
-    return best;
-  };
-  for(var i=0;i<olds.length;i++){
-    var sug=suggest(olds[i]);
-    var ans=prompt('Old checklist name found in '+orphan[olds[i]]+' trade(s):\n\n"'+olds[i]+'"\n\n'+(sug?'Suggested new name is pre-filled — press OK to accept, edit it, or clear it to skip.':'Type the NEW name it was renamed to (exactly as in the checklist). Leave blank to skip.'),sug);
-    if(ans===null)break; // cancel = stop
-    ans=ans.trim();if(!ans)continue;
-    var target=cur[ans.toLowerCase()];
-    if(!target){toast('"'+ans+'" is not a current checklist item — skipped','err');continue;}
-    map[olds[i]]=target;used[target]=true;  }
-  var fixed=0;
-  for(var t of trades){
-    if(!t.checklist||typeof t.checklist!=='object'||Array.isArray(t.checklist))continue;
-    var ch=false;
-    Object.keys(map).forEach(function(o){
-      if(!(o in t.checklist))return;
-      if(!(map[o] in t.checklist))t.checklist[map[o]]=t.checklist[o];
-      delete t.checklist[o];ch=true;
-    });
-    if(ch){await dbPut('trades',t);fixed++;}
-  }
-  if(!fixed){toast('Nothing changed','ok');return;}
-  toast('Repaired checklist on '+fixed+' trade'+(fixed>1?'s':''),'ok');
-  await loadClAllItemsCache();
-  try{renderChecklist();refreshUI();}catch(e){}
-  ghAutoSync();
+  if(synced)ghAutoSync(); // legacy text-keyed trades were converted to ids — config push alone never sends trades to tj_data.json
 }
 async function addClItem(secIdx){
-  if(!_clWorkingCopy){_clWorkingCopy=_clTagOrigins(JSON.parse(JSON.stringify(await getChecklist())));}
+  if(!_clWorkingCopy){_clWorkingCopy=_clToDraft(JSON.parse(JSON.stringify(await getChecklist())));}
   _clFlushItemInputs(); // commit any typed-but-uncommitted item text/weight before re-rendering
-  // No _origText on purpose: this item is new, not a rename of anything, so it must
-  // never be picked up as a rename source/target in saveChecklistEditor().
-  _clWorkingCopy[secIdx].items.push({text:'New item',optional:false,weight:1});
+  _clWorkingCopy[secIdx].items.push({text:'New item',optional:false,weight:1,id:clNewId()});
   clMarkUnsaved();
   renderChecklistEditor();
 }
 async function removeClItem(secIdx,itemIdx){
-  if(!_clWorkingCopy){_clWorkingCopy=_clTagOrigins(JSON.parse(JSON.stringify(await getChecklist())));}
+  if(!_clWorkingCopy){_clWorkingCopy=_clToDraft(JSON.parse(JSON.stringify(await getChecklist())));}
   _clFlushItemInputs(); // commit any typed-but-uncommitted item text/weight before re-rendering
   _clWorkingCopy[secIdx].items.splice(itemIdx,1);
   clMarkUnsaved();
@@ -8710,7 +8651,7 @@ function _clSectionHtml(sec, idx, icons, idPrefix, checkAllFn, checkAllTitle, it
   var icon = icons[idx % icons.length] || '<circle cx="12" cy="12" r="10"/>';
   function rowHtml(item){
     var text=clItemText(item), isOpt=clItemOptional(item);
-    return '<label class="cl-row"><input type="checkbox" class="'+itemClass+'" data-k="'+escHtml(text)+'" data-sec="'+idx+'" data-optional="'+(isOpt?'1':'0')+'" onchange="'+onChangeFn+'()"><span>'+escHtml(text)+'</span></label>';
+    return '<label class="cl-row"><input type="checkbox" class="'+itemClass+'" data-k="'+escHtml(clItemKey(item))+'" data-t="'+escHtml(text)+'" data-sec="'+idx+'" data-optional="'+(isOpt?'1':'0')+'" onchange="'+onChangeFn+'()"><span>'+escHtml(text)+'</span></label>';
   }
   var required=sec.items.filter(function(it){return !clItemOptional(it);});
   var optional=sec.items.filter(clItemOptional);
@@ -8842,7 +8783,7 @@ function closeSrWarnModal(proceed){
   _srWarnModalCb=null;
   if(proceed&&cb)cb();
 }
-function setChecklist_state(cl){document.querySelectorAll('.cl').forEach(function(c){var v=cl&&cl[c.dataset.k];c.checked=v==='yes'||v===true||v===1});updateClStatus();}
+function setChecklist_state(cl){document.querySelectorAll('.cl').forEach(function(c){var v=cl&&cl[c.dataset.k];if(v===undefined&&cl)v=cl[c.dataset.t];c.checked=v==='yes'||v===true||v===1});updateClStatus();}
 // A trade's checklist state (t.checklist) is stored as an object {itemText:'yes'/'no', ...}
 // — the exact shape getChecklist_state()/setChecklist_state() above read and write — NOT an
 // array of {text,checked} items. Any code that needs a trade's checklist completion count
@@ -8854,6 +8795,10 @@ function clAdherenceOf(t){
   if(!t||!t.checklist)return null;
   var keys=Object.keys(t.checklist);
   if(!keys.length)return null;
+  if(_clAllItemsCache&&_clAllItemsCache.length){ // ids of deleted items linger in old trades: count current items only
+    var hit=_clAllItemsCache.filter(function(it){return clGetVal(t.checklist,it)!==undefined;});
+    if(hit.length){var ck=hit.filter(function(it){return clIsYes(clGetVal(t.checklist,it));}).length;return{total:hit.length,checked:ck,pct:ck/hit.length*100};}
+  }
   var checked=keys.filter(function(k){var v=t.checklist[k];return v==='yes'||v===true||v===1;}).length;
   return{total:keys.length,checked:checked,pct:checked/keys.length*100};
 }
@@ -8934,11 +8879,11 @@ var _clAllItemsCache=null;
 // popup before leaving the Checklist step — see clProceedGate(). '' = off/disabled,
 // '__UNRATED__' = the "no tier met" sentinel (below every configured tier).
 var _setupRatingWarnTier='';
-// itemText -> section name, rebuilt alongside _clAllItemsCache every time that cache is
+// item key (id) -> section name, rebuilt alongside _clAllItemsCache every time that cache is
 // loaded. Kept separate because _clAllItemsCache deliberately flattens sections away (see
 // its own comment below) — this sidecar map lets the Checklist Item Breakdown analytics
 // (below) label each item with where it lives without re-fetching/re-flattening itself.
-var _clSectionByText=null;
+var _clSectionByKey=null;
 async function loadSetupRatingsCache(){
   _setupRatingsCache=await getSetupRatings();
   _setupRatingWarnTier=await getSetting('setupRatingWarnTier','');
@@ -8947,12 +8892,12 @@ async function loadSetupRatingsCache(){
 async function loadClAllItemsCache(){
   var cl=await getChecklist();
   var items=[];
-  var sectionByText={};
+  var sectionByKey={};
   // Push raw items (not clItemText(it)) so weight survives — computeSetupRating()
   // needs the full {text,optional,weight} shape to score by weight, not just text.
-  cl.forEach(function(sec){sec.items.forEach(function(it){items.push(it);sectionByText[clItemText(it)]=sec.section;});});
+  cl.forEach(function(sec){sec.items.forEach(function(it){items.push(it);sectionByKey[clItemKey(it)]=sec.section;});});
   _clAllItemsCache=items;
-  _clSectionByText=sectionByText;
+  _clSectionByKey=sectionByKey;
   return items;
 }
 // Given a checklist state object ({itemText:'yes'/'no', ...} — the same shape as
@@ -8982,7 +8927,7 @@ function computeSetupScoreInfo(checklistState,items){
   var score=0;
   for(var j=0;j<items.length;j++){
     var it=items[j];
-    if(checklistState[clItemText(it)]==='yes')score+=clItemWeight(it);
+    if(clGetVal(checklistState,it)==='yes')score+=clItemWeight(it);
   }
   info.score=score;
   for(var i=0;i<tiers.length;i++){
@@ -10136,7 +10081,7 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
       section.items.forEach(function(item){
         // Win: 85-100% checked; Loss: 60-85% checked (missed something)
         var checked=isWin?(Math.random()<0.9):(Math.random()<0.7);
-        state[clItemText(item)]=checked?'yes':'no';
+        state[clItemKey(item)]=checked?'yes':'no';
       });
     });
     return state;
@@ -15306,7 +15251,7 @@ async function openDetail(id,opts){
     var clTemplate=_clTemplateForDetail||DEFAULT_CHECKLIST;
     var sections=[];
     clTemplate.forEach(function(sec){
-      var unmet=sec.items.filter(function(item){var v=cl[clItemText(item)];return v!=='yes'&&v!==true&&v!==1;});
+      var unmet=sec.items.filter(function(item){var v=clGetVal(cl,item);return v!=='yes'&&v!==true&&v!==1;});
       if(unmet.length)sections.push({header:sec.section,items:unmet.map(function(item){return{text:clItemText(item),optional:clItemOptional(item)};})});
     });
     // Build a lookup: "sectionIndex-itemIndex" -> item label text (and its optional flag)
@@ -15315,7 +15260,7 @@ async function openDetail(id,opts){
     clTemplate.forEach(function(sec,si){
       sec.items.forEach(function(item,ii){keyToLabel[si+'-'+ii]=clItemText(item);keyToOptional[si+'-'+ii]=clItemOptional(item);});
     });
-    var templateItems=clTemplate.reduce(function(a,s){return a.concat(s.items.map(clItemText));},[]);
+    var templateItems=clTemplate.reduce(function(a,s){return a.concat(s.items.map(clItemText),s.items.map(clItemKey));},[]); // current items by text OR id
     var legacyUnmet=Object.keys(cl).filter(function(k){var v=cl[k];return !templateItems.includes(k)&&v!=='yes'&&v!==true&&v!==1&&v!==null&&v!==undefined;});
     // Resolve numeric keys (e.g. "0-2") to their label; skip unresolvable keys
     var legacyLabels=legacyUnmet.map(function(k){return keyToLabel[k]?{text:keyToLabel[k],optional:keyToOptional[k]}:null;}).filter(Boolean);
@@ -17938,7 +17883,7 @@ function renderChecklistItemBreakdown(){
   var trades=_ibTrades||[];
   var items=_clAllItemsCache||[];
   var tiers=_setupRatingsCache||DEFAULT_SETUP_RATINGS;
-  var sections=_clSectionByText||{};
+  var sections=_clSectionByKey||{};
   // Rebuild the rating dropdown from the current tiers every render (tiers are user-editable),
   // preserving the user's current selection when it's still a valid option.
   var sel=document.getElementById('trd-itembd-rating-filter');
@@ -17964,12 +17909,12 @@ function renderChecklistItemBreakdown(){
     var text=clItemText(it);
     var checkedArr=[],missedArr=[];
     bucketTrades.forEach(function(s){
-      var v=s.t.checklist[text];
+      var v=clGetVal(s.t.checklist,it);
       var isChecked=v==='yes'||v===true||v===1;
       (isChecked?checkedArr:missedArr).push(s.t);
     });
     var total=checkedArr.length+missedArr.length;
-    return{text:text,section:sections[text]||'',weight:clItemWeight(it),optional:clItemOptional(it),
+    return{text:text,section:sections[clItemKey(it)]||'',weight:clItemWeight(it),optional:clItemOptional(it),
       total:total,missed:missedArr.length,missRate:total?missedArr.length/total*100:null,
       checkedArr:checkedArr,missedArr:missedArr};
   });
@@ -17981,7 +17926,7 @@ function renderChecklistItemBreakdown(){
   // ── Stat cards ──
   var top=byMissDesc.length&&byMissDesc[0].missRate!=null?byMissDesc[0]:null;
   var avgMissedPerTrade=bucketTrades.length?bucketTrades.reduce(function(a,s){
-    var missed=items.filter(function(it){var v=s.t.checklist[clItemText(it)];return!(v==='yes'||v===true||v===1);}).length;
+    var missed=items.filter(function(it){var v=clGetVal(s.t.checklist,it);return!(v==='yes'||v===true||v===1);}).length;
     return a+missed;
   },0)/bucketTrades.length:null;
   var byImpact=itemStats.filter(function(s){return s.checkedArr.length>=3&&s.missedArr.length>=3;}).map(function(s){
@@ -18101,12 +18046,13 @@ function renderChecklistItemBreakdown(){
       if(gap<=0)return;
       items.forEach(function(it){
         var text=clItemText(it);
-        var v=s.t.checklist[text];
+        var v=clGetVal(s.t.checklist,it);
         var isChecked=v==='yes'||v===true||v===1;
         if(isChecked||clItemWeight(it)<gap)return;
-        if(!blockerCounts[text])blockerCounts[text]={count:0,byTier:{}};
-        blockerCounts[text].count++;
-        blockerCounts[text].byTier[nextTier.name]=(blockerCounts[text].byTier[nextTier.name]||0)+1;
+        var bk=clItemKey(it); // keyed by id so same-named items in different sections aren't merged
+        if(!blockerCounts[bk])blockerCounts[bk]={text:text,count:0,byTier:{}};
+        blockerCounts[bk].count++;
+        blockerCounts[bk].byTier[nextTier.name]=(blockerCounts[bk].byTier[nextTier.name]||0)+1;
       });
     });
   }
@@ -18114,7 +18060,7 @@ function renderChecklistItemBreakdown(){
   var blockerHtml=blockerKeys.slice(0,10).map(function(k){
     var b=blockerCounts[k];
     var tierBreak=Object.keys(b.byTier).sort(function(x,y){return b.byTier[y]-b.byTier[x];}).map(function(tn){return escHtml(tn)+' ×'+b.byTier[tn];}).join(', ');
-    return '<tr><td style="font-weight:600;color:var(--text)">'+escHtml(k)+'</td><td class="mono">'+b.count+'</td><td style="color:var(--text3);font-size:11px">'+tierBreak+'</td></tr>';
+    return '<tr><td style="font-weight:600;color:var(--text)">'+escHtml(b.text)+'</td><td class="mono">'+b.count+'</td><td style="color:var(--text3);font-size:11px">'+tierBreak+'</td></tr>';
   }).join('');
   var blockerHeaders='<th>Item</th>'+
     '<th>'+thInfo('Times it alone would\'ve promoted a trade','Across every trade that landed below its next-better setup-rating tier, this counts how many times checking just this one unchecked item — with nothing else about the trade changed — would have added enough weight to cross the score threshold for that tier. A high count means this single item is quietly capping your ratings on its own; checking it more often is the fastest way to lift your average tier.',true)+'</th>'+
@@ -21202,6 +21148,7 @@ async function flowBackToPreCheck(){
     var savedState = _pendingChecklistState;
     document.querySelectorAll('.pre-cl-item').forEach(function(c){
       var v=savedState[c.dataset.k];
+      if(v===undefined)v=savedState[c.dataset.t];
       c.checked=v==='yes'||v===true;
     });
     preClUpdateStatus();
@@ -22269,19 +22216,26 @@ async function ghMergeConfigData(data){
     if(added.assetTypes||added.pairs)await saveAssetsData(assets);
   }
   if(Array.isArray(data.checklist)){
-    var checklist=await getSetting('checklist',JSON.parse(JSON.stringify(DEFAULT_CHECKLIST)));
+    // Give both sides ids first (id-less items get the same deterministic text-hash id getChecklist() gives them), so an
+    // incoming item is matched against existing ones by ID — a renamed item can't come back as a duplicate of its old name.
+    var checklist=clEnsureIds(await getSetting('checklist',JSON.parse(JSON.stringify(DEFAULT_CHECKLIST))));
+    var existingIds={};checklist.forEach(function(s2){(s2.items||[]).forEach(function(x){var k=clItemId(x);if(k)existingIds[k]=1;});});
+    var incIdOf=function(it){return clItemId(it)||('ck_'+clHash(clItemText(it)));};
+    var asItem=function(it,id){return typeof it==='string'?{text:it,id:id}:Object.assign({},it,{id:id});};
     data.checklist.forEach(function(incSec){
       if(!incSec||!incSec.section)return;
-      var sec=checklist.find(function(s){return s.section===incSec.section;});
+      var sec=checklist.find(function(s2){return s2.section===incSec.section;});
+      var fresh=(incSec.items||[]).filter(function(it){return clItemText(it)&&!existingIds[incIdOf(it)];});
       if(!sec){
-        checklist.push({section:incSec.section,items:(incSec.items||[]).slice()});
-        added.checklistSections++;added.checklistItems+=(incSec.items||[]).length;
-        return;
+        if(!(incSec.items||[]).length&&!fresh.length)return;
+        checklist.push({section:incSec.section,items:[]});sec=checklist[checklist.length-1];
+        added.checklistSections++;
       }
-      var existingTexts=sec.items.map(function(it){return typeof it==='string'?it:it.text;});
-      (incSec.items||[]).forEach(function(it){
-        var txt=typeof it==='string'?it:it.text;
-        if(txt&&!existingTexts.includes(txt)){sec.items.push(it);existingTexts.push(txt);added.checklistItems++;}
+      var existingTexts=sec.items.map(clItemText);
+      fresh.forEach(function(it){
+        var txt=clItemText(it),id=incIdOf(it);
+        if(existingIds[id]||existingTexts.includes(txt))return; // same item (possibly renamed/moved) or same text already in this section
+        sec.items.push(asItem(it,id));existingIds[id]=1;existingTexts.push(txt);added.checklistItems++;
       });
     });
     if(added.checklistSections||added.checklistItems){await setSetting('checklist',checklist);await loadClAllItemsCache();}
