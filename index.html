@@ -7678,7 +7678,7 @@ function openDB(){
 // deliberately bypass the cache and always hit IDB directly (used by code paths
 // that need a guaranteed-fresh read right after a write, e.g. cascading updates
 // in updateStrategy/saveChecklistEditor below).
-function dbPut(store,obj){if(typeof ghvNotePut==='function')ghvNotePut(store,obj);invalidateCache(store);return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).put(obj);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
+function dbPut(store,obj){if(typeof ghvNotePut==='function')ghvNotePut(store,obj);invalidateCache(store);if(store==='settings'&&obj&&refIsKind(obj.id))refSetCache(obj.id,obj.value);return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).put(obj);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
 function dbGetAll(store){return new Promise(function(res,rej){var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).getAll();r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
 function dbDelete(store,id){if(typeof ghvNoteDel==='function')ghvNoteDel(store,id);invalidateCache(store);return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).delete(id);r.onsuccess=function(){res()};r.onerror=function(){rej(r.error)};});}
 function dbClear(store){invalidateCache(store);return(typeof ghvNoteClear==='function'?ghvNoteClear(store):Promise.resolve()).then(function(){return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).clear();r.onsuccess=function(){res()};r.onerror=function(){rej(r.error)};});}).then(function(v){invalidateCache(store);return v;});}
@@ -7712,8 +7712,76 @@ function dbGetAllCached(store){
 // always get a usable default shape instead of undefined.
 async function getSetting(key,def){try{var s=await dbGet('settings',key);return s?s.value:def;}catch(e){return def;}}
 async function setSetting(key,value){await dbPut('settings',{id:key,value:value});}
-async function getStrategies(){return await getSetting('strategies',DEFAULT_STRATEGIES.slice());}
-async function getErrorTypes(){return await getSetting('errorTypes',DEFAULT_ERROR_TYPES.slice());}
+// ── Strategy & error-type IDs ── same idea as checklist item ids. Config stores [{id,name}] and trades store
+// t.strategyId / t.errorIds, so renaming only changes the config — no trade is touched.
+// Configs saved before ids existed are plain name arrays: each name gets a deterministic id from its text the
+// moment it's read (same on every device). Trades saved before ids existed still carry the NAME (t.strategy /
+// t.errors / legacy t.error) and are read by name; refNormalizeTrades() converts them to ids before any change
+// to either list, so a rename can never orphan them. Read a trade's values ONLY through tradeStrategyName /
+// tradeStrategyId / tradeErrorList / tradeActiveErrors — never t.strategy / t.errors directly.
+var REF_KINDS={strategies:{pfx:'st_',def:DEFAULT_STRATEGIES},errorTypes:{pfx:'er_',def:DEFAULT_ERROR_TYPES}};
+function refIsKind(k){return k==='strategies'||k==='errorTypes';}
+function _refEmpty(){return{list:[],byId:Object.create(null),byName:Object.create(null)};}
+var _refCache={strategies:_refEmpty(),errorTypes:_refEmpty()};
+var _refKnown={strategies:Object.create(null),errorTypes:Object.create(null)}; // every id→name seen this session (outlives a config restore)
+// Raw stored value (names and/or {id,name}) → [{id,name}]. Existing ids are kept; duplicates get a suffix.
+function refNormalize(kind,raw){
+  var pfx=REF_KINDS[kind].pfx,seen=Object.create(null),out=[];
+  (Array.isArray(raw)?raw:[]).forEach(function(x){
+    var name=typeof x==='string'?x:((x&&typeof x.name==='string')?x.name:'');
+    if(!name)return;
+    var id=(x&&typeof x==='object'&&typeof x.id==='string'&&x.id)?x.id:(pfx+clHash(name));
+    var base=id,n=2;while(seen[id]){id=base+'_'+(n++);}
+    seen[id]=1;out.push({id:id,name:name});
+  });
+  return out;
+}
+function refSetCache(kind,raw){
+  var c=_refEmpty();c.list=refNormalize(kind,raw);
+  c.list.forEach(function(r){c.byId[r.id]=r.name;if(!(r.name in c.byName))c.byName[r.name]=r.id;_refKnown[kind][r.id]=r.name;});
+  _refCache[kind]=c;
+  return c.list.map(function(r){return{id:r.id,name:r.name};});
+}
+function refName(kind,id){var c=_refCache[kind];return(id in c.byId)?c.byId[id]:(_refKnown[kind][id]||id);}
+function refIdOf(kind,name){return(name&&_refCache[kind].byName[name])||'';}
+function refNewId(kind,name,list){var base=REF_KINDS[kind].pfx+clHash(name),id=base,n=2;while(list.some(function(r){return r.id===id;})){id=base+'_'+(n++);}return id;}
+async function getRefs(kind){return refSetCache(kind,await getSetting(kind,REF_KINDS[kind].def.slice()));}
+async function saveRefs(kind,list){await setSetting(kind,list.map(function(r){return{id:r.id,name:r.name};}));} // dbPut refreshes the cache
+async function getStrategies(){return(await getRefs('strategies')).map(function(r){return r.name;});}
+async function getErrorTypes(){return(await getRefs('errorTypes')).map(function(r){return r.name;});}
+function tradeStrategyId(t){if(!t)return'';if(typeof t.strategyId==='string'&&t.strategyId)return t.strategyId;return refIdOf('strategies',t.strategy);}
+function tradeStrategyName(t){if(!t)return'';if(typeof t.strategyId==='string'&&t.strategyId)return refName('strategies',t.strategyId);return t.strategy||'';}
+// Converts one trade's strategy / error-type NAMES to ids, in place. Only names found in the current lists are
+// converted (a name that isn't in the list stays a readable name); "no error" placeholders ('None' etc.) that
+// aren't real error types are dropped. Returns true if the trade changed.
+function tradeApplyRefs(t){
+  if(!t)return false;
+  var ch=false;
+  if(!(typeof t.strategyId==='string'&&t.strategyId)&&t.strategy){
+    var sid=refIdOf('strategies',t.strategy);
+    if(sid){t.strategyId=sid;delete t.strategy;ch=true;}
+  }
+  if(!Array.isArray(t.errorIds)&&(Array.isArray(t.errors)||t.error)){
+    var names=Array.isArray(t.errors)?t.errors.filter(Boolean):[t.error];
+    var ids=names.map(function(e){return refIdOf('errorTypes',e)||(ERR_NONE_VALUES.indexOf(e)!==-1?null:'');});
+    if(ids.indexOf('')===-1){t.errorIds=ids.filter(Boolean);delete t.errors;delete t.error;ch=true;}
+  }
+  return ch;
+}
+// Converts every name-keyed trade to ids (idempotent — a no-op once done). Returns the number of trades rewritten.
+async function refNormalizeTrades(){
+  await getRefs('strategies');await getRefs('errorTypes');
+  var trades=await dbGetAll('trades'),n=0;
+  for(var t of trades){if(tradeApplyRefs(t)){await dbPut('trades',t);n++;}}
+  return n;
+}
+// Saves a changed strategy / error-type list. Name-keyed trades are converted first, against the list as it
+// stood BEFORE this change. Returns the number of trades converted.
+async function refCommit(kind,list){
+  var n=await refNormalizeTrades();
+  await saveRefs(kind,list);
+  return n;
+}
 // Trades can carry error types two ways: the current multi-select array (t.errors), or the
 // legacy single-string field (t.error) from before multi-select existed. This helper is the
 // single point of truth for reading them back out — every place that needs a trade's error
@@ -7723,6 +7791,7 @@ async function getErrorTypes(){return await getSetting('errorTypes',DEFAULT_ERRO
 // ('None', '— none —', 'Valid - Natural') that some old trades stored instead of leaving blank.
 function tradeErrorList(t){
   if(!t)return[];
+  if(Array.isArray(t.errorIds))return t.errorIds.filter(Boolean).map(function(id){return refName('errorTypes',id);});
   if(Array.isArray(t.errors))return t.errors.filter(Boolean);
   if(t.error)return[t.error];
   return[];
@@ -7784,13 +7853,11 @@ async function getChecklist(){
   return clEnsureIds(await getSetting('checklist',JSON.parse(JSON.stringify(DEFAULT_CHECKLIST))));
 }
 // ══ Strategy manager ══════════════════════════════
-// Strategies are just a plain string array in settings ('strategies'), shown as
-// editable cards here and as <option> values in the Log Trade strategy <select>
-// (populateStrategySelect). Because trades store the strategy *name* (not an id),
-// renaming or deleting a strategy has to walk every trade and update/guard on
-// that name — see updateStrategy (cascading rename) and deleteStrategy (blocks
-// delete if any trade still references the name). STRAT_COLORS is purely a
-// cosmetic accent cycle for the card list, unrelated to any stored data.
+// Strategies are stored in settings ('strategies') as [{id,name}] (see getRefs), shown as
+// editable cards here and as <option> values (names) in the Log Trade strategy <select>
+// (populateStrategySelect). Trades store the strategy's id (t.strategyId), so a rename
+// only changes the config; deleteStrategy still blocks a delete while any trade uses it.
+// STRAT_COLORS is purely a cosmetic accent cycle for the card list, unrelated to any stored data.
 function openStrategyManager(){renderStrategyList();document.getElementById('strategy-modal').classList.add('open');}
 var STRAT_COLORS=['#4d7fff','#34c97a','#9b7ff0','#e8a030','#e85555','#26c6da','#ff7043','#66bb6a'];
 // Renders the strategy list modal from persisted settings (not a working copy —
@@ -7820,38 +7887,38 @@ async function renderStrategyList(){
 async function addStrategy(){
   var inp=document.getElementById('new-strat-inp');var name=inp.value.trim();
   if(!name){toast('Enter a name','err');return;}
-  var strats=await getStrategies();if(strats.includes(name)){toast('Already exists','err');return;}
-  strats.push(name);await setSetting('strategies',strats);inp.value='';renderStrategyList();populateStrategySelect();toast('Strategy added','ok');ghAutoSyncConfig();
+  var strats=await getRefs('strategies');if(strats.some(function(r){return r.name===name;})){toast('Already exists','err');return;}
+  strats.push({id:refNewId('strategies',name,strats),name:name});
+  var synced=await refCommit('strategies',strats);
+  inp.value='';renderStrategyList();populateStrategySelect();toast('Strategy added'+refSyncedMsg(synced),'ok');ghAutoSyncConfig();if(synced)ghAutoSync();
 }
+// " — synced N trades" suffix for the toast when refCommit() converted name-keyed trades to ids.
+function refSyncedMsg(n){return n?' — synced '+n+' trade'+(n>1?'s':''):'';}
 async function deleteStrategy(idx){
-  var strats=await getStrategies();
-  var name=strats[idx];
+  var strats=await getRefs('strategies');
+  var r=strats[idx];if(!r)return;
   var trades=await dbGetAll('trades');
-  var using=trades.filter(function(t){return t.strategy===name;});
-  if(using.length){toast('Cannot delete "'+name+'" — used in '+using.length+' trade'+(using.length>1?'s':'')+' (including archived)','err');return;}
-  if(!confirm('Delete "'+name+'"?'))return;
-  strats.splice(idx,1);await setSetting('strategies',strats);renderStrategyList();populateStrategySelect();toast('Strategy deleted','ok');ghAutoSyncConfig();
+  var using=trades.filter(function(t){return tradeStrategyId(t)===r.id||tradeStrategyName(t)===r.name;});
+  if(using.length){toast('Cannot delete "'+r.name+'" — used in '+using.length+' trade'+(using.length>1?'s':'')+' (including archived)','err');return;}
+  if(!confirm('Delete "'+r.name+'"?'))return;
+  strats.splice(idx,1);
+  var synced=await refCommit('strategies',strats);
+  renderStrategyList();populateStrategySelect();toast('Strategy deleted'+refSyncedMsg(synced),'ok');ghAutoSyncConfig();if(synced)ghAutoSync();
 }
 async function updateStrategy(idx,name){
   if(!name)return;
-  var strats=await getStrategies();
-  var oldName=strats[idx];
-  if(oldName===name)return;
-  strats[idx]=name;
-  await setSetting('strategies',strats);
-  // Update all trades that used the old name
-  var trades=await dbGetAll('trades');
-  var updated=0;
-  for(var t of trades){
-    if(t.strategy===oldName){t.strategy=name;await dbPut('trades',t);updated++;}
-  }
+  var strats=await getRefs('strategies');
+  var r=strats[idx];
+  if(!r||r.name===name)return;
+  if(strats.some(function(x,i){return i!==idx&&x.name===name;})){toast('Already exists','err');renderStrategyList();return;}
+  // Trades store the strategy's id, so only the config changes. refCommit converts any trade still saved by
+  // NAME to the id first (against the old name), so none can be orphaned by this rename.
+  r.name=name;
+  var synced=await refCommit('strategies',strats);
   populateStrategySelect();
-  if(updated)toast('Strategy renamed — updated '+updated+' trade'+(updated>1?'s':''),'ok');
-  // Renames straddle both files: the list itself is config, but the cascade rewrote trades.
-  // ghAutoSync() alone used to cover both only because settings rode inside tj_data.json;
-  // now that tj_data.json is trades-only, the config push has to be explicit.
+  toast('Strategy renamed'+refSyncedMsg(synced),'ok');
   ghAutoSyncConfig();
-  ghAutoSync();
+  if(synced)ghAutoSync(); // converted trades live in tj_data.json — the config push alone never sends them
 }
 // Rebuilds the Log Trade form's strategy dropdown from settings, preserving the
 // current selection if it still exists (called after any add/rename/delete above,
@@ -7862,13 +7929,11 @@ async function populateStrategySelect(){
   if(strats.includes(cur))sel.value=cur;
 }
 // ══ Error type manager ══════════════════════════════
-// Same pattern as the Strategy manager above: error types are a plain string
-// array in settings ('errorTypes'), shown as editable cards here and as
-// <option> values in the Log Trade "Error type" <select> (populateErrorTypeSelect).
-// Trades store the error type *name* (not an id), so renaming/deleting has to
-// walk every trade and update/guard on that name — see updateErrorType
-// (cascading rename) and deleteErrorType (blocks delete if any trade still
-// references the name, including archived).
+// Same pattern as the Strategy manager above: error types are stored in settings
+// ('errorTypes') as [{id,name}], shown as editable cards here and as pills (names) in
+// the Log Trade "Error type" picker (populateErrorTypeSelect). Trades store the ids
+// (t.errorIds), so a rename only changes the config; deleteErrorType still blocks a
+// delete while any trade (including archived) uses it.
 function openErrorTypeManager(){renderErrorTypeList();document.getElementById('errtype-modal').classList.add('open');}
 async function renderErrorTypeList(){
   var types=await getErrorTypes();
@@ -7918,54 +7983,56 @@ async function renderErrorTypeList(){
   el.appendChild(wrap);
 }
 async function reorderErrorTypes(srcIdx,dstIdx){
-  var types=await getErrorTypes();
+  var types=await getRefs('errorTypes');
   if(srcIdx<0||srcIdx>=types.length||dstIdx<0||dstIdx>=types.length)return;
   var item=types.splice(srcIdx,1)[0];
   types.splice(dstIdx,0,item);
-  await setSetting('errorTypes',types);
-  renderErrorTypeList();populateErrorTypeSelect();ghAutoSyncConfig();
+  var synced=await refCommit('errorTypes',types);
+  renderErrorTypeList();populateErrorTypeSelect();ghAutoSyncConfig();if(synced)ghAutoSync();
 }
 async function addErrorType(){
   var inp=document.getElementById('new-errtype-inp');var name=inp.value.trim();
   if(!name){toast('Enter a name','err');return;}
-  var types=await getErrorTypes();if(types.includes(name)){toast('Already exists','err');return;}
-  types.push(name);await setSetting('errorTypes',types);inp.value='';renderErrorTypeList();populateErrorTypeSelect();toast('Error type added','ok');ghAutoSyncConfig();
+  var types=await getRefs('errorTypes');if(types.some(function(r){return r.name===name;})){toast('Already exists','err');return;}
+  types.push({id:refNewId('errorTypes',name,types),name:name});
+  var synced=await refCommit('errorTypes',types);
+  inp.value='';renderErrorTypeList();populateErrorTypeSelect();toast('Error type added'+refSyncedMsg(synced),'ok');ghAutoSyncConfig();if(synced)ghAutoSync();
 }
 async function deleteErrorType(idx){
-  var types=await getErrorTypes();
-  var name=types[idx];
+  var types=await getRefs('errorTypes');
+  var r=types[idx];if(!r)return;
   var trades=await dbGetAll('trades');
-  var using=trades.filter(function(t){return tradeErrorList(t).indexOf(name)!==-1;});
-  if(using.length){toast('Cannot delete "'+name+'" — used in '+using.length+' trade'+(using.length>1?'s':'')+' (including archived)','err');return;}
-  if(!confirm('Delete "'+name+'"?'))return;
-  types.splice(idx,1);await setSetting('errorTypes',types);renderErrorTypeList();populateErrorTypeSelect();toast('Error type deleted','ok');ghAutoSyncConfig();
+  var using=trades.filter(function(t){return(Array.isArray(t.errorIds)&&t.errorIds.indexOf(r.id)!==-1)||tradeErrorList(t).indexOf(r.name)!==-1;});
+  if(using.length){toast('Cannot delete "'+r.name+'" — used in '+using.length+' trade'+(using.length>1?'s':'')+' (including archived)','err');return;}
+  if(!confirm('Delete "'+r.name+'"?'))return;
+  types.splice(idx,1);
+  var synced=await refCommit('errorTypes',types);
+  renderErrorTypeList();populateErrorTypeSelect();toast('Error type deleted'+refSyncedMsg(synced),'ok');ghAutoSyncConfig();if(synced)ghAutoSync();
 }
 async function updateErrorType(idx,name){
   if(!name)return;
-  var types=await getErrorTypes();
-  var oldName=types[idx];
-  if(oldName===name)return;
-  if(types.includes(name)&&types.indexOf(name)!==idx){toast('Already exists','err');renderErrorTypeList();return;}
-  types[idx]=name;
-  await setSetting('errorTypes',types);
-  // Update all trades that used the old name — both the current array field and the
-  // legacy single-string field, so trades saved before multi-select existed still migrate.
+  var types=await getRefs('errorTypes');
+  var r=types[idx];
+  if(!r||r.name===name)return;
+  if(types.some(function(x,i){return i!==idx&&x.name===name;})){toast('Already exists','err');renderErrorTypeList();return;}
+  var oldName=r.name;
+  // Trades store error-type ids, so only the config changes. refCommit converts name-keyed trades to ids first.
+  r.name=name;
+  var synced=await refCommit('errorTypes',types);
+  // A trade that also lists a name no longer in the list can't be converted (tradeApplyRefs leaves it as names),
+  // so for those few the old name is still rewritten in place, exactly as before ids existed.
   var trades=await dbGetAll('trades');
-  var updated=0;
   for(var t of trades){
+    if(Array.isArray(t.errorIds))continue;
     var changed=false;
-    if(Array.isArray(t.errors)&&t.errors.indexOf(oldName)!==-1){
-      t.errors=t.errors.map(function(e){return e===oldName?name:e;});
-      changed=true;
-    }
+    if(Array.isArray(t.errors)&&t.errors.indexOf(oldName)!==-1){t.errors=t.errors.map(function(e){return e===oldName?name:e;});changed=true;}
     if(t.error===oldName){t.error=name;changed=true;}
-    if(changed){await dbPut('trades',t);updated++;}
+    if(changed){await dbPut('trades',t);synced++;}
   }
   populateErrorTypeSelect();
-  if(updated)toast('Error type renamed — updated '+updated+' trade'+(updated>1?'s':''),'ok');
-  // Both files — see updateStrategy() for why ghAutoSync() alone no longer carries config.
+  toast('Error type renamed'+refSyncedMsg(synced),'ok');
   ghAutoSyncConfig();
-  ghAutoSync();
+  if(synced)ghAutoSync(); // converted trades live in tj_data.json — the config push alone never sends them
 }
 // Rebuilds the Log Trade form's error-type dropdown from settings, preserving the
 // current selection if it still exists (called after any add/rename/delete above,
@@ -10492,6 +10559,7 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
     };
     trades.push(skippedTrade);
   }
+  trades.forEach(tradeApplyRefs); // store strategyId / errorIds, same as saveTrade()
   return{trades:trades,finalEquity:currentEquity,skippedCount:skippedCount};
 }
 // Create or update a session from the session modal. Branches into two very different paths:
@@ -13175,6 +13243,7 @@ async function saveTrade(){
     reviewed:_oldReviewed,
     loggedAt:editingId?(_oldLoggedAt||new Date().toISOString()):new Date().toISOString()
   };
+  tradeApplyRefs(trade); // the form works in names; the trade stores strategyId / errorIds
   await dbPut('trades',trade);
   // Update currentEquity for the affected session(s).
   // If the trade was moved from one session to another (oldSessionId !== sessionId),
@@ -13363,7 +13432,7 @@ async function editTrade(id){
   setOptPill('opt-method',trade.method);s('f-method-val',trade.method);
   setOptPill('opt-ltf',trade.ltf);s('f-ltf-val',trade.ltf);
   setOptPill('opt-trail',trade.tpTrail||'');s('f-trail-val',trade.tpTrail||'');
-  s('f-strategy',trade.strategy);setErrorPills(tradeErrorList(trade));s('f-rating',trade.rating);
+  s('f-strategy',tradeStrategyName(trade));setErrorPills(tradeErrorList(trade));s('f-rating',trade.rating);
   // Set f-acct to the equity *before* this trade was entered.
   // Correct for any trade position (1st, 2nd, Nth):
   //   startingEquity + sum of plDollar of all session trades that entered BEFORE this one.
@@ -13578,7 +13647,7 @@ var ALL_HISTORY_COLS=[
   {key:'qty',       label:'Qty',       sortVal:function(t){return parseFloat(t.qty)||0;},         render:function(t){return'<td class="mono">'+escHtml(String(t.qty||'—'))+'</td>';}},
   {key:'riskpct',   label:'Risk %',    sortVal:function(t){return parseFloat(t.riskpct)||0;},     render:function(t){return'<td class="mono">'+(t.riskpct?t.riskpct+'%':'—')+'</td>';}},
   {key:'riskDollar',label:'Risk $',    sortVal:function(t){return parseFloat(t.riskDollar)||0;},  render:function(t){return'<td class="mono">'+(t.riskDollar?'$'+parseFloat(t.riskDollar).toFixed(2):'—')+'</td>';}},
-  {key:'strategy',  label:'Strategy',  sortVal:function(t){return t.strategy||'';},               render:function(t){return'<td style="font-size:11px;color:var(--text2);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(t.strategy||'—')+'</td>';}},
+  {key:'strategy',  label:'Strategy',  sortVal:function(t){return tradeStrategyName(t);},               render:function(t){return'<td style="font-size:11px;color:var(--text2);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(tradeStrategyName(t)||'—')+'</td>';}},
   {key:'durationMin',label:'Duration', sortVal:function(t){return t.durationMin||0;},             render:function(t){if(!t.durationMin)return'<td>—</td>';var total=t.durationMin,days=Math.floor(total/1440),h=Math.floor((total%1440)/60),m=total%60;if(days>0){var label=days+'d'+(h>0?' '+h+'h':'');return'<td><span style="display:inline-flex;align-items:center;gap:4px;background:rgba(155,127,240,.12);border:1px solid rgba(155,127,240,.25);color:var(--purple);border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;font-family:DM Mono,monospace;white-space:nowrap">⏱ '+label+'</span></td>';}return'<td style="font-size:12px;color:var(--text2)">'+(h>0?h+'h ':'')+m+'m</td>';}},
   {key:'rating',    label:'User rating',    sortVal:function(t){return(t.rating||'').length;},         render:function(t){return'<td><span class="stars">'+(t.rating||'')+'</span></td>';}},
   {key:'setupRating',label:'Setup rating',sortVal:function(t){var r=computeSetupRating(t.checklist,_clAllItemsCache);if(!r)return-1;var tiers=_setupRatingsCache||DEFAULT_SETUP_RATINGS;var idx=tiers.findIndex(function(x){return x.name===r;});return idx===-1?-1:tiers.length-idx;},render:function(t){var info=computeSetupScoreInfo(t.checklist,_clAllItemsCache);return'<td style="white-space:nowrap">'+(info.name?'<span class="badge" style="'+srBadgeStyle(info.color)+';max-width:110px;overflow:hidden;text-overflow:ellipsis" title="'+escHtml(info.name)+'">'+escHtml(info.name)+'</span>':'<span style="color:var(--text3)">—</span>')+'</td>';}},
@@ -14748,7 +14817,7 @@ async function _renderHistoryImpl(){
       fskip=(document.getElementById('flt-skipped')||{}).value||'taken',
       fsrch=(document.getElementById('flt-search').value||'').toLowerCase();
   var filtered=trades.filter(function(t){
-    if(fp&&t.pair!==fp)return false;if(ft&&t.type!==ft)return false;if(fs&&t.strategy!==fs)return false;
+    if(fp&&t.pair!==fp)return false;if(ft&&t.type!==ft)return false;if(fs&&tradeStrategyName(t)!==fs)return false;
     if(fr==='win'&&t.winLoss!==1)return false;if(fr==='loss'&&t.winLoss!==0)return false;if(fr==='be'&&t.winLoss!==0.5)return false;
     if(fses&&t.sessionId!==fses)return false;
     if(!fses&&histTypeIds&&!histTypeIds.has(t.sessionId))return false;
@@ -15012,7 +15081,7 @@ function resetHistColWidth(e,key){
 async function populateFilters(){
   var trades=await dbGetAll('trades');
   var pairs=[...new Set(trades.map(function(t){return t.pair}))].sort();
-  var strats=[...new Set(trades.map(function(t){return t.strategy}))].sort();
+  var strats=[...new Set(trades.map(tradeStrategyName).filter(Boolean))].sort();
   var assetTypes=[...new Set(trades.map(function(t){return t.assetType}).filter(Boolean))].sort();
   var fp=document.getElementById('flt-pair'),fs=document.getElementById('flt-strategy');
   var fat=document.getElementById('flt-asset-type');
@@ -15128,7 +15197,7 @@ async function openDetail(id,opts){
     assetType:(trade.assetType?'<span class="badge badge-gray" title="Asset type">'+escHtml(trade.assetType)+'</span>':''),
     currency:'<span class="badge badge-gray" title="Account currency">'+_dC+'</span>',
     setupRating:dmSetupRatingHtml,
-    strategy:(trade.strategy?'<span class="badge badge-gray">'+escHtml(trade.strategy)+'</span>':''),
+    strategy:(tradeStrategyName(trade)?'<span class="badge badge-gray">'+escHtml(tradeStrategyName(trade))+'</span>':''),
     duration:(_dmDurTxt?'<span class="badge badge-gray mono" title="Duration">'+escHtml(_dmDurTxt)+'</span>':''),
     session:(_dmMsChip?'<span class="badge '+_dmMsChip.badge+'" title="Market session">'+escHtml(_dmMsChip.label)+'</span>':''),
     entryDate:((trade.entryTime&&String(trade.entryTime).length>=10)?'<span class="badge badge-gray mono" title="Entry date">'+escHtml(String(trade.entryTime).slice(0,10))+'</span>':''),
@@ -16103,7 +16172,7 @@ async function _renderDashboardImpl(){
     if(!sesF&&dashTypeIds&&!dashTypeIds.has(t.sessionId))return false;
     if(atF&&t.assetType!==atF)return false;
     if(pairF&&t.pair!==pairF)return false;
-    if(stratF&&t.strategy!==stratF)return false;
+    if(stratF&&tradeStrategyName(t)!==stratF)return false;
     if(skipF==='skipped'&&!t.skipped)return false;
     if(skipF==='taken'&&t.skipped)return false;
     return true;
@@ -16284,7 +16353,7 @@ async function _renderDashboardImpl(){
   if(charts.exit)charts.exit.destroy();
   var _cvExit=document.getElementById('chart-exit');
   if(_cvExit)charts.exit=safeChart(_cvExit.getContext('2d'),{type:'doughnut',data:{labels:exitLabelsD,datasets:[{data:exitDataD,backgroundColor:exitColorArrD,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',onClick:function(){},labels:{color:chartColors().legend,font:{size:10},padding:6,boxWidth:9}}}},plugins:[sliceValueLabelsPlugin('exitValueLabels')]});
-  var sM={};trades.forEach(function(t){var s=(t.strategy||'?').split('(')[0].trim();if(!sM[s])sM[s]={w:0,l:0,b:0};if(t.winLoss===1)sM[s].w++;else if(t.winLoss===0)sM[s].l++;else if(t.winLoss===0.5)sM[s].b++;});
+  var sM={};trades.forEach(function(t){var s=(tradeStrategyName(t)||'?').split('(')[0].trim();if(!sM[s])sM[s]={w:0,l:0,b:0};if(t.winLoss===1)sM[s].w++;else if(t.winLoss===0)sM[s].l++;else if(t.winLoss===0.5)sM[s].b++;});
   var sk=Object.keys(sM);
   if(charts.strat)charts.strat.destroy();
   var _cvStrat=document.getElementById('chart-strategy');
@@ -22191,15 +22260,16 @@ async function ghApplyConfigData(data){
 // those instead). Returns counts used to build the confirmation toast.
 async function ghMergeConfigData(data){
   var added={strategies:0,errorTypes:0,assetTypes:0,pairs:0,checklistSections:0,checklistItems:0};
-  if(Array.isArray(data.strategies)){
-    var strats=await getStrategies();
-    data.strategies.forEach(function(s){if(s&&!strats.includes(s)){strats.push(s);added.strategies++;}});
-    if(added.strategies)await setSetting('strategies',strats);
-  }
-  if(Array.isArray(data.errorTypes)){
-    var errs=await getSetting('errorTypes',[]);
-    data.errorTypes.forEach(function(s){if(s&&!errs.includes(s)){errs.push(s);added.errorTypes++;}});
-    if(added.errorTypes)await setSetting('errorTypes',errs);
+  // Strategies / error types: matched by id OR name (incoming plain names get the same deterministic id getRefs gives
+  // them), so a renamed entry can't come back as a duplicate of its old name.
+  for(var rk of ['strategies','errorTypes']){
+    if(!Array.isArray(data[rk]))continue;
+    var cur=await getRefs(rk);
+    refNormalize(rk,data[rk]).forEach(function(r){
+      if(cur.some(function(x){return x.id===r.id||x.name===r.name;}))return;
+      cur.push(r);added[rk]++;
+    });
+    if(added[rk])await saveRefs(rk,cur);
   }
   if(Array.isArray(data.assets)){
     var assets=await getAssets();
@@ -23765,10 +23835,15 @@ async function ghRestoreConfigBackup(){
     data=JSON.parse(rawContent);
     // Warn if incoming config is missing strategies or pairs used by current trades
     trades=await dbGetAll('trades');
-    var incomingStrats=data.strategies||[];
+    // Strategies may be named fields (v2) or a settings record (v3+). A file without them leaves strategies untouched.
+    var incStratRaw=Array.isArray(data.strategies)?data.strategies:(Array.isArray(data.settings)?((data.settings.find(function(r){return r&&r.id==='strategies';})||{}).value||null):[]);
+    var incomingStrats=refNormalize('strategies',incStratRaw||[]);
     var incomingAssets=data.assets||[];
     var incomingPairs=incomingAssets.reduce(function(acc,at){return acc.concat(at.pairs);;},[]);
-    missingStrats=[...new Set(trades.map(function(t){return t.strategy;}).filter(function(s){return s&&!incomingStrats.includes(s);}))];
+    if(incStratRaw)missingStrats=[...new Set(trades.filter(function(t){
+      var sid=tradeStrategyId(t),nm=tradeStrategyName(t);
+      return nm&&!incomingStrats.some(function(r){return r.id===sid||r.name===nm;});
+    }).map(tradeStrategyName))];
     missingPairs=[...new Set(trades.map(function(t){return t.pair;}).filter(function(p){return p&&!incomingPairs.includes(p);}))];
   }catch(e){toast('Restore error: '+e.message,'err');return;}
   var msg;
@@ -23790,7 +23865,8 @@ async function ghRestoreConfigBackup(){
       try{
         await ghApplyConfigData(data);
         // Re-add any missing items that current trades still need
-        if(missingStrats.length||missingPairs.length)await syncConfigFromTrades(trades);
+        // (always run: it only adds what's actually missing, and also restores error types whose ids trades use)
+        await syncConfigFromTrades(trades);
         toast('Config restored','ok');
         await populateStrategySelect();
         await populateErrorTypeSelect();
@@ -24294,12 +24370,27 @@ async function ghMergeLatestBackup(){
 }
 // ── After restoring trades, ensure config has all strategies/pairs/asset types referenced ──
 async function syncConfigFromTrades(importedTrades){
-  var addedStrats=[],addedPairs=[],addedTypes=[];
-  var strats=await getStrategies();
+  var addedStrats=[],addedPairs=[],addedTypes=[],addedErrs=[];
+  var strats=await getRefs('strategies');
+  var errRefs=await getRefs('errorTypes');
   var assets=await getAssets();
+  // An id the config doesn't have gets back the name it had earlier this session (_refKnown), else a placeholder
+  // the user can rename — renaming it then fixes every trade that uses it.
+  function addRef(kind,list,id,name,placeholder,addedArr){
+    if(id){
+      if(list.some(function(r){return r.id===id;}))return;
+      var nm=_refKnown[kind][id]||placeholder,base=nm,n=2;
+      while(list.some(function(r){return r.name===nm;})){nm=base+' '+(n++);}
+      list.push({id:id,name:nm});addedArr.push(nm);
+    }else if(name&&!list.some(function(r){return r.name===name;})){
+      list.push({id:refNewId(kind,name,list),name:name});addedArr.push(name);
+    }
+  }
   for(var t of importedTrades){
-    // Strategy
-    if(t.strategy&&!strats.includes(t.strategy)){strats.push(t.strategy);addedStrats.push(t.strategy);}
+    // Strategy (id, or name on trades saved before ids existed)
+    addRef('strategies',strats,(typeof t.strategyId==='string'&&t.strategyId)||'',t.strategy,'Restored strategy',addedStrats);
+    // Error types — only ids need restoring; a missing NAME still reads fine as a name
+    if(Array.isArray(t.errorIds))t.errorIds.forEach(function(id){if(id)addRef('errorTypes',errRefs,id,'','Restored error type',addedErrs);});
     // Asset type
     if(t.assetType){
       var at=assets.find(function(a){return a.name===t.assetType;});
@@ -24313,16 +24404,18 @@ async function syncConfigFromTrades(importedTrades){
       if(!def.pairs.includes(t.pair)){def.pairs.push(t.pair);addedPairs.push(t.pair);}
     }
   }
-  if(addedStrats.length)await setSetting('strategies',strats);
+  if(addedStrats.length)await saveRefs('strategies',strats);
+  if(addedErrs.length){await saveRefs('errorTypes',errRefs);if(typeof populateErrorTypeSelect==='function')await populateErrorTypeSelect();}
   if(addedTypes.length||addedPairs.length)await saveAssetsData(assets);
   var parts=[];
   if(addedStrats.length)parts.push(addedStrats.length+' strateg'+(addedStrats.length>1?'ies':'y'));
+  if(addedErrs.length)parts.push(addedErrs.length+' error type'+(addedErrs.length>1?'s':''));
   if(addedTypes.length)parts.push(addedTypes.length+' asset type'+(addedTypes.length>1?'s':''));
   if(addedPairs.length)parts.push(addedPairs.length+' pair'+(addedPairs.length>1?'s':''));
   if(parts.length)toast('Config updated: added '+parts.join(', ')+' from restored trades','ok');
   // Callers follow this with ghAutoSync() (trades). That used to push these additions too,
   // back when settings lived in tj_data.json — now the config file needs its own push.
-  if(addedStrats.length||addedTypes.length||addedPairs.length)ghAutoSyncConfig();
+  if(addedStrats.length||addedErrs.length||addedTypes.length||addedPairs.length)ghAutoSyncConfig();
 }
 // ── Restore a specific snapshot by path ──
 async function ghRestoreSnapshot(downloadUrl,filePath){
@@ -25645,7 +25738,7 @@ function calShowDayDetail(key){
       '<span class="badge '+badgeCls+'">'+badgeLbl+'</span>'+
       '<span style="font-weight:700;color:var(--text);font-family:DM Mono,monospace">#'+escHtml(t.num||'')+'</span>'+
       '<span style="color:var(--text);font-weight:600">'+escHtml(t.pair||'')+'</span>'+
-      '<span style="color:var(--text2);font-size:11px">'+escHtml(t.strategy||'—')+'</span>'+
+      '<span style="color:var(--text2);font-size:11px">'+escHtml(tradeStrategyName(t)||'—')+'</span>'+
       (t.partialTPs&&t.partialTPs.length?'<span style="font-size:9px;font-weight:700;background:rgba(77,127,255,.12);color:var(--accent);border-radius:3px;padding:1px 5px">'+t.partialTPs.length+' partial'+(t.partialTPs.length>1?'s':'')+'</span>':'')+
       '<span class="mono" style="color:'+plColor2+'">'+calPlFmt(pl2)+'</span>'+
       '<span class="mono" style="color:var(--text3);font-size:11px">'+rr+'</span>'+
@@ -26137,7 +26230,7 @@ function aiComputeMetrics(trades,sessions){
   // Best/worst strategy
   var stratGroups={};
   taken.forEach(function(t){
-    var s=t.strategy||'Unknown';
+    var s=tradeStrategyName(t)||'Unknown';
     if(!stratGroups[s])stratGroups[s]={trades:0,wins:0,pl:0};
     stratGroups[s].trades++;
     if(t.winLoss===1)stratGroups[s].wins++;
@@ -26276,7 +26369,7 @@ function aiBuilderPrompt(m,sessionInfo,depth){
     sample.forEach(function(t,i){
       var row='Trade #'+(i+1)+': '+t.pair+' | '+(t.type||'?')+' | '+(t.winLoss===1?'WIN':(t.winLoss===0.5?'BE':'LOSS'))+' | P/L: '+ccySym(tradeCcy(t))+(parseFloat(t.plDollar)||0).toFixed(2)+ccyTag(tradeCcy(t));
       if(t.actualRR!=null)row+=' | RR: '+parseFloat(t.actualRR).toFixed(2)+'R';
-      if(t.strategy)row+=' | Strategy: '+t.strategy;
+      if(tradeStrategyName(t))row+=' | Strategy: '+tradeStrategyName(t);
       if(tradeActiveErrors(t).length)row+=' | Error: '+tradeActiveErrors(t).join(', ');
       if(t.rating)row+=' | User rating: '+t.rating;
       var _adh=clAdherenceOf(t);
