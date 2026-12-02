@@ -2110,7 +2110,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <div class="stat-card" id="dash-streak-worst" style="padding:10px 12px"></div>
         <div class="stat-card" id="dash-stat-winrate" style="padding:10px 12px"></div>
         <div class="stat-card" id="dash-pl-card" style="padding:10px 12px"></div>
-        <div class="stat-card" id="dash-stat-rr" style="padding:10px 12px"></div>
+        <div class="stat-card" id="dash-stat-rr" style="padding:10px 12px;overflow:visible"></div>
         <div class="stat-card" id="dash-stat-hold" style="padding:10px 12px"></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:18px">
@@ -16188,6 +16188,11 @@ async function _renderDashboardImpl(){
   var gWin=wins.reduce(function(a,t){return a+t.plDollar},0);
   var gLoss=Math.abs(trades.filter(function(t){return t.winLoss===0}).reduce(function(a,t){return a+t.plDollar},0));
   var pf=gLoss>0?(gWin/gLoss).toFixed(2):'∞';
+  // Avg R of winning trades vs. avg R of losing trades (shown under the blended Avg RR / PF)
+  var _winRs=trades.filter(function(t){return t.winLoss===1&&t.actualRR!=null}).map(function(t){return t.actualRR});
+  var _lossRs=trades.filter(function(t){return t.winLoss===0&&t.actualRR!=null}).map(function(t){return t.actualRR});
+  var avgWinRR=_winRs.length?_winRs.reduce(function(a,v){return a+v},0)/_winRs.length:null;
+  var avgLossRR=_lossRs.length?_lossRs.reduce(function(a,v){return a+v},0)/_lossRs.length:null;
   var durT=trades.filter(function(t){return t.durationMin!=null&&t.durationMin>0});
   var avgDurMin=durT.length?durT.reduce(function(a,t){return a+t.durationMin},0)/durT.length:null;
   var durDisplay='—',durSub='no duration data';
@@ -16222,7 +16227,17 @@ async function _renderDashboardImpl(){
     document.getElementById('dash-pl-card').innerHTML='<div class="stat-label">Total P/L <span style="font-size:9px;color:var(--text3)">(per currency)</span></div><div class="stat-value" id="dash-pl-val" style="font-size:inherit">'+plSplitHtml(trades)+'</div><div class="stat-sub" id="dash-pl-sub">USD '+(_pU>=0?'+':'')+_pU.toFixed(2)+'% · CAD '+(_pC>=0?'+':'')+_pC.toFixed(2)+'%</div><div class="stat-sub" id="dash-fees-line" style="color:var(--text3);font-size:10px;margin-top:2px"></div>';
   } else
   document.getElementById('dash-pl-card').innerHTML='<div class="stat-label">Total P/L</div><div class="stat-value '+(totalPL>=0?'pos':'neg')+'" id="dash-pl-val">'+plSign+totalPL.toFixed(2)+'</div><div class="stat-sub" id="dash-pl-sub">'+(totalPLpct>=0?'+':'')+totalPLpct.toFixed(2)+'% · '+_viewSym+baselineForStats.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' \u2192 '+_viewSym+finalEquity.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</div><div class="stat-sub" id="dash-fees-line" style="color:var(--text3);font-size:10px;margin-top:2px"></div>';
-  document.getElementById('dash-stat-rr').innerHTML='<div class="stat-label">Avg RR · PF</div><div class="stat-value '+(avgRR!=null?(avgRR>=0?'pos':'neg'):'')+'">'+( avgRR!=null?avgRR.toFixed(2)+'R':'—')+'</div><div class="stat-sub">PF: '+pf+'</div>';
+  document.getElementById('dash-stat-rr').innerHTML='<div class="stat-label">Avg RR · PF</div>'+
+    '<div class="stat-value '+(avgRR!=null?(avgRR>=0?'pos':'neg'):'')+'">'+( avgRR!=null?avgRR.toFixed(2)+'R':'—')+'</div>'+
+    '<div class="stat-sub" style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 0">'+
+      '<span>PF: '+pf+'</span>'+
+      '<span class="th-info" tabindex="0">i<span class="th-info-tip"><b>Profit factor (PF)</b> = total won on winning trades ÷ total lost on losing trades. Above 1 means you make more than you lose; 1.5+ is solid, 2+ is strong.<br><br>The brackets show your <b>average win R</b> / <b>average loss R</b>.</span></span>'+
+      '<span style="margin-left:8px;font-weight:400;white-space:nowrap">('+
+        '<span style="color:var(--green)" title="Average R of winning trades ('+_winRs.length+')">'+(avgWinRR!=null?'+'+avgWinRR.toFixed(2)+'R':'—')+'</span>'+
+        ' <span style="color:var(--text3)">/</span> '+
+        '<span style="color:var(--red)" title="Average R of losing trades ('+_lossRs.length+')">'+(avgLossRR!=null?avgLossRR.toFixed(2)+'R':'—')+'</span>)'+
+      '</span>'+
+    '</div>';
   document.getElementById('dash-stat-hold').innerHTML='<div class="stat-label">Avg hold time</div><div class="stat-value" style="font-size:20px">'+durDisplay+'</div><div class="stat-sub">'+durSub+'</div>';
   _dashRenderStreaksMini(trades);
   _dashRenderHabitStreak(allTrades);
