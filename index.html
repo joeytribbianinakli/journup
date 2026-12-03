@@ -749,8 +749,8 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 #tab-0 .fi-price>.frow{flex:1 1 120px;min-width:110px}
 #tab-0 .fi-price>.frow:first-child{flex:2 1 250px}
 #tab-0 .fi-price>.frow:nth-child(2),#tab-0 .fi-price>.frow:nth-child(3){flex:.8 1 100px}
-#tab-0 .fi-dt>.frow:nth-child(1),#tab-0 .fi-dt>.frow:nth-child(3){flex:1 1 110px}
-#tab-0 .fi-dt>.frow:nth-child(2),#tab-0 .fi-dt>.frow:nth-child(4){flex:2 1 260px}
+#tab-0 .fi-dt>.frow:nth-child(1),#tab-0 .fi-dt>.frow:nth-child(2){flex:1 1 110px}
+#tab-0 .fi-dt>.frow:nth-child(3),#tab-0 .fi-dt>.frow:nth-child(4){flex:2 1 260px}
 #tab-0 .fi-dt>.frow:nth-child(n+5){flex:1 1 140px}
 /* Optional / secondary inputs: uniform small fields in a grid */
 #tab-0 .fi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
@@ -3225,6 +3225,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                     <label class="flabel">TP placement <span style="color:var(--red);margin-left:2px">*</span></label>
                     <div class="opt-group opt-group-v" id="opt-tpplace">
                       <span class="opt-pill opt-teal" data-val="Swing H/L" onclick="pickOpt(this,'tp-tpplace-val')">Swing H/L</span>
+                      <span class="opt-pill opt-pink" data-val="EQH/L" onclick="pickOpt(this,'tp-tpplace-val')">EQH/L</span>
                       <span class="opt-pill opt-green" data-val="Zone" onclick="pickOpt(this,'tp-tpplace-val')">Zone</span>
                     </div>
                     <input type="hidden" id="tp-tpplace-val" value="">
@@ -3266,24 +3267,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <div class="frow"><label class="flabel">Stop Loss <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-sl-price" step="any" placeholder="e.g. 1.07200" oninput="recalc()"></div>
             <div class="frow"><label class="flabel">Target price</label><input type="number" id="f-target-price" step="any" placeholder="auto" oninput="onTargetPriceInput()" title="Carried over from the position size calculator. When there is none, it is calculated from Entry, Stop Loss and Target RR until you type your own."></div>
           </div>
-          <!-- Partial TPs -->
-          <div class="partial-tp-section">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-              <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase">Partial TPs <span style="font-size:9px;font-weight:500;color:var(--text3);text-transform:none;letter-spacing:0">(optional)</span></div>
-              <button class="partial-tp-add-btn" onclick="addPartialTP()">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Add partial
-              </button>
-            </div>
-            <div id="partial-tp-list"></div>
-            <div class="partial-tp-desc-row" id="partial-tp-desc-row" style="display:none">
-              <label class="flabel" style="margin-bottom:4px">How were partials taken?</label>
-              <textarea id="partial-tp-desc" rows="2" placeholder="e.g. Took 50% at 1R (key resistance), remaining 50% at TP1 zone..."></textarea>
-            </div>
-          </div>
-          <!-- Row 2: Entry price | Entry time | Exit price | Exit time | Win/Loss (auto) | Market session (auto) -->
+          <!-- Row 2: Entry price | Exit price | Entry time | Exit time | Win/Loss (auto) | Market session (auto) -->
           <div class="frow-inline fi-dt">
             <div class="frow"><label class="flabel">Entry price <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-entry" step="any" placeholder="e.g. 1.07477" oninput="recalc()"></div>
+            <div class="frow"><label class="flabel" id="exit-price-label">Exit price <span id="exit-price-hint" style="display:none;font-size:9px;color:var(--accent);font-weight:500">(remainder / last TP)</span></label><input type="number" id="f-exit" step="any" placeholder="e.g. 1.07714" oninput="recalc()"></div>
             <div class="frow">
               <label class="flabel">Entry time <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0;font-size:9.5px">(required to close the trade)</span></label>
               <div class="dt-wrap">
@@ -3291,7 +3278,6 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <input type="text" id="f-etime-time" placeholder="e.g. 1430" maxlength="4" style="max-width:90px" oninput="onTimeInput(this)" onblur="onTimeBlur(this)" onfocus="onTimeFocus(this)" autocomplete="off">
               </div>
             </div>
-            <div class="frow"><label class="flabel" id="exit-price-label">Exit price <span id="exit-price-hint" style="display:none;font-size:9px;color:var(--accent);font-weight:500">(remainder / last TP)</span></label><input type="number" id="f-exit" step="any" placeholder="e.g. 1.07714" oninput="recalc()"></div>
             <div class="frow">
               <label class="flabel">Exit time <span style="color:var(--red);margin-left:2px">*</span></label>
               <div class="dt-wrap">
@@ -3307,6 +3293,21 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <div class="frow">
               <label class="flabel">Market session <span style="color:var(--text3);font-weight:400">(auto)</span></label>
               <input type="text" id="f-session-display" readonly style="color:var(--text3);cursor:default;font-family:DM Mono,monospace;font-weight:600" title="Auto-calculated from entry time — New York time, daylight-saving aware">
+            </div>
+          </div>
+          <!-- Partial TPs -->
+          <div class="partial-tp-section">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase">Partial TPs <span style="font-size:9px;font-weight:500;color:var(--text3);text-transform:none;letter-spacing:0">(optional)</span></div>
+              <button class="partial-tp-add-btn" onclick="addPartialTP()">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add partial
+              </button>
+            </div>
+            <div id="partial-tp-list"></div>
+            <div class="partial-tp-desc-row" id="partial-tp-desc-row" style="display:none">
+              <label class="flabel" style="margin-bottom:4px">How were partials taken?</label>
+              <textarea id="partial-tp-desc" rows="2" placeholder="e.g. Took 50% at 1R (key resistance), remaining 50% at TP1 zone..."></textarea>
             </div>
           </div>
           <input type="hidden" id="f-sl" value="">
@@ -3492,6 +3493,14 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           </div>
           <div class="analysis-body open">
             <div class="frow"><textarea id="issues-notes">1. </textarea></div>
+            <div class="screenshots-group" style="margin-top:10px">
+              <div class="screenshots-group-hdr"><span class="screenshots-group-title">Screenshots (optional)</span><span style="font-size:10px;color:var(--text3)"><kbd>Ctrl+V</kbd></span></div>
+              <div class="img-grid" id="imgs-issues"></div>
+              <div class="img-paste-zone" id="paste-zone-issues" tabindex="0" onclick="focusPasteZone('issues')" ondragover="onDragOver(event,'issues')" ondragleave="onDragLeave(event,'issues')" ondrop="onDrop(event,'issues')">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <p>Click here then <kbd>Ctrl+V</kbd> to paste · or drag &amp; drop</p>
+              </div>
+            </div>
           </div>
         </div>
         <!-- Post-journal / News: wrapped so balanceAnalysisCols() can park them under whichever column ends sooner -->
@@ -7591,8 +7600,8 @@ async function populateAssetSelectors(prefix, stripSlashes){
 // only creates stores during a version upgrade, so an existing DB won't pick up a new store
 // without this bump even if the array below is edited.
 var DB_NAME='TradingJournal',DB_VER=4,db=null;
-var SS_ZONES=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','postanalysis'];
-var pendingImages={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'ltf-1m':[],'setup':[],'postanalysis':[]};
+var SS_ZONES=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','issues','postanalysis'];
+var pendingImages={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'ltf-1m':[],'setup':[],'issues':[],'postanalysis':[]};
 var editingId=null,charts={};
 var dashPairFilterSelected=null; // pair (or asset type, depending on dashPairChartMode) selected in the "By pair" donut on the dashboard; null = show overall Win/Loss
 var dashPairChartMode='pair'; // 'pair' | 'assetType' — what the "By pair" donut (and its linked Win/Loss + Exit criteria) groups by
@@ -10370,7 +10379,7 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
       mistakes:randChoice(mistakeTemplates),
       lessons:randChoice(lessonTemplates),
       good:randChoice(goodTemplates),
-      imageIds:{'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'setup':[],'postanalysis':[]},
+      imageIds:{'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'setup':[],'issues':[],'postanalysis':[]},
       savedAt:new Date().toISOString(),
       loggedAt:fmtDt(entryDt)+':00'
     };
@@ -10553,7 +10562,7 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
       mistakes:randChoice(mistakeTemplates),
       lessons:randChoice(lessonTemplates),
       good:randChoice(skipGoodTemplates),
-      imageIds:{'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'setup':[],'postanalysis':[]},
+      imageIds:{'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'setup':[],'issues':[],'postanalysis':[]},
       savedAt:new Date().toISOString(),
       loggedAt:fmtDt2(sEntryDt)+':00'
     };
@@ -13164,7 +13173,7 @@ async function saveTrade(){
     winLoss=wlVal!==''?parseFloat(wlVal):(exit?(pl>0?1:(pl<0?0:0.5)):null);
   }
   var durMs=edt&&xdt?new Date(xdt)-new Date(edt):0;
-  var _emptyIds={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'setup':[],'postanalysis':[]};
+  var _emptyIds={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'setup':[],'issues':[],'postanalysis':[]};
   var imageIds=JSON.parse(JSON.stringify(_emptyIds));
   var oldSessionId=null; // track original session when editing, to rebalance it if the trade is moved
   var _oldLoggedAt=null;
@@ -13341,8 +13350,8 @@ async function clearForm(skipCancelEdit){
   document.querySelectorAll('[data-custom-zone]').forEach(function(el){el.remove();});
   // Also put default zones back in their canonical order in case a previous edit reordered them
   _applyTfZoneOrder(_DEFAULT_TF_ZONE_ORDER);
-  SS_ZONES=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','postanalysis'];
-  pendingImages={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'ltf-1m':[],'setup':[],'postanalysis':[]};
+  SS_ZONES=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','issues','postanalysis'];
+  pendingImages={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'ltf-1m':[],'setup':[],'issues':[],'postanalysis':[]};
   clearPartialTPs();
   SS_ZONES.forEach(function(z){var g=document.getElementById('imgs-'+z);if(g)g.innerHTML='';});
   activePasteZone=null;
@@ -13488,7 +13497,7 @@ async function editTrade(id){
   resetTfPills();
   // Restore custom TF zones that were saved with this trade
   if(trade.imageIds){
-    var _defaultZones=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','postanalysis'];
+    var _defaultZones=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','issues','postanalysis'];
     Object.keys(trade.imageIds).forEach(function(z){
       if(!_defaultZones.includes(z)&&(trade.imageIds[z]||[]).length>0){
         // Determine group prefix (htf/mtf/ltf) and label
@@ -15260,6 +15269,7 @@ async function openDetail(id,opts){
   // which zone/group it came from.
   var imgSections='';
   var postJournalImgHtml='';
+  var issuesImgHtml='';
   _dmImgList=[];
   _dmImgLabels=[];
   var _ssGroupN=0; // tracks render order so only the first group skips the divider
@@ -15272,7 +15282,7 @@ async function openDetail(id,opts){
         'htf-W':'HTF — W','htf-D':'HTF — D','htf-4h':'HTF — 4h',
         'mtf-1h':'MTF — 1h','mtf-30m':'MTF — 30m',
         'ltf-15m':'LTF — 15m','ltf-5m':'LTF — 5m','ltf-1m':'LTF — 1m',
-        'setup':'Setup','postanalysis':'Post-journal'
+        'setup':'Setup','issues':'Issues','postanalysis':'Post-journal'
       };
       return {label:m[z]||z.toUpperCase()};
     };
@@ -15293,22 +15303,26 @@ async function openDetail(id,opts){
     // trader arranged it), falling back to the live SS_ZONES for older trades saved
     // before per-trade zone order existed.
     var _tzo=trade.tfZoneOrder;
-    var _groupOrder=_tzo?['htf','mtf','ltf'].reduce(function(acc,g){return acc.concat((_tzo[g]&&_tzo[g].length)?_tzo[g]:_DEFAULT_TF_ZONE_ORDER[g]);},[]):SS_ZONES.filter(function(z){return z!=='setup'&&z!=='postanalysis';});
+    var _groupOrder=_tzo?['htf','mtf','ltf'].reduce(function(acc,g){return acc.concat((_tzo[g]&&_tzo[g].length)?_tzo[g]:_DEFAULT_TF_ZONE_ORDER[g]);},[]):SS_ZONES.filter(function(z){return z!=='setup'&&z!=='issues'&&z!=='postanalysis';});
     var _allDetailZones=['setup'].concat(_groupOrder);
-    Object.keys(trade.imageIds).forEach(function(z){if(z!=='postanalysis'&&!_allDetailZones.includes(z))_allDetailZones.push(z);});
+    Object.keys(trade.imageIds).forEach(function(z){if(z!=='issues'&&z!=='postanalysis'&&!_allDetailZones.includes(z))_allDetailZones.push(z);});
     for(var zone of _allDetailZones){
       var zImgs=[];
       for(var imgId of(trade.imageIds[zone]||[])){var img=await dbGet('images',imgId);if(img){var src=img.cloudUrl||img.dataUrl;_dmImgList.push(src);_dmImgLabels.push(_zoneMeta(zone).label);var _idx=_dmImgList.length-1;zImgs.push('<div class="img-thumb" style="aspect-ratio:16/10"><img src="'+src+'" onclick="dmFocusImage('+_idx+')"></div>');}}
       if(zImgs.length)allImgHtml.push(_ssGroupHtml(_zoneMeta(zone),zImgs.length,zImgs.join('')));
     }
     if(allImgHtml.length)imgSections=allImgHtml.join('');
+    // Issues screenshots: own labelled group, shown after the TF screenshots and before Post-journal.
+    var isImgs=[];
+    for(var isImgId of(trade.imageIds['issues']||[])){var isImg=await dbGet('images',isImgId);if(isImg){var isSrc=isImg.cloudUrl||isImg.dataUrl;_dmImgList.push(isSrc);_dmImgLabels.push(_zoneMeta('issues').label);var _isIdx=_dmImgList.length-1;isImgs.push('<div class="img-thumb" style="aspect-ratio:16/10"><img src="'+isSrc+'" onclick="dmFocusImage('+_isIdx+')"></div>');}}
+    if(isImgs.length)issuesImgHtml=_ssGroupHtml(_zoneMeta('issues'),isImgs.length,isImgs.join(''));
     // Post-journal screenshots are built separately so they can be grouped with their own
     // label in the screenshots panel, alongside every other zone.
     var pjImgs=[];
     for(var pjImgId of(trade.imageIds['postanalysis']||[])){var pjImg=await dbGet('images',pjImgId);if(pjImg){var pjSrc=pjImg.cloudUrl||pjImg.dataUrl;_dmImgList.push(pjSrc);_dmImgLabels.push(_zoneMeta('postanalysis').label);var _pjIdx=_dmImgList.length-1;pjImgs.push('<div class="img-thumb" style="aspect-ratio:16/10"><img src="'+pjSrc+'" onclick="dmFocusImage('+_pjIdx+')"></div>');}}
     if(pjImgs.length)postJournalImgHtml=_ssGroupHtml(_zoneMeta('postanalysis'),pjImgs.length,pjImgs.join(''));
   }
-  var screenshotsPanelHtml=imgSections+postJournalImgHtml;
+  var screenshotsPanelHtml=imgSections+issuesImgHtml+postJournalImgHtml;
   var biasHtml='';
   if(trade.biasNarrative){var bArr=[];for(var tf in trade.biasNarrative){var v=trade.biasNarrative[tf];if(v&&v!=='neutral')bArr.push('<span class="badge '+(v==='bull'?'badge-green':'badge-red')+'">'+tf+': '+(v==='bull'?'Bullish':'Bearish')+'</span>');}if(bArr.length)biasHtml='<div class="detail-section-title" data-dms="bias">Narrative bias</div><div class="pill-row">'+bArr.join('')+'</div>';}
   var planHtml='';
