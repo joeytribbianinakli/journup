@@ -12268,6 +12268,7 @@ function renderPartialTPs(){
     if(exitLabel){
       exitLabel.innerHTML='Exit price <span style="color:var(--red);margin-left:2px">*</span>'
         +' <span id="exit-price-hint" style="display:none;font-size:9px;color:var(--accent);font-weight:500">(remainder / last TP)</span>';
+      exitLabel.title='';exitLabel.style.whiteSpace='';
     }
     var qv=document.getElementById('qty-partial-validation');if(qv)qv.style.display='none';
     recalc();
@@ -12284,8 +12285,10 @@ function renderPartialTPs(){
   }
   if(exitLabel){
     exitLabel.innerHTML='Exit price'
-      +' <span style="font-size:9px;color:var(--amber);font-weight:600;margin-left:4px">↳ set by last partial TP</span>'
+      +' <span style="font-size:9px;color:var(--amber);font-weight:600;margin-left:4px;white-space:nowrap">↳ last TP</span>'
       +' <span id="exit-price-hint" style="display:none"></span>';
+    exitLabel.title='Exit price is set by the last partial TP';
+    exitLabel.style.whiteSpace='nowrap';
   }
   var html='';
   _partialTPs.forEach(function(p,i){
