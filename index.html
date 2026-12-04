@@ -1135,6 +1135,55 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .dash-filter-group{display:flex;flex-direction:column;gap:3px;min-width:130px;flex:1}
 .dash-filter-label{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em}
 .dash-filter-group select{font-size:11px;padding:5px 28px 5px 8px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+/* ── Logged-date range filter: From/To date pair added to every trade-filter panel ── */
+.logged-range-group{flex:2 1 250px;min-width:230px;max-width:380px}
+.logged-range-label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logged-range-life{background:none;border:none;padding:0;margin:0;font:inherit;font-size:9px;font-weight:700;color:var(--accent);text-transform:none;letter-spacing:0;cursor:pointer}
+.logged-range-life:hover{text-decoration:underline}
+.logged-range-inputs{display:flex;align-items:center;gap:6px}
+.logged-range-inputs input[type=date]{flex:1 1 0;min-width:0;width:auto;font-size:11px;padding:5px 8px}
+.logged-range-sep{font-size:11px;color:var(--text3);flex-shrink:0}
+/* ── Modern date picker for the Logged date From / To filters (replaces the native popup) ── */
+.tjdp-native{display:none!important}
+.tjdp-trigger{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:7px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:11px;line-height:1.55;padding:5px 8px;text-align:left;cursor:pointer;outline:none;transition:border-color .15s,box-shadow .2s,background-color .15s}
+.tjdp-trigger:hover{border-color:var(--border2)}
+.tjdp-trigger:focus-visible,.tjdp-trigger.open{border-color:var(--accent);box-shadow:0 0 0 3px rgba(77,127,255,.13)}
+.tjdp-trigger svg{width:13px;height:13px;flex-shrink:0;stroke:var(--text3);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tjdp-trigger.open svg{stroke:var(--accent)}
+.tjdp-val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tjdp-val.ph{color:var(--text3)}
+.tjdp-trigger.compact{padding:5px 6px;gap:0;font-size:10.5px}
+.tjdp-trigger.compact svg{display:none}
+.tjdp-pop{position:fixed;z-index:100000;width:268px;max-width:calc(100vw - 16px);box-sizing:border-box;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-xl);box-shadow:0 16px 40px rgba(0,0,0,.32),0 2px 8px rgba(0,0,0,.18);padding:12px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--text);user-select:none;-webkit-user-select:none;animation:tjdpIn .14s var(--ease-out,ease-out)}
+@keyframes tjdpIn{from{opacity:0;transform:translateY(-4px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tjdp-pop{animation:none}}
+.tjdp-head{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.tjdp-nav{width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:none;border:none;border-radius:8px;color:var(--text2);cursor:pointer;padding:0;transition:background .12s,color .12s}
+.tjdp-nav svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tjdp-nav:hover:not(:disabled){background:var(--bg4);color:var(--text)}
+.tjdp-nav:disabled{opacity:.25;cursor:not-allowed}
+.tjdp-title{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;height:28px;background:none;border:none;border-radius:8px;color:var(--text);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:0 8px;transition:background .12s}
+.tjdp-title svg{width:11px;height:11px;stroke:var(--text3);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.tjdp-title:hover{background:var(--bg4)}
+.tjdp-nav:focus-visible,.tjdp-title:focus-visible,.tjdp-day:focus-visible,.tjdp-cell:focus-visible,.tjdp-link:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tjdp-body{height:228px}
+.tjdp-days{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:22px repeat(6,32px);gap:2px}
+.tjdp-dow{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--text3)}
+.tjdp-day,.tjdp-cell{display:flex;align-items:center;justify-content:center;background:none;border:none;border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;cursor:pointer;padding:0;transition:background .1s,color .1s}
+.tjdp-day:hover:not(:disabled),.tjdp-cell:hover:not(:disabled){background:var(--bg4)}
+.tjdp-day.out{color:var(--text3);opacity:.6}
+.tjdp-day.inrange{background:rgba(77,127,255,.13)}
+.tjdp-day.today,.tjdp-cell.today{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent);font-weight:700}
+.tjdp-day.sel,.tjdp-cell.sel{background:var(--accent);color:#fff;font-weight:700;box-shadow:none;opacity:1}
+.tjdp-day.sel:hover,.tjdp-cell.sel:hover{background:var(--accent2)!important}
+.tjdp-day:disabled,.tjdp-cell:disabled{opacity:.25;cursor:not-allowed}
+.tjdp-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:6px;height:100%}
+.tjdp-cell{font-size:12.5px;font-weight:600}
+.tjdp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
+.tjdp-link{background:none;border:none;padding:3px 6px;margin:0 -6px;border-radius:6px;font-family:inherit;font-size:11px;font-weight:700;color:var(--accent);cursor:pointer}
+.tjdp-link:hover:not(:disabled){text-decoration:underline}
+.tjdp-link:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:600px){.logged-range-group{min-width:100%!important;max-width:none!important;flex:1 1 100%!important}}
 /* ── History filter panel: collapsible filter trigger row on page-history ── */
 .history-filter-panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:14px;overflow:hidden}
 .history-filter-trigger{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;gap:8px;cursor:pointer;user-select:none;transition:background .1s}
@@ -2089,6 +2138,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <option value="skipped">Skipped trades</option>
               </select>
             </div>
+            <div class="dash-filter-group logged-range-group">
+              <div class="dash-filter-label logged-range-label"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></div>
+              <div class="logged-range-inputs"><input type="date" id="dash-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('dash')"><span class="logged-range-sep">–</span><input type="date" id="dash-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('dash')"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -2224,6 +2277,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <option>Invalid - Manual</option>
                 <option>Checklist</option>
               </select>
+            </div>
+            <div class="dash-filter-group logged-range-group">
+              <div class="dash-filter-label logged-range-label"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></div>
+              <div class="logged-range-inputs"><input type="date" id="trd-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('trd')"><span class="logged-range-sep">–</span><input type="date" id="trd-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('trd')"></div>
             </div>
           </div>
           <div style="margin-top:8px;text-align:right">
@@ -2678,6 +2735,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <option>Checklist</option>
               </select>
             </div>
+            <div class="dash-filter-group logged-range-group">
+              <div class="dash-filter-label logged-range-label"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></div>
+              <div class="logged-range-inputs"><input type="date" id="edg-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('edg')"><span class="logged-range-sep">–</span><input type="date" id="edg-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('edg')"></div>
+            </div>
           </div>
           <div style="margin-top:8px;text-align:right">
             <button class="btn btn-ghost btn-sm" onclick="resetEdgFilters()">Reset filters</button>
@@ -2888,6 +2949,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <option value="skipped">Skipped trades</option>
               </select>
             </div>
+            <div class="dash-filter-group logged-range-group">
+              <div class="dash-filter-label logged-range-label"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></div>
+              <div class="logged-range-inputs"><input type="date" id="cal-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('cal')"><span class="logged-range-sep">–</span><input type="date" id="cal-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('cal')"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -2947,6 +3012,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <option value="taken">Taken trades</option>
             <option value="skipped">Skipped trades</option>
           </select>
+        </div>
+        <div class="ai-filter-group logged-range-group">
+          <div class="ai-filter-label logged-range-label"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></div>
+          <div class="logged-range-inputs"><input type="date" id="ai-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('ai')"><span class="logged-range-sep">–</span><input type="date" id="ai-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('ai')"></div>
         </div>
         <div class="ai-filter-group" style="min-width:110px;max-width:150px">
           <div class="ai-filter-label">Analysis depth</div>
@@ -3457,8 +3526,8 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           </div>
           <div class="analysis-body open">
             <div class="frow"><label class="flabel">Setup description <span style="color:var(--red);margin-left:2px">*</span></label><textarea id="setup-notes">1. Range: 
-2. Idea: 
-3. TP: 
+2. TP: 
+3. Zone Idea: 
 4. Other info: </textarea></div>
             <div class="screenshots-group" style="margin-top:10px">
               <div class="screenshots-group-hdr"><span class="screenshots-group-title">Screenshots (optional)</span><span style="font-size:10px;color:var(--text3)"><kbd>Ctrl+V</kbd></span></div>
@@ -3851,6 +3920,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <option value="skipped">Skipped trades</option>
               </select>
             </div>
+            <div class="hist-filter-group logged-range-group">
+              <div class="hist-filter-label logged-range-label"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></div>
+              <div class="logged-range-inputs"><input type="date" id="flt-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('flt')"><span class="logged-range-sep">–</span><input type="date" id="flt-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('flt')"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -3902,6 +3975,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <option value="taken">Taken trades</option>
                 <option value="skipped">Skipped trades</option>
               </select>
+            </div>
+            <div class="frow logged-range-group" style="margin-bottom:0">
+              <label class="flabel logged-range-label" style="display:flex"><span>Logged date</span><button type="button" class="logged-range-life" style="display:none" onclick="loggedRangeReset()" title="Back to lifetime (oldest logged trade to today)">Lifetime</button></label>
+              <div class="logged-range-inputs"><input type="date" id="mc-logged-from" min="1000-01-01" max="9999-12-31" title="Logged from" oninput="clampDateYear(this)" onchange="loggedRangeChanged('mc')"><span class="logged-range-sep">–</span><input type="date" id="mc-logged-to" min="1000-01-01" max="9999-12-31" title="Logged to" oninput="clampDateYear(this)" onchange="loggedRangeChanged('mc')"></div>
             </div>
             <div class="frow" style="min-width:110px;margin-bottom:0">
               <label class="flabel">Simulations</label>
@@ -9356,7 +9433,7 @@ function _buildSetupNotes(existing){
   // Keep whatever the user typed from line 4 ("Other info") onward.
   var m=/(^|\n)(4\.[^\n]*[\s\S]*)$/.exec(existing||'');
   var tail=m?m[2]:'4. Other info: ';
-  return '1. Range: '+range+'\n2. Idea: '+idea+'\n3. TP: '+tp+'\n'+tail;
+  return '1. Range: '+range+'\n2. TP: '+tp+'\n3. Zone Idea: '+idea+'\n'+tail;
 }
 function _buildPlanThen(){
   var type=_ledType();
@@ -9469,6 +9546,410 @@ var SESSION_TYPE_BADGE_CLASS={live:'badge-blue',paperlive:'badge-green',backtest
 function sessionTypeOf(s){return s.type||(s.isDemo?'demo':'live');}
 // Reads a "Session type" filter select's current value; missing element = no type filter.
 function getSessionTypeFilterVal(id){var el=document.getElementById(id);return el?el.value:'';}
+// ══ Logged-date range filter ═════════════════════════════════════════════
+// A "Logged date" From / To pair on every page that filters trades (Dashboard, Trade Analytics,
+// Edge Analyzer, Calendar, History, AI Analyzer, Monte Carlo). A trade's logged date is when it
+// was logged: loggedAt, falling back to savedAt, then entryTime for legacy records with neither.
+// The default is LIFETIME — both bounds open, so nothing is ever excluded; the inputs then just
+// DISPLAY the oldest logged date and today. The range is held in memory only (every page load
+// starts at lifetime) and is shared by all pages, like the other cross-page filters.
+var LOGGED_RANGE_PAGES=['dash','trd','edg','cal','flt','ai','mc'];
+var _loggedRange={from:'',to:'',fromMs:null,toMs:null};
+// Oldest logged day per page (key = page prefix), among the trades that page's OTHER filters let through.
+// It is the earliest day each page's From/To pickers will accept, and what the lifetime default displays.
+var _loggedOldestBy={};
+function _loggedOldestFor(prefix){return _loggedOldestBy[prefix]||'';}
+function _loggedDayKey(d){var m=d.getMonth()+1,dd=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd;}
+function _loggedMsOf(t){var raw=t&&(t.loggedAt||t.savedAt||t.entryTime);if(!raw)return NaN;return new Date(raw).getTime();}
+function loggedRangeActive(){return _loggedRange.fromMs!=null||_loggedRange.toMs!=null;}
+// True when the trade's logged date falls inside the chosen range. Lifetime (default) = always true.
+function tradeInLoggedRange(t){
+  var r=_loggedRange;
+  if(r.fromMs==null&&r.toMs==null)return true;
+  var ms=_loggedMsOf(t);
+  if(isNaN(ms))return false;
+  if(r.fromMs!=null&&ms<r.fromMs)return false;
+  if(r.toMs!=null&&ms>r.toMs)return false;
+  return true;
+}
+function _loggedSetRange(from,to){
+  var fm=from?new Date(from+'T00:00:00').getTime():NaN,tm=to?new Date(to+'T23:59:59.999').getTime():NaN;
+  _loggedRange.from=isNaN(fm)?'':from;_loggedRange.fromMs=isNaN(fm)?null:fm;
+  _loggedRange.to=isNaN(tm)?'':to;_loggedRange.toMs=isNaN(tm)?null:tm;
+}
+// Text appended to a filter header's summary line while a custom range is active ('' at lifetime).
+function loggedRangeSummaryText(){
+  if(!loggedRangeActive())return '';
+  return 'Logged '+(_loggedRange.from||'start')+' \u2192 '+(_loggedRange.to||'today');
+}
+function _loggedRefreshSummaries(){
+  updateFilterSessionSummary('dash-session-filter','dash-filter-summary','dash-skipped-filter');
+  updateFilterSessionSummary('trd-session-filter','trd-filter-summary','trd-skipped-filter');
+  updateFilterSessionSummary('cal-session-filter','cal-filter-summary','cal-skipped-filter');
+  updateFilterSessionSummary('flt-session','hist-filter-summary','flt-skipped');
+  updateFilterSessionSummary('edg-session-filter','edg-filter-summary','edg-skipped-filter');
+}
+// Pushes the shared range into every page's From/To inputs. At lifetime the inputs show the
+// oldest logged date and today (display only — the stored bounds stay open-ended).
+function loggedRangeUpdateUI(){
+  var toV=_loggedRange.to||_loggedDayKey(new Date());
+  LOGGED_RANGE_PAGES.forEach(function(p){
+    var f=document.getElementById(p+'-logged-from'),t=document.getElementById(p+'-logged-to');
+    var old=_loggedOldestFor(p);
+    // Earliest selectable day = oldest logged trade under this page's current filters.
+    var minAttr=old||'1000-01-01';
+    if(f&&f.getAttribute('min')!==minAttr)f.setAttribute('min',minAttr);
+    if(t&&t.getAttribute('min')!==minAttr)t.setAttribute('min',minAttr);
+    // A stored From earlier than that day excludes nothing (no trade is older), so just show the oldest day.
+    var fromV=_loggedRange.from||old||'';
+    if(old&&fromV&&fromV<old)fromV=old;
+    if(f&&f.value!==fromV)f.value=fromV;
+    if(t&&t.value!==toV)t.value=toV;
+  });
+  var act=loggedRangeActive();
+  document.querySelectorAll('.logged-range-life').forEach(function(b){b.style.display=act?'':'none';});
+  _loggedRefreshSummaries();
+}
+// Re-renders the page whose filter was just changed (AI / Monte Carlo read the range on Run).
+function loggedRangeRerender(prefix){
+  if(prefix==='dash')renderDashboard();
+  else if(prefix==='trd')renderTradeAnalytics();
+  else if(prefix==='edg')renderEdgeAnalyzer();
+  else if(prefix==='cal')calJumpToMostRecent().then(function(){renderCalendar();});
+  else if(prefix==='flt')renderHistory();
+}
+// onchange of a From/To input on the page with the given prefix.
+function loggedRangeChanged(prefix){
+  var f=document.getElementById(prefix+'-logged-from'),t=document.getElementById(prefix+'-logged-to');
+  var fv=f?f.value:'',tv=t?t.value:'';
+  var old=_loggedOldestFor(prefix);
+  // Nothing earlier than the oldest logged day under this page's filters can be chosen.
+  if(old&&fv&&fv<old)fv=old;
+  if(old&&tv&&tv<old)tv=old;
+  // A bound left on its lifetime default (oldest logged date / today) stays open-ended, so
+  // lifetime keeps covering trades logged later.
+  if(fv&&fv===old)fv='';
+  if(tv&&tv===_loggedDayKey(new Date()))tv='';
+  if(fv&&tv&&fv>tv){var x=fv;fv=tv;tv=x;} // reversed range → swap
+  _loggedSetRange(fv,tv);
+  loggedRangeUpdateUI();
+  loggedRangeRerender(prefix);
+}
+// "Lifetime" link: back to oldest logged date → today.
+function loggedRangeReset(){
+  _loggedSetRange('','');
+  loggedRangeUpdateUI();
+  var map={'dashboard':'dash','trade-analytics':'trd','edge':'edg','calendar':'cal','history':'flt'};
+  var p=map[_currentPage];if(p)loggedRangeRerender(p);
+}
+// Builds a "would this trade be shown?" test for one page that mirrors that page's own filters
+// EXCEPT the logged-date range itself — so the date pickers can offer, as their earliest day, the
+// oldest logged trade that the page's other filters (session type / currency / session / asset /
+// pair / strategy / direction / error / result / trade type / starred / search) still let through.
+function _loggedPagePredicate(prefix,sessions){
+  var gv=function(id){var el=document.getElementById(id);return el?el.value:'';};
+  var ids={
+    dash:{ses:'dash-session-filter',type:'dash-sessiontype-filter',skip:'dash-skipped-filter'},
+    trd:{ses:'trd-session-filter',type:'trd-sessiontype-filter',skip:'trd-skipped-filter'},
+    edg:{ses:'edg-session-filter',type:'edg-sessiontype-filter',skip:'edg-skipped-filter'},
+    cal:{ses:'cal-session-filter',type:'cal-sessiontype-filter',skip:'cal-skipped-filter'},
+    flt:{ses:'flt-session',type:'flt-sessiontype',skip:'flt-skipped'},
+    ai:{ses:'ai-session-filter',type:'ai-sessiontype-filter',skip:'ai-trade-type-filter'},
+    mc:{ses:'mc-session',type:'mc-sessiontype-filter',skip:'mc-skipped-filter'}
+  }[prefix];
+  var arch=new Set(sessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
+  var demo=new Set(sessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoOn=prefix==='flt'?!!_histDemoMode:(prefix==='ai'?!!_aiDemoMode:!!_dashDemoMode);
+  var sesId=gv(ids.ses),typeIds=sessionIdsMatchingType(sessions,ids.type),skip=gv(ids.skip)||'taken';
+  var extra=null;
+  if(prefix==='dash'){
+    var dAt=gv('dash-asset-type-filter'),dPair=gv('dash-pair-filter'),dStrat=gv('dash-strategy-filter');
+    extra=function(t){
+      if(dAt&&t.assetType!==dAt)return false;
+      if(dPair&&t.pair!==dPair)return false;
+      if(dStrat&&tradeStrategyName(t)!==dStrat)return false;
+      return true;
+    };
+  }else if(prefix==='trd'||prefix==='edg'){
+    var xPair=gv(prefix+'-pair-filter'),xDir=gv(prefix+'-direction-filter'),xErr=gv(prefix+'-error-filter');
+    extra=function(t){
+      if(xPair&&t.pair!==xPair)return false;
+      if(xDir&&t.type!==xDir)return false;
+      if(xErr==='__clean__'){if(tradeActiveErrors(t).length>0)return false;}
+      else if(xErr){if(tradeActiveErrors(t).indexOf(xErr)===-1)return false;}
+      return true;
+    };
+  }else if(prefix==='flt'){
+    var hPair=gv('flt-pair'),hType=gv('flt-type'),hStrat=gv('flt-strategy'),hRes=gv('flt-result'),hAt=gv('flt-asset-type'),hQ=(gv('flt-search')||'').toLowerCase();
+    extra=function(t){
+      if(hPair&&t.pair!==hPair)return false;
+      if(hType&&t.type!==hType)return false;
+      if(hStrat&&tradeStrategyName(t)!==hStrat)return false;
+      if(hAt&&t.assetType!==hAt)return false;
+      if(hRes){
+        // skipped trades get their hypothetical win/loss from enrichSkippedPL, same as the History table
+        var tt=t.skipped?enrichSkippedPL([t])[0]:t;
+        if(hRes==='win'&&tt.winLoss!==1)return false;
+        if(hRes==='loss'&&tt.winLoss!==0)return false;
+        if(hRes==='be'&&tt.winLoss!==0.5)return false;
+      }
+      if(_histStarredOnly&&!t.starred)return false;
+      if(hQ&&!((t.pair||'').toLowerCase().includes(hQ)||(t.num||'').toLowerCase().includes(hQ)||(t.lessons||'').toLowerCase().includes(hQ)))return false;
+      return true;
+    };
+  }
+  return function(t){
+    if(arch.has(t.sessionId))return false;
+    if(prefix==='mc'&&sesId){
+      if(t.sessionId!==sesId)return false;
+    }else{
+      if(demoOn&&!demo.has(t.sessionId))return false;
+      if(!demoOn&&demo.has(t.sessionId))return false;
+      if(sesId&&t.sessionId!==sesId)return false;
+      if(!sesId&&typeIds&&!typeIds.has(t.sessionId))return false;
+    }
+    if(skip==='taken'&&t.skipped)return false;
+    if(skip==='skipped'&&!t.skipped)return false;
+    return extra?extra(t):true;
+  };
+}
+// Finds, for EVERY page, the oldest logged date among the trades that page's other filters let
+// through (non-archived, real/demo mode matching that page), so each page's From/To pickers can
+// refuse anything earlier and the lifetime default can display it.
+async function loggedRangeRefreshOldest(){
+  try{
+    var trades=await dbGetAllCached('trades'),sess=await dbGetAllCached('sessions');
+    LOGGED_RANGE_PAGES.forEach(function(p){
+      try{
+        var ok=_loggedPagePredicate(p,sess),min=null;
+        trades.forEach(function(t){
+          if(!ok(t))return;
+          var ms=_loggedMsOf(t);
+          if(!isNaN(ms)&&(min==null||ms<min))min=ms;
+        });
+        _loggedOldestBy[p]=min==null?'':_loggedDayKey(new Date(min));
+      }catch(e){_loggedOldestBy[p]='';}
+    });
+  }catch(e){}
+  loggedRangeUpdateUI();
+}
+// Re-run the oldest-date lookup whenever a page's filters change (debounced so a burst of
+// changes — e.g. a session switch re-populating several dropdowns — costs one pass).
+var _loggedOldestTimer=null;
+function loggedRangeRefreshOldestSoon(){clearTimeout(_loggedOldestTimer);_loggedOldestTimer=setTimeout(loggedRangeRefreshOldest,80);}
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t&&t.tagName==='SELECT'&&t.id&&/^(dash|trd|edg|cal|flt|ai|mc)-/.test(t.id))loggedRangeRefreshOldestSoon();
+});
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='flt-search')loggedRangeRefreshOldestSoon();});
+// Filters can also change without a user event (demo toggle, session list rebuilt, starred toggle…);
+// those all go through these functions, so refresh after them too.
+window.addEventListener('load',function(){
+  ['renderHistory','renderTradeAnalytics','renderEdgeAnalyzer','renderCalendar','populateSessionSelects','calPopulateSessionFilter','aiPopulateSessionFilter'].forEach(function(n){
+    var f=window[n];
+    if(typeof f==='function'&&!f._loggedWrapped){
+      var w=function(){
+        var r=f.apply(this,arguments);
+        loggedRangeRefreshOldestSoon();
+        Promise.resolve(r).then(loggedRangeRefreshOldestSoon,function(){});
+        return r;
+      };
+      w._loggedWrapped=true;window[n]=w;
+    }
+  });
+});
+// ══ Modern date picker (Logged date From / To) ═══════════════════════════
+// Replaces the browser's native calendar popup with an in-app one that follows the active theme.
+// The native <input type="date"> stays in the DOM (hidden) as the source of truth, so every
+// existing read/write of .value / .min and the onchange handlers keep working untouched.
+// Days earlier than the input's `min` (= oldest logged trade under the page's current filters)
+// are disabled and can't be picked.
+var TJDP_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var TJDP_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var TJDP_DOW=['Su','Mo','Tu','We','Th','Fr','Sa'];
+var TJDP_ICON_CAL='<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/></svg>';
+var TJDP_ICON_L='<svg viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"/></svg>';
+var TJDP_ICON_R='<svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>';
+var TJDP_ICON_D='<svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
+var _tjdp=null; // the one open picker: {input,btn,pop,view,y,m}
+function _tjdpP2(n){return n<10?'0'+n:''+n;}
+function _tjdpIso(y,m,d){return y+'-'+_tjdpP2(m+1)+'-'+_tjdpP2(d);}
+function _tjdpParse(s){
+  var a=String(s||'').split('-');if(a.length!==3)return null;
+  var y=parseInt(a[0],10),m=parseInt(a[1],10)-1,d=parseInt(a[2],10);
+  if(!(y>0)||isNaN(m)||isNaN(d)||m<0||m>11||d<1||d>31)return null;
+  return {y:y,m:m,d:d};
+}
+function _tjdpFmt(s){var p=_tjdpParse(s);return p?TJDP_MON[p.m]+' '+p.d+', '+p.y:'';}
+function _tjdpToday(){var n=new Date();return _tjdpIso(n.getFullYear(),n.getMonth(),n.getDate());}
+// The input's earliest allowed day ('' = unrestricted; 1000-01-01 is just the old year cap).
+function _tjdpMin(input){var mn=input.getAttribute('min')||'';return mn>'1000-01-01'?mn:'';}
+function _tjdpRender(){
+  var st=_tjdp;if(!st)return;
+  var input=st.input,minIso=_tjdpMin(input),minP=_tjdpParse(minIso);
+  var minIdx=minP?minP.y*12+minP.m:-Infinity;
+  var cur=input.value,curP=_tjdpParse(cur),today=_tjdpToday(),todayP=_tjdpParse(today);
+  var isFrom=/-logged-from$/.test(input.id||'');
+  var title='',prevDis=false,body='',i;
+  if(st.view==='days'){
+    title=TJDP_MONTHS[st.m]+' '+st.y;
+    prevDis=(st.y*12+st.m-1)<minIdx;
+    // light tint for the days between the From and To currently chosen
+    var from='',to='',pm=/^(.*)-logged-(?:from|to)$/.exec(input.id||'');
+    if(pm){var fe=document.getElementById(pm[1]+'-logged-from'),te=document.getElementById(pm[1]+'-logged-to');from=fe?fe.value:'';to=te?te.value:'';}
+    var off=new Date(st.y,st.m,1).getDay();
+    body='<div class="tjdp-days">';
+    for(i=0;i<7;i++)body+='<div class="tjdp-dow">'+TJDP_DOW[i]+'</div>';
+    for(i=0;i<42;i++){
+      var d=new Date(st.y,st.m,1-off+i),iso=_tjdpIso(d.getFullYear(),d.getMonth(),d.getDate());
+      var cls='tjdp-day';
+      if(d.getMonth()!==st.m)cls+=' out';
+      if(from&&to&&from<to&&iso>from&&iso<to)cls+=' inrange';
+      if(iso===today)cls+=' today';
+      if(iso===cur)cls+=' sel';
+      var dis=minIso&&iso<minIso;
+      body+='<button type="button" class="'+cls+'" data-iso="'+iso+'"'+(dis?' disabled title="Before your oldest logged trade ('+_tjdpFmt(minIso)+')"':'')+'>'+d.getDate()+'</button>';
+    }
+    body+='</div>';
+  }else if(st.view==='months'){
+    title=''+st.y;
+    prevDis=((st.y-1)*12+11)<minIdx;
+    body='<div class="tjdp-grid">';
+    for(i=0;i<12;i++){
+      var c2='tjdp-cell';
+      if(todayP&&todayP.y===st.y&&todayP.m===i)c2+=' today';
+      if(curP&&curP.y===st.y&&curP.m===i)c2+=' sel';
+      body+='<button type="button" class="'+c2+'" data-mi="'+i+'"'+((st.y*12+i)<minIdx?' disabled':'')+'>'+TJDP_MON[i]+'</button>';
+    }
+    body+='</div>';
+  }else{
+    var base=Math.floor(st.y/12)*12;
+    title=base+' \u2013 '+(base+11);
+    prevDis=!!minP&&(base-1)<minP.y;
+    body='<div class="tjdp-grid">';
+    for(i=0;i<12;i++){
+      var yr=base+i,c3='tjdp-cell';
+      if(todayP&&todayP.y===yr)c3+=' today';
+      if(curP&&curP.y===yr)c3+=' sel';
+      body+='<button type="button" class="'+c3+'" data-yr="'+yr+'"'+(minP&&yr<minP.y?' disabled':'')+'>'+yr+'</button>';
+    }
+    body+='</div>';
+  }
+  var foot='<div class="tjdp-foot">'+
+    (isFrom&&minIso?'<button type="button" class="tjdp-link" data-act="oldest" title="Jump to '+_tjdpFmt(minIso)+'">Oldest</button>':'<span></span>')+
+    '<button type="button" class="tjdp-link" data-act="today"'+(minIso&&today<minIso?' disabled':'')+'>Today</button></div>';
+  st.pop.innerHTML=
+    '<div class="tjdp-head"><button type="button" class="tjdp-nav" data-act="prev" aria-label="Previous"'+(prevDis?' disabled':'')+'>'+TJDP_ICON_L+'</button>'+
+    '<button type="button" class="tjdp-title" data-act="title">'+title+TJDP_ICON_D+'</button>'+
+    '<button type="button" class="tjdp-nav" data-act="next" aria-label="Next">'+TJDP_ICON_R+'</button></div>'+
+    '<div class="tjdp-body">'+body+'</div>'+foot;
+}
+function _tjdpPlace(){
+  var st=_tjdp;if(!st)return;
+  var r=st.btn.getBoundingClientRect(),pw=st.pop.offsetWidth,ph=st.pop.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
+  var left=Math.max(8,Math.min(r.left,vw-pw-8));
+  var top=r.bottom+6;
+  if(top+ph>vh-8&&r.top-6-ph>=8)top=r.top-6-ph;
+  st.pop.style.left=left+'px';
+  st.pop.style.top=Math.max(8,top)+'px';
+}
+function _tjdpPick(iso){
+  var st=_tjdp;if(!st)return;
+  var input=st.input,btn=st.btn,mn=_tjdpMin(input);
+  if(mn&&iso<mn)return; // earlier than the oldest logged trade — not selectable
+  _tjdpClose();
+  input.value=iso;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+  try{btn.focus({preventScroll:true});}catch(e){}
+}
+function _tjdpClick(e){
+  var st=_tjdp;if(!st)return;
+  var el=e.target&&e.target.closest?e.target.closest('button'):null;
+  if(!el||el.disabled||!st.pop.contains(el))return;
+  e.preventDefault();
+  if(el.hasAttribute('data-iso')){_tjdpPick(el.getAttribute('data-iso'));return;}
+  if(el.hasAttribute('data-mi')){st.m=parseInt(el.getAttribute('data-mi'),10);st.view='days';_tjdpRender();return;}
+  if(el.hasAttribute('data-yr')){st.y=parseInt(el.getAttribute('data-yr'),10);st.view='months';_tjdpRender();return;}
+  var act=el.getAttribute('data-act');
+  if(act==='prev'||act==='next'){
+    var dir=act==='next'?1:-1;
+    if(st.view==='days'){var n=st.y*12+st.m+dir;st.y=Math.floor(n/12);st.m=n-st.y*12;}
+    else if(st.view==='months')st.y+=dir;
+    else st.y+=12*dir;
+    _tjdpRender();
+  }else if(act==='title'){
+    st.view=st.view==='days'?'months':(st.view==='months'?'years':'days');
+    _tjdpRender();
+  }else if(act==='today'){
+    _tjdpPick(_tjdpToday());
+  }else if(act==='oldest'){
+    var mn=_tjdpMin(st.input);if(mn)_tjdpPick(mn);
+  }
+}
+function _tjdpOutside(e){var st=_tjdp;if(!st)return;var t=e.target;if(st.pop.contains(t)||st.btn.contains(t))return;_tjdpClose();}
+function _tjdpKey(e){
+  if(e.key==='Escape'&&_tjdp){var b=_tjdp.btn;e.preventDefault();e.stopPropagation();_tjdpClose();try{b.focus({preventScroll:true});}catch(x){}}
+}
+function _tjdpScroll(e){var st=_tjdp;if(!st)return;if(e.target&&e.target!==document&&st.pop.contains(e.target))return;_tjdpClose();}
+function _tjdpClose(){
+  var st=_tjdp;if(!st)return;
+  _tjdp=null;
+  document.removeEventListener('pointerdown',_tjdpOutside,true);
+  document.removeEventListener('keydown',_tjdpKey,true);
+  window.removeEventListener('resize',_tjdpClose);
+  window.removeEventListener('scroll',_tjdpScroll,true);
+  if(st.pop.parentNode)st.pop.parentNode.removeChild(st.pop);
+  st.btn.classList.remove('open');st.btn.setAttribute('aria-expanded','false');
+}
+function _tjdpOpen(input,btn){
+  if(_tjdp&&_tjdp.input===input){_tjdpClose();return;}
+  _tjdpClose();
+  var pop=document.createElement('div');
+  pop.className='tjdp-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',input.title||'Choose a date');
+  var minP=_tjdpParse(_tjdpMin(input)),now=new Date();
+  var base=_tjdpParse(input.value)||(minP&&/-logged-from$/.test(input.id||'')?minP:null)||{y:now.getFullYear(),m:now.getMonth()};
+  var y=base.y,m=base.m;
+  if(minP&&(y*12+m)<(minP.y*12+minP.m)){y=minP.y;m=minP.m;} // never open on a month that is entirely before the oldest day
+  _tjdp={input:input,btn:btn,pop:pop,view:'days',y:y,m:m};
+  document.body.appendChild(pop);
+  btn.classList.add('open');btn.setAttribute('aria-expanded','true');
+  _tjdpRender();_tjdpPlace();
+  pop.addEventListener('click',_tjdpClick);
+  document.addEventListener('pointerdown',_tjdpOutside,true);
+  document.addEventListener('keydown',_tjdpKey,true);
+  window.addEventListener('resize',_tjdpClose);
+  window.addEventListener('scroll',_tjdpScroll,true);
+}
+function tjdpInit(input){
+  if(!input||input._tjdpBtn||!input.parentNode)return;
+  var btn=document.createElement('button');
+  btn.type='button';btn.className='tjdp-trigger';
+  btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
+  if(input.title){btn.title=input.title;btn.setAttribute('aria-label',input.title);}
+  btn.innerHTML=TJDP_ICON_CAL+'<span class="tjdp-val ph">Select date</span>';
+  input.parentNode.insertBefore(btn,input);
+  input.classList.add('tjdp-native');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
+  input._tjdpBtn=btn;
+  var vd=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  var sync=function(){
+    var v=vd.get.call(input),s=btn.querySelector('.tjdp-val');
+    if(v){s.textContent=_tjdpFmt(v)||v;s.classList.remove('ph');}
+    else{s.textContent='Select date';s.classList.add('ph');}
+  };
+  // Programmatic `input.value=...` (lifetime reset, cross-page sync) must refresh the button text too.
+  if(vd&&vd.get&&vd.set){
+    Object.defineProperty(input,'value',{configurable:true,enumerable:true,
+      get:function(){return vd.get.call(this);},
+      set:function(v){vd.set.call(this,v);sync();}});
+  }
+  btn.addEventListener('click',function(e){e.preventDefault();_tjdpOpen(input,btn);});
+  // Narrow filter bars: hide the icon so the full date fits instead of being cut off.
+  if(window.ResizeObserver){new ResizeObserver(function(){btn.classList.toggle('compact',btn.clientWidth>0&&btn.clientWidth<108);}).observe(btn);}
+  sync();
+}
+function tjdpInitAll(){document.querySelectorAll('.logged-range-inputs input[type="date"]').forEach(tjdpInit);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tjdpInitAll);else tjdpInitAll();
 // ══ Global cross-page filters ═══════════════════════════════════════════
 // Lets a filter chosen on one page (Dashboard / Trade Analytics / Edge Analyzer / Calendar /
 // History) carry over automatically to the same filter everywhere else, instead of having to
@@ -11318,6 +11799,7 @@ function nav(id,btn){
   var p=pageMap[id]||{title:id,sub:''};
   document.getElementById('topbar-title').textContent=p.title;
   document.getElementById('topbar-sub').textContent=p.sub;
+  loggedRangeRefreshOldest();
   if(id==='dashboard')renderDashboard();
   if(id==='log'){
     applyLogLock();
@@ -13314,7 +13796,7 @@ async function clearForm(skipCancelEdit){
   textIds.forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   _setTargetPrice(null);
   // Restore pre-filled defaults for analysis/reflection textareas
-  var prefilledDefaults={'setup-notes':'1. Range: \n2. Idea: \n3. TP: \n4. Other info: ','led-to-trade':'1. ','issues-notes':'1. ','post-analysis':'1. ','f-news':'1. ',
+  var prefilledDefaults={'setup-notes':'1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info: ','led-to-trade':'1. ','issues-notes':'1. ','post-analysis':'1. ','f-news':'1. ',
     'emo-before':'','emo-after':'','emo-complete':'','l-mistakes':'1. ','l-lessons':'1. ','l-good':'1. ',
     'plan-if':'<price provides a confirmation>','plan-elseif':'<the price breaks the zone>'};
   Object.keys(prefilledDefaults).forEach(function(id){var el=document.getElementById(id);if(el)el.value=prefilledDefaults[id];});
@@ -14836,6 +15318,7 @@ async function _renderHistoryImpl(){
     if(fat&&t.assetType!==fat)return false;
     if(fskip==='skipped'&&!t.skipped)return false;
     if(fskip==='taken'&&t.skipped)return false;
+    if(!tradeInLoggedRange(t))return false;
     if(_histStarredOnly&&!t.starred)return false;
     if(fsrch&&!((t.pair||'').toLowerCase().includes(fsrch)||(t.num||'').toLowerCase().includes(fsrch)||(t.lessons||'').toLowerCase().includes(fsrch)))return false;
     return true;
@@ -14848,7 +15331,7 @@ async function _renderHistoryImpl(){
   // Reset to page 1 only when the filter/sort inputs actually changed — NOT when
   // histGoToPage() re-renders for pagination, and NOT when a trade edit/add/delete
   // triggers a re-render with the same filters (so the user stays on their page).
-  var filterSig=JSON.stringify([fp,ft,fs,fr,fses,getSessionTypeFilterVal('flt-sessiontype'),getCcyFilterVal('flt-sessiontype'),fat,fskip,fsrch,_histSort.key,_histSort.dir,histDemoOn,_histStarredOnly]);
+  var filterSig=JSON.stringify([fp,ft,fs,fr,fses,getSessionTypeFilterVal('flt-sessiontype'),getCcyFilterVal('flt-sessiontype'),fat,fskip,fsrch,_histSort.key,_histSort.dir,histDemoOn,_histStarredOnly,_loggedRange.from,_loggedRange.to]);
   if(_histLastFilterSig!==null&&_histLastFilterSig!==filterSig)_histPage=1;
   _histLastFilterSig=filterSig;
   // Apply sort — compound: session desc + loggedAt desc when key is loggedAt (default)
@@ -16167,6 +16650,7 @@ function _wireDmFocusPan(){
 // Called via the guarded wrapper `renderDashboard()` (see render-guard section)
 // so overlapping calls don't race each other.
 async function _renderDashboardImpl(){
+  loggedRangeRefreshOldest();
   var allTrades=await dbGetAllCached('trades');
   var allSess=await dbGetAllCached('sessions');
   // Build set of archived session IDs
@@ -16190,6 +16674,7 @@ async function _renderDashboardImpl(){
     if(atF&&t.assetType!==atF)return false;
     if(pairF&&t.pair!==pairF)return false;
     if(stratF&&tradeStrategyName(t)!==stratF)return false;
+    if(!tradeInLoggedRange(t))return false;
     if(skipF==='skipped'&&!t.skipped)return false;
     if(skipF==='taken'&&t.skipped)return false;
     return true;
@@ -16789,6 +17274,7 @@ async function _renderTradeAnalyticsImpl(){
     if(skipF==='taken'&&t.skipped)return false;
     if(sesF&&t.sessionId!==sesF)return false;
     if(!sesF&&trdTypeIds&&!trdTypeIds.has(t.sessionId))return false;
+    if(!tradeInLoggedRange(t))return false;
     if(pairF&&t.pair!==pairF)return false;
     if(dirF&&t.type!==dirF)return false;
     if(errF==='__clean__'){ if(tradeActiveErrors(t).length>0)return false; }
@@ -16823,6 +17309,7 @@ async function _renderTradeAnalyticsImpl(){
     if(skipF==='taken'&&t.skipped)return false;
     if(sesF&&t.sessionId!==sesF)return false;
     if(!sesF&&trdTypeIds&&!trdTypeIds.has(t.sessionId))return false;
+    if(!tradeInLoggedRange(t))return false;
     if(dirF&&t.type!==dirF)return false;
     if(errF==='__clean__'){ if(tradeActiveErrors(t).length>0)return false; }
     else if(errF){ if(tradeActiveErrors(t).indexOf(errF)===-1)return false; }
@@ -17193,6 +17680,7 @@ async function _renderEdgeAnalyzerImpl(){
     if(skipF==='taken'&&t.skipped)return false;
     if(sesF&&t.sessionId!==sesF)return false;
     if(!sesF&&edgTypeIds&&!edgTypeIds.has(t.sessionId))return false;
+    if(!tradeInLoggedRange(t))return false;
     if(pairF&&t.pair!==pairF)return false;
     if(dirF&&t.type!==dirF)return false;
     if(errF==='__clean__'){ if(tradeActiveErrors(t).length>0)return false; }
@@ -17201,7 +17689,7 @@ async function _renderEdgeAnalyzerImpl(){
   });
   trades=enrichSkippedPL(trades);
   trades=trades.slice().sort(function(a,b){return new Date(a.entryTime||a.savedAt||0)-new Date(b.entryTime||b.savedAt||0);});
-  var filterSig=[sesF,pairF,dirF,errF,skipF,demoOn?'demo':'live'].join('|');
+  var filterSig=[sesF,pairF,dirF,errF,skipF,demoOn?'demo':'live','lr:'+_loggedRange.from+'~'+_loggedRange.to].join('|');
   _renderEdgeFilterViewNote(_edgeTrackFilterView(filterSig));
   var grossStats=computeEdgeStats(trades);
   var feeInfo=await _edgeComputeNetTrades(trades);
@@ -18669,6 +19157,8 @@ function updateFilterSessionSummary(selectId,summaryId,skippedId){
       text+=' · '+skipSel.options[skipSel.selectedIndex].text;
     }
   }
+  var _lrTxt=loggedRangeSummaryText();
+  if(_lrTxt)text+=' \u00b7 '+_lrTxt;
   sum.textContent=text;
 }
 function toggleDashFilters(){
@@ -19796,6 +20286,7 @@ async function runMonteCarlo(){
   var pool=sesId
     ?allTrades.filter(function(t){
         if(t.sessionId!==sesId||archivedIds.has(t.sessionId))return false;
+        if(!tradeInLoggedRange(t))return false;
         if(mcSkipF==='taken'&&t.skipped)return false;
         if(mcSkipF==='skipped'&&!t.skipped)return false;
         return true;
@@ -19805,6 +20296,7 @@ async function runMonteCarlo(){
         if(mcDemoOn&&!demoIds.has(t.sessionId))return false;
         if(!mcDemoOn&&demoIds.has(t.sessionId))return false;
         if(mcTypeIds&&!mcTypeIds.has(t.sessionId))return false;
+        if(!tradeInLoggedRange(t))return false;
         if(mcSkipF==='taken'&&t.skipped)return false;
         if(mcSkipF==='skipped'&&!t.skipped)return false;
         return true;
@@ -25032,6 +25524,7 @@ async function calJumpToMostRecent(){
     if(!demoOn&&demoIds.has(t.sessionId))return false;
     if(sesF&&t.sessionId!==sesF)return false;
     if(!sesF&&calTypeIds&&!calTypeIds.has(t.sessionId))return false;
+    if(!tradeInLoggedRange(t))return false;
     if(calSkipF==='taken'&&t.skipped)return false;
     if(calSkipF==='skipped'&&!t.skipped)return false;
     return !!t.entryTime;
@@ -25088,6 +25581,7 @@ async function _renderCalendarImpl(){
     if(!demoOn&&demoIds.has(t.sessionId))return false;
     if(sesF&&t.sessionId!==sesF)return false;
     if(!sesF&&calTypeIds&&!calTypeIds.has(t.sessionId))return false;
+    if(!tradeInLoggedRange(t))return false;
     if(calSkipF==='taken'&&t.skipped)return false;
     if(calSkipF==='skipped'&&!t.skipped)return false;
     return true;
@@ -26255,7 +26749,7 @@ function aiComputeMetrics(trades,sessions){
   // Plan quality (setup notes + trade plan fields filled)
   var planFields=['setupNotes','ledToTrade','tpCriteria','planIf','planIfThen'];
   var planScores=taken.map(function(t){
-    var filled=planFields.filter(function(f){return t[f]&&t[f].trim()&&t[f].trim()!=='1. '&&t[f].trim()!=='1. Trading within a '&&t[f].trim()!=='1. Range: \n2. Idea: \n3. TP: \n4. Other info:';}).length;
+    var filled=planFields.filter(function(f){return t[f]&&t[f].trim()&&t[f].trim()!=='1. '&&t[f].trim()!=='1. Trading within a '&&t[f].trim()!=='1. Range: \n2. Idea: \n3. TP: \n4. Other info:'&&t[f].trim()!=='1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info:';}).length;
     return filled/planFields.length;
   });
   var avgPlan=planScores.reduce(function(a,v){return a+v;},0)/planScores.length;
@@ -26462,6 +26956,7 @@ async function runAiAnalysis(){
       if(!demoOn&&demoIds.has(t.sessionId))return false;
       if(sesF&&t.sessionId!==sesF)return false;
       if(!sesF&&aiTypeIds&&!aiTypeIds.has(t.sessionId))return false;
+      if(!tradeInLoggedRange(t))return false;
       if(typeF==='taken'&&t.skipped)return false;
       if(typeF==='skipped'&&!t.skipped)return false;
       return true;
