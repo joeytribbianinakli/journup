@@ -12244,9 +12244,9 @@ function linkifyRetroHtml(html,numToId){
       hit=true;
       if(m.index>last)frag.appendChild(doc.createTextNode(text.slice(last,m.index)));
       var a=doc.createElement('a');
-      a.setAttribute('href','#');
+      a.setAttribute('href',tradeRefUrl(id));
       a.setAttribute('style','color:var(--accent)');
-      a.setAttribute('onclick',"event.preventDefault();event.stopPropagation();closeRetroView();openDetail('"+String(id).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"')");
+      a.setAttribute('onclick',"return openTradeRef(event,'"+String(id).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"',true)");
       a.textContent='#'+m[1];
       frag.appendChild(a);
       last=m.index+m[0].length;
@@ -12258,13 +12258,25 @@ function linkifyRetroHtml(html,numToId){
   });
   return changed?doc.body.innerHTML:html;
 }
+// Real address for a trade link, so the browser's own "open in new tab" works on it
+// (Ctrl/Cmd/Shift+click, middle-click, right-click or long-press on mobile). The boot code
+// opens that trade when the page loads with #trade=<id>.
+function tradeRefUrl(id){return location.href.split('#')[0]+'#trade='+encodeURIComponent(id);}
+// Plain click: same in-app popup as before. Ctrl/Cmd/Shift+click: let the browser follow the href in a new tab/window.
+function openTradeRef(ev,id,closeRetro){
+  if(ev&&(ev.ctrlKey||ev.metaKey||ev.shiftKey)){ev.stopPropagation();return true;}
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  if(closeRetro){try{closeRetroView();}catch(e){}}
+  openDetail(id);
+  return false;
+}
 // Runs on already-escHtml'd note text; only turns #<num> into a link when that num
 // matches a real trade (numToId), so incidental "#" text elsewhere is left untouched.
 function linkifyTradeRefs(escapedText,numToId){
   if(!escapedText||!numToId)return escapedText;
   return escapedText.replace(/#(\d+)\b/g,function(m,n){
     var id=numToId[n];
-    return id?'<a href="#" style="color:var(--accent)" onclick="event.stopPropagation();openDetail(\''+id+'\')">#'+n+'</a>':m;
+    return id?'<a href="'+tradeRefUrl(id).replace(/&/g,'&amp;').replace(/"/g,'%22')+'" style="color:var(--accent)" onclick="return openTradeRef(event,\''+id+'\')">#'+n+'</a>':m;
   });
 }
 // ── Custom TF zone adder ────────────────────────────────────────
@@ -20327,6 +20339,9 @@ openDB().then(async function(){
     grp.querySelectorAll('.opt-pill').forEach(function(p){p.setAttribute('onclick',fn+'(this,\''+hiddenId+'\')');});
   });
   recalc();
+  // A trade link opened in a new tab arrives as #trade=<id>: show that trade's detail popup.
+  try{var _tm=/^#trade=([^&]+)/.exec(location.hash);if(_tm)openDetail(decodeURIComponent(_tm[1]));}catch(e){console.warn('Trade link:',e.message);}
+  try{if(/^#trade=/.test(location.hash))history.replaceState(null,'',location.href.split('#')[0]);}catch(e){}
   // Auto-pull on page load if GitHub is configured — keeps multi-device in sync without snapshot
   var _cfg=ghGetConfig();
   // If a local one-time migration (e.g. seeding the checklist's "Optional" section) just wrote
