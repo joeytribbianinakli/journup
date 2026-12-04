@@ -1967,7 +1967,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       <button type="button" class="nav-section-header" onclick="toggleNavSection('trades')">
         <svg class="nav-section-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
         <span class="nav-section-title">Trades</span>
-        <span class="nav-section-count">4</span>
+        <span class="nav-section-count">5</span>
       </button>
       <div class="nav-section-collapse"><div class="nav-section-body">
         <button class="nav-item" id="nav-pre-checklist" onclick="openPreChecklist()">
@@ -1981,6 +1981,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </button>
         <button class="nav-item" onclick="nav('history',this)">
           <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>History
+        </button>
+        <button class="nav-item" onclick="nav('review',this)" id="nav-review">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Review
         </button>
       </div></div>
     </div>
@@ -3929,6 +3932,128 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       </div>
       <div class="card"><div class="table-scroll-top" id="history-table-scroll-top"><div id="history-table-scroll-top-inner"></div></div><div class="table-wrap" id="history-table-wrap"></div><div id="history-pagination"></div></div>
     </div>
+    <!-- REVIEW MODE: periodic (weekly / monthly / quarterly / yearly) review. Logic lives in the "Review mode" <script> at the end of <body>;
+         saved reviews = settings key 'reviews-data' (own file tj_reviews.json, see GH_REVIEWS_FILE); due-date/week-start prefs = settings key 'reviewSettings' (tj_config.json). -->
+    <div class="page" id="page-review">
+      <style>
+      #page-review .rv-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:12px}
+      #page-review .rv-modes{display:inline-flex;gap:2px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:3px;flex-wrap:wrap}
+      #page-review .rv-mode{background:none;border:none;color:var(--text2);font-size:12px;font-weight:600;padding:6px 14px;border-radius:5px;cursor:pointer;font-family:inherit}
+      #page-review .rv-mode:hover{color:var(--text)}
+      #page-review .rv-mode.on{background:var(--accent);color:#fff}
+      #page-review .rv-period{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+      #page-review .rv-label{font-size:17px;font-weight:700;color:var(--text);line-height:1.2}
+      #page-review .rv-sub{font-size:11px;color:var(--text3);margin-top:2px}
+      #page-review .rv-chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:20px;border:1px solid var(--border2);color:var(--text2);background:var(--bg3)}
+      #page-review .rv-chip.ok{color:var(--green);border-color:rgba(52,201,122,.4);background:rgba(52,201,122,.1)}
+      #page-review .rv-chip.warn{color:var(--amber);border-color:rgba(232,160,48,.4);background:rgba(232,160,48,.1)}
+      #page-review .rv-chip.bad{color:var(--red);border-color:rgba(232,85,85,.4);background:rgba(232,85,85,.1)}
+      #page-review .rv-strip{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+      #page-review .rv-pchip{font-size:10px;font-weight:600;padding:3px 9px;border-radius:5px;border:1px solid var(--border);background:var(--bg3);color:var(--text3);cursor:pointer;font-family:inherit}
+      #page-review .rv-pchip:hover{color:var(--text);border-color:var(--border2)}
+      #page-review .rv-pchip.on{border-color:var(--accent);color:var(--accent)}
+      #page-review .rv-pchip.ok{color:var(--green)}
+      #page-review .rv-pchip.bad{color:var(--red)}
+      #page-review .rv-pchip.warn{color:var(--amber)}
+      #page-review .rv-due{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--text3)}
+      #page-review .rv-due input,#page-review .rv-due select,#page-review .rv-fg input,#page-review .rv-fg select{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:12px;padding:5px 8px;font-family:inherit;outline:none}
+      #page-review .rv-due input:focus,#page-review .rv-fg input:focus,#page-review .rv-fg select:focus{border-color:var(--accent)}
+      #page-review .rv-ftop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer}
+      #page-review .rv-fsum{font-size:11px;color:var(--text3)}
+      #page-review .rv-fgrid{display:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+      #page-review .rv-fgrid.open{display:grid}
+      #page-review .rv-fg label{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:4px}
+      #page-review .rv-fg select,#page-review .rv-fg input{width:100%}
+      #page-review .rv-h{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+      #page-review .rv-pct{font-size:11px;font-weight:600;opacity:.85}
+      /* Performance: plain text rows in three columns (no boxes) */
+      #page-review .rv-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 36px}
+      #page-review .rv-gl{font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--text3);margin:0 0 3px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+      #page-review .rv-row{display:flex;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--border)}
+      #page-review .rv-row:last-child{border-bottom:none}
+      #page-review .rv-row .l{flex:0 0 112px;font-size:11px;color:var(--text3)}
+      #page-review .rv-row .v{font-family:'DM Mono',monospace;font-size:13px;font-weight:700;color:var(--text);line-height:1.4}
+      #page-review .rv-row .s{margin-left:auto;padding-left:6px;font-size:10px;color:var(--text3);text-align:right}
+      #page-review .rv-row small{font-size:9px;color:var(--text3);font-weight:600}
+      #page-review .rv-pos{color:var(--green)}
+      #page-review .rv-neg{color:var(--red)}
+      #page-review .rv-tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 36px;margin-top:14px}
+      #page-review table.rv-t{width:100%;border-collapse:collapse;font-size:11px}
+      #page-review table.rv-t th{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);text-align:right;padding:3px 6px;border-bottom:1px solid var(--border)}
+      #page-review table.rv-t th:first-child,#page-review table.rv-t td:first-child{text-align:left}
+      #page-review table.rv-t td{padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;font-family:'DM Mono',monospace;color:var(--text2)}
+      #page-review table.rv-t td:first-child{font-family:inherit;color:var(--text);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #page-review table.rv-t tr.rv-click{cursor:pointer}
+      #page-review table.rv-t tr.rv-click:hover td{background:var(--bg3)}
+      #page-review details.rv-det>summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);list-style:none;display:flex;align-items:center;gap:6px;padding:2px 0}
+      #page-review details.rv-det>summary::-webkit-details-marker{display:none}
+      #page-review details.rv-det>summary:before{content:'▸';font-size:10px;color:var(--text3);transition:transform .15s}
+      #page-review details.rv-det[open]>summary:before{transform:rotate(90deg)}
+      #page-review .rv-item{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg3);margin-top:8px;padding:9px 12px}
+      #page-review .rv-item-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--text)}
+      #page-review .rv-item-m{font-size:10px;font-weight:500;color:var(--text3);font-family:'DM Mono',monospace}
+      #page-review .rv-txt{font-size:12px;line-height:1.6;color:var(--text2);white-space:pre-wrap;margin-top:5px}
+      #page-review .rv-txt b{color:var(--text3);font-size:9px;letter-spacing:.07em;text-transform:uppercase;display:block;margin-bottom:1px}
+      #page-review .rv-retro{font-size:12.5px;line-height:1.65;color:var(--text2);margin-top:6px}
+      #page-review .rv-retro h1{font-size:15px;margin:8px 0 4px}#page-review .rv-retro h2{font-size:14px;margin:8px 0 4px}#page-review .rv-retro h3{font-size:12px;margin:8px 0 4px}
+      #page-review .rv-empty{font-size:11px;color:var(--text3);padding:6px 0}
+      #page-review .rv-q{font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px}
+      #page-review .rv-prev{font-size:11.5px;line-height:1.55;color:var(--text2);background:rgba(77,127,255,.06);border-left:3px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;padding:7px 11px;margin-bottom:8px;white-space:pre-wrap}
+      #page-review .rv-prev b{display:block;font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);margin-bottom:2px}
+      #page-review .rv-seg{display:inline-flex;gap:4px;margin-bottom:8px}
+      #page-review .rv-seg button{font-size:11px;font-weight:600;padding:5px 14px;border-radius:5px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);cursor:pointer;font-family:inherit}
+      #page-review .rv-seg button.g.on{background:rgba(52,201,122,.15);border-color:rgba(52,201,122,.5);color:var(--green)}
+      #page-review .rv-seg button.r.on{background:rgba(232,85,85,.15);border-color:rgba(232,85,85,.5);color:var(--red)}
+      #page-review .rv-seg button.a.on{background:rgba(232,160,48,.15);border-color:rgba(232,160,48,.5);color:var(--amber)}
+      #page-review textarea.rv-ta{width:100%;min-height:78px;resize:vertical;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:inherit;font-size:12.5px;line-height:1.6;padding:9px 11px;outline:none;box-sizing:border-box}
+      #page-review textarea.rv-ta:focus{border-color:var(--accent)}
+      #page-review .rv-qblock{padding:12px 0;border-bottom:1px solid var(--border)}
+      #page-review .rv-qblock:last-of-type{border-bottom:none}
+      #page-review .rv-errs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+      #page-review .rv-err{font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:rgba(232,85,85,.1);color:var(--red);border:1px solid rgba(232,85,85,.3)}
+      #page-review .rv-foot{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+      #page-review .rv-save{font-size:10px;color:var(--text3)}
+      .rv-nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:9px;font-weight:700;min-width:16px;height:16px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
+      </style>
+      <div class="rv-card">
+        <div class="rv-modes" id="rv-modes"></div>
+        <div class="rv-period">
+          <button class="btn btn-ghost btn-sm" onclick="reviewShift(-1)" title="Previous period">‹</button>
+          <div style="min-width:170px"><div class="rv-label" id="rv-label"></div><div class="rv-sub" id="rv-sub"></div></div>
+          <button class="btn btn-ghost btn-sm" onclick="reviewShift(1)" title="Next period">›</button>
+          <button class="btn btn-ghost btn-sm" onclick="reviewLatest()" id="rv-latest-btn">Last week</button>
+          <span class="rv-chip" id="rv-status-chip"></span>
+        </div>
+        <div class="rv-strip" id="rv-strip"></div>
+        <div class="rv-due">
+          <span>Due by</span><input type="date" id="rv-due" onchange="reviewSetDue(this.value)" title="Date this review must be done by (leave default or pick your own)">
+          <span>· default: due</span><input type="number" id="rv-due-days" min="0" max="365" style="width:56px" onchange="reviewSetDueDays(this.value)" title="Days after the period ends">
+          <span>day(s) after period ends</span>
+          <span id="rv-ws-wrap">· week starts <select id="rv-ws" onchange="reviewSetWeekStart(this.value)"><option value="1">Monday</option><option value="0">Sunday</option></select></span>
+        </div>
+      </div>
+      <div class="rv-card">
+        <div class="rv-ftop" onclick="reviewToggleFilters()">
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();reviewToggleFilters()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg> Filters</button>
+          <span class="rv-fsum" id="rv-fsum"></span>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="event.stopPropagation();reviewResetFilters()">Reset filters</button>
+        </div>
+        <div class="rv-fgrid" id="rv-fgrid">
+          <div class="rv-fg"><label>Logged from</label><input type="date" id="rv-from" onchange="reviewRangeChanged()"></div>
+          <div class="rv-fg"><label>Logged to</label><input type="date" id="rv-to" onchange="reviewRangeChanged()"></div>
+          <div class="rv-fg"><label>Session type</label><select id="rv-sessiontype" onchange="reviewFilterChanged(true)"><option value="">All types</option><option value="live">Live</option><option value="paperlive">Paper Live</option><option value="backtest">Backtest</option></select></div>
+          <div class="rv-fg"><label>Currency</label><select id="rv-ccy" onchange="reviewFilterChanged(true)"><option value="">All currencies</option><option value="USD">USD</option><option value="CAD">CAD</option></select></div>
+          <div class="rv-fg"><label>Session</label><select id="rv-session" onchange="reviewFilterChanged()"><option value="">All sessions</option></select></div>
+          <div class="rv-fg"><label>Asset type</label><select id="rv-asset" onchange="reviewFilterChanged()"><option value="">All asset types</option></select></div>
+          <div class="rv-fg"><label>Pair</label><select id="rv-pair" onchange="reviewFilterChanged()"><option value="">All pairs</option></select></div>
+          <div class="rv-fg"><label>Direction</label><select id="rv-dir" onchange="reviewFilterChanged()"><option value="">All directions</option><option value="Long">Long</option><option value="Short">Short</option></select></div>
+          <div class="rv-fg"><label>Strategy</label><select id="rv-strategy" onchange="reviewFilterChanged()"><option value="">All strategies</option></select></div>
+          <div class="rv-fg"><label>Result</label><select id="rv-result" onchange="reviewFilterChanged()"><option value="">All results</option><option value="win">Wins</option><option value="loss">Losses</option><option value="be">Breakeven</option></select></div>
+          <div class="rv-fg"><label>Trade type</label><select id="rv-skipped" onchange="reviewFilterChanged()"><option value="taken">Taken trades</option><option value="skipped">Skipped trades</option></select></div>
+        </div>
+      </div>
+      <div id="rv-body"><div class="rv-empty">Loading…</div></div>
+    </div>
     <!-- MONTE CARLO -->
     <div class="page" id="page-montecarlo">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;flex-wrap:wrap;gap:10px">
@@ -4209,20 +4334,20 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <div class="backup-card">
               <div class="bc-icon" style="background:rgba(79,142,247,.12);color:var(--accent)"><svg viewBox="0 0 24 24"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
               <div class="bc-title">Export JSON</div>
-              <div class="bc-desc">Downloads 5 separate files — <strong>trade data</strong> (trades, images, sessions &amp; settings), <strong>config</strong> (strategies, checklist, asset pairs, theme, AI &amp; Cloudinary selections), <strong>FX</strong> (USD/CAD conversions), <strong>watchlists</strong> and <strong>notes</strong> (your sticky-note board) — the exact same data a GitHub Manual Backup pushes, just downloaded instead of pushed. Alerts are not included.</div>
+              <div class="bc-desc">Downloads 6 separate files — <strong>trade data</strong> (trades, images, sessions &amp; settings), <strong>config</strong> (strategies, checklist, asset pairs, theme, AI &amp; Cloudinary selections), <strong>FX</strong> (USD/CAD conversions), <strong>watchlists</strong> and <strong>notes</strong> (your sticky-note board) and <strong>reviews</strong> (your periodic reviews) — the exact same data a GitHub Manual Backup pushes, just downloaded instead of pushed. Alerts are not included.</div>
               <button class="btn btn-primary" onclick="exportBackup()"><svg viewBox="0 0 24 24"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download JSON</button>
             </div>
             <div class="backup-card">
               <div class="bc-icon" style="background:rgba(155,127,240,.12);color:var(--purple)"><svg viewBox="0 0 24 24"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
               <div class="bc-title">Restore JSON</div>
-              <div class="bc-desc">Select one or more of the JSON files above (trade data, config, FX, watchlists, notes — any combination); each is detected automatically. <strong style="color:var(--amber)">Deletes your existing trades, images and sessions first</strong>, then loads only what's in the selected file(s) — a true restore, just like GitHub's "Restore latest". Config/FX/Watchlist/Notes files always fully overwrite the matching settings. All-or-nothing — if any selected file is invalid, nothing is touched. Also syncs the actual GitHub data files (not the bkp/ backup folder) if GitHub is configured.</div>
+              <div class="bc-desc">Select one or more of the JSON files above (trade data, config, FX, watchlists, notes, reviews — any combination); each is detected automatically. <strong style="color:var(--amber)">Deletes your existing trades, images and sessions first</strong>, then loads only what's in the selected file(s) — a true restore, just like GitHub's "Restore latest". Config/FX/Watchlist/Notes files always fully overwrite the matching settings. All-or-nothing — if any selected file is invalid, nothing is touched. Also syncs the actual GitHub data files (not the bkp/ backup folder) if GitHub is configured.</div>
               <input type="file" id="imp-file-restore" accept=".json" multiple style="display:none" onchange="importJsonFiles(this,'restore')">
               <button class="btn" style="border-color:rgba(155,127,240,.3);color:var(--purple)" onclick="document.getElementById('imp-file-restore').click()"><svg viewBox="0 0 24 24"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Restore file(s)</button>
             </div>
             <div class="backup-card">
               <div class="bc-icon" style="background:rgba(62,207,142,.12);color:var(--green)"><svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg></div>
               <div class="bc-title">Merge JSON</div>
-              <div class="bc-desc">Select one or more of the JSON files above (trade data, config, FX, watchlists, notes — any combination); each is detected automatically. <strong style="color:var(--text2)">Keeps your existing data</strong> and merges in trades, images, sessions, config, FX, watchlists and notes from the selected file(s) — duplicate trades are skipped, nothing existing is deleted. Config/FX/Watchlist/Notes files still fully overwrite the matching settings. All-or-nothing — if any selected file is invalid, nothing is touched. Also syncs the actual GitHub data files (not the bkp/ backup folder) if GitHub is configured.</div>
+              <div class="bc-desc">Select one or more of the JSON files above (trade data, config, FX, watchlists, notes, reviews — any combination); each is detected automatically. <strong style="color:var(--text2)">Keeps your existing data</strong> and merges in trades, images, sessions, config, FX, watchlists and notes from the selected file(s) — duplicate trades are skipped, nothing existing is deleted. Config/FX/Watchlist/Notes files still fully overwrite the matching settings. All-or-nothing — if any selected file is invalid, nothing is touched. Also syncs the actual GitHub data files (not the bkp/ backup folder) if GitHub is configured.</div>
               <input type="file" id="imp-file-merge" accept=".json" multiple style="display:none" onchange="importJsonFiles(this,'merge')">
               <button class="btn" style="border-color:rgba(62,207,142,.3);color:var(--green)" onclick="document.getElementById('imp-file-merge').click()"><svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Merge file(s)</button>
             </div>
@@ -4293,7 +4418,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               </div>
               <div class="bc-title">Push to GitHub</div>
-              <div class="bc-desc">Manually push your full journal — trades, images, sessions, settings, watchlists, config (strategies, checklist, assets &amp; pairs), price alerts, FX conversions and your notes board — to your GitHub repo right now.</div>
+              <div class="bc-desc">Manually push your full journal — trades, images, sessions, settings, watchlists, config (strategies, checklist, assets &amp; pairs), price alerts, FX conversions and your notes board and reviews — to your GitHub repo right now.</div>
               <button class="btn btn-primary" onclick="ghPushManual()">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22"/></svg>
                 Push now
@@ -4304,7 +4429,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </div>
               <div class="bc-title">Pull from GitHub</div>
-              <div class="bc-desc">Restore your full journal — trades, images, sessions, settings, watchlists, config, price alerts, FX conversions and your notes board — from GitHub. Use this on a new browser or device. Existing data is merged (no duplicates).</div>
+              <div class="bc-desc">Restore your full journal — trades, images, sessions, settings, watchlists, config, price alerts, FX conversions, your notes board and reviews — from GitHub. Use this on a new browser or device. Existing data is merged (no duplicates).</div>
               <button class="btn" onclick="ghPull()">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22"/></svg>
                 Pull now
@@ -4336,7 +4461,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
                   </div>
                   <div class="bc-title">Manual Backup</div>
-                  <div class="bc-desc">Saves a timestamped trades snapshot to <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/trades/</code> and overwrites the single config backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/config_backup.json</code> with all current settings (strategies, checklist, pairs, columns, theme, defaults), plus the single FX backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/fx_backup.json</code> with your USD/CAD conversions, the single watchlist backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/watchlist_backup.json</code>, and the single notes backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/notes_backup.json</code> with your sticky-note board.</div>
+                  <div class="bc-desc">Saves a timestamped trades snapshot to <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/trades/</code> and overwrites the single config backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/config_backup.json</code> with all current settings (strategies, checklist, pairs, columns, theme, defaults), plus the single FX backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/fx_backup.json</code> with your USD/CAD conversions, the single watchlist backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/watchlist_backup.json</code>, the single notes backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/notes_backup.json</code> with your sticky-note board, and the single reviews backup at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;font-size:10px">bkp/reviews_backup.json</code> with your periodic reviews.</div>
                   <button class="btn" style="border-color:rgba(52,201,122,.3);color:var(--green)" onclick="ghManualBackup()">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     Save manual backup
@@ -4411,7 +4536,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                     <span class="card-title">Backup Files</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span style="font-size:11px;color:var(--text3)">bkp/trades/ · bkp/config_backup.json · bkp/fx_backup.json · bkp/watchlist_backup.json · bkp/notes_backup.json</span>
+                    <span style="font-size:11px;color:var(--text3)">bkp/trades/ · bkp/config_backup.json · bkp/fx_backup.json · bkp/watchlist_backup.json · bkp/notes_backup.json · bkp/reviews_backup.json</span>
                     <svg id="gh-snapshots-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .18s"><polyline points="6 9 12 15 18 9"/></svg>
                   </div>
                 </div>
@@ -4421,7 +4546,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                     <strong style="color:var(--text2)">Config Backup</strong> — a single file at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">bkp/config_backup.json</code> storing strategies, checklist, and asset pairs. Auto-updated whenever you change any of those, and on Manual Backup. Only one backup kept — always the latest.<br><br>
                     <strong style="color:var(--text2)">FX Backup</strong> — a single file at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">bkp/fx_backup.json</code> storing your USD/CAD conversions from the FX Tracker page. Updated on Manual Backup. Only one backup kept — always the latest.<br><br>
                     <strong style="color:var(--text2)">Watchlist Backup</strong> — a single file at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">bkp/watchlist_backup.json</code> storing all your watchlists and categories. Updated on Manual Backup. Only one backup kept — always the latest.<br><br>
-                    <strong style="color:var(--text2)">Notes Backup</strong> — a single file at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">bkp/notes_backup.json</code> storing your sticky-note board (columns and notes) from the Notes page. Updated on Manual Backup. Only one backup kept — always the latest.
+                    <strong style="color:var(--text2)">Notes Backup</strong> — a single file at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">bkp/notes_backup.json</code> storing your sticky-note board (columns and notes) from the Notes page. Updated on Manual Backup. Only one backup kept — always the latest.<br><strong style="color:var(--text2)">Reviews Backup</strong> — a single file at <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">bkp/reviews_backup.json</code> storing your weekly / monthly / quarterly / yearly reviews from the Review page. Updated on Manual Backup. Only one backup kept — always the latest.
                   </div>
                   <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
                     <button class="btn btn-ghost btn-sm" onclick="ghListSnapshots()">
@@ -11754,7 +11879,7 @@ async function populateSessionSelects(restoreSessionId){
   updateFilterSessionSummary('edg-session-filter','edg-filter-summary','edg-skipped-filter');
 }
 // ══ Navigation ════════════════════════════════════
-var pageMap={'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Ratings, error types, direction & entry-time performance'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
+var pageMap={review:{title:'Review',sub:'Weekly, monthly, quarterly & yearly performance reviews'},'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Ratings, error types, direction & entry-time performance'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
 var _currentPage='dashboard';
 function nav(id,btn){
   // Reset log form when navigating away — but preserve it if going back to calc within the flow
@@ -18905,7 +19030,10 @@ async function exportBackup(){
   // 5. Notes board — same shape as bkp/notes_backup.json
   var notesPayload=await ghBuildNotesPayload();
   setTimeout(function(){downloadJSON(notesPayload,'tj_notes_'+date+'.json');},600);
-  toast('Downloaded 5 files — trade data ('+tradesPayload.trades.length+' trades, '+tradesPayload.images.length+' images), config, FX ('+fxPayload.conversions.length+' conversions), watchlists ('+wlPayload.watchlists.length+'), notes ('+notesPayload.board.notes.length+')','ok');
+  // 6. Reviews — same shape as bkp/reviews_backup.json
+  var reviewsPayload=await ghBuildReviewsPayload();
+  setTimeout(function(){downloadJSON(reviewsPayload,'tj_reviews_'+date+'.json');},750);
+  toast('Downloaded 6 files — trade data ('+tradesPayload.trades.length+' trades, '+tradesPayload.images.length+' images), config, FX ('+fxPayload.conversions.length+' conversions), watchlists ('+wlPayload.watchlists.length+'), notes ('+notesPayload.board.notes.length+'), reviews ('+reviewsPayload.reviews.length+')','ok');
 }
 // ══ Recompute derived fields from raw trade data ══════
 // Given a trade's raw inputs (entry/exit price, qty, risk $ or risk %), fills in the
@@ -18982,6 +19110,7 @@ function detectBackupShape(data){
     if(Array.isArray(data.conversions))return'fx';
     if(Array.isArray(data.watchlists))return'watchlist';
     if(data.board&&typeof data.board==='object'&&(Array.isArray(data.board.notes)||Array.isArray(data.board.columns)))return'notes';
+    if(Array.isArray(data.reviews))return'reviews';
     // v3 config: a bare `settings` array (the trades check above already ruled out tj_data).
     if(Array.isArray(data.settings))return'config';
     // v2 config: hand-listed named fields.
@@ -19015,7 +19144,7 @@ function detectBackupShape(data){
 // Returns a summary used by importJsonFiles() below to build one combined toast message.
 async function applyBackupPayload(data,mode){
   mode=mode==='restore'?'restore':'merge';
-  var result={trades:0,skippedTrades:0,images:0,configRestored:false,fx:null,watchlists:null,notes:null};
+  var result={trades:0,skippedTrades:0,images:0,configRestored:false,fx:null,watchlists:null,notes:null,reviews:null};
   var isTradeData=detectBackupShape(data)==='trades';
   if(isTradeData){
     var importedTrades=Array.isArray(data)?data:(data.trades||[]);
@@ -19065,6 +19194,15 @@ async function applyBackupPayload(data,mode){
     var notesBoard={columns:Array.isArray(data.board.columns)?data.board.columns:[],notes:Array.isArray(data.board.notes)?data.board.notes:[]};
     await saveNotesBoard(notesBoard);
     result.notes=notesBoard;
+  }
+  // Reviews: standalone reviews JSON file's top-level `reviews` array (same shape as bkp/reviews_backup.json).
+  // Restore = full overwrite; merge = union by id (newer updatedAt wins) so importing never loses reviews.
+  if(Array.isArray(data.reviews)&&!isTradeData){
+    var rvIncoming=data.reviews.filter(function(r){return r&&r.id!=null;});
+    var rvFinal=rvIncoming;
+    if(mode==='merge'){var rvCur=await getReviewsData();rvFinal=ghvUnion(rvCur.reviews,rvIncoming);}
+    await saveReviewsData({reviews:rvFinal});
+    result.reviews=rvFinal;
   }
   return result;
 }
@@ -22632,11 +22770,13 @@ var GH_CONFIG_FILE='tj_config.json';       // live config (always overwritten)
 //   watchlists          own file, tj_watchlist.json (ghBuildWatchlistPayload).
 //   watchlistCategories own file, tj_watchlist.json (same payload, `categories`).
 //   notes-board         own file, tj_notes.json (ghBuildNotesPayload).
+//   reviews-data        own file, tj_reviews.json (ghBuildReviewsPayload). Review PREFERENCES ('reviewSettings') stay in config.
 function ghIsConfigSetting(id){
   if(!id)return false;
   if(id.indexOf('tracker')===0)return false;
   if(id==='watchlists'||id==='watchlistCategories')return false;
   if(id==='notes-board')return false;
+  if(id==='reviews-data')return false;
   return true;
 }
 var GH_BKP_CONFIG_FILE='bkp/config_backup.json'; // single config backup (always overwritten)
@@ -22648,6 +22788,8 @@ var GH_WATCHLIST_FILE='tj_watchlist.json'; // live watchlist (always overwritten
 var GH_BKP_WATCHLIST_FILE='bkp/watchlist_backup.json'; // single watchlist backup — manual backup only, mirrors config backup
 var GH_NOTES_FILE='tj_notes.json'; // live sticky-notes/kanban board (always overwritten)
 var GH_BKP_NOTES_FILE='bkp/notes_backup.json'; // single notes backup — manual/auto backup only, mirrors config/FX/watchlist backup
+var GH_REVIEWS_FILE='tj_reviews.json'; // live periodic reviews (weekly/monthly/quarterly/yearly) — settings key 'reviews-data'
+var GH_BKP_REVIEWS_FILE='bkp/reviews_backup.json'; // single reviews backup — manual/auto backup only, mirrors notes backup
 // ── Watchlist file helpers (mirrors the config helpers — live file always overwritten, bkp/ only touched on Manual Backup) ──
 async function ghBuildWatchlistPayload(){
   return{version:1,exportedAt:new Date().toISOString(),watchlists:await getWatchlists(),categories:await getWlCategories()};
@@ -22902,6 +23044,23 @@ function ghAutoSyncWatchlist(){
 // (via the debounced ghAutoSyncNotes() below), and as part of Push.
 async function ghBuildNotesPayload(){
   return{version:1,exportedAt:new Date().toISOString(),board:await getNotesBoard()};
+}
+async function ghBuildReviewsPayload(){
+  var d=await getReviewsData();
+  return{version:1,exportedAt:new Date().toISOString(),reviews:d.reviews};
+}
+async function ghPushReviewsLive(){
+  var cfg=ghGetConfig();
+  if(!cfg.user||!cfg.repo||!cfg.token)return;
+  var r=await ghvRun(cfg,'reviews',{push:true,notify:true});
+  if(!r.ok)console.warn('Reviews sync error:',r.msg);
+}
+function ghAutoSyncReviews(){
+  ghDebounce(function(){
+    var cfg=ghGetConfig();
+    if(!cfg.user||!cfg.repo||!cfg.token)return;
+    ghPushReviewsLive();
+  }, 'reviews', 1500);
 }
 async function ghPushNotesLive(){
   var cfg=ghGetConfig();
@@ -23311,6 +23470,17 @@ function ghvAdapters(){
         if(_currentPage==='notes'&&typeof notesRender==='function')notesRender();
       },
       build:function(m){return{version:1,exportedAt:new Date().toISOString(),board:m.doc};}
+    },
+    reviews:{path:GH_REVIEWS_FILE,label:'reviews',valid:function(o){return !!(o&&Array.isArray(o.reviews));},
+      local:async function(){return{doc:{reviews:JSON.parse(JSON.stringify((await getReviewsData()).reviews))}};},
+      parse:function(o){return(o&&Array.isArray(o.reviews))?{doc:{reviews:o.reviews}}:{};},
+      resolve:function(l,r){return{reviews:ghvUnion(l.reviews,r.reviews)};}, // by id; newer updatedAt wins
+      apply:async function(plan){
+        await saveReviewsData(plan.merged.doc);
+        if(_currentPage==='review'&&typeof reviewRender==='function')reviewRender();
+        if(typeof reviewUpdateNavBadge==='function')reviewUpdateNavBadge();
+      },
+      build:function(m){return{version:1,exportedAt:new Date().toISOString(),reviews:m.doc.reviews};}
     }
   };
 }
@@ -23447,7 +23617,8 @@ async function ghvPullAll(cfg,withAlerts){
   r.fx=await ghvRun(cfg,'fx',{push:false});
   r.wl=await ghvRun(cfg,'wl',{push:false});
   r.notes=await ghvRun(cfg,'notes',{push:false});
-  r.changed=['data','config','fx','wl','notes'].some(function(n){return r[n].changed;});
+  r.reviews=await ghvRun(cfg,'reviews',{push:false});
+  r.changed=['data','config','fx','wl','notes','reviews'].some(function(n){return r[n].changed;});
   return r;
 }
 // After the manual (destructive) Pull: record the versions just pulled as this device's tokens.
@@ -23740,6 +23911,7 @@ async function ghPushManual(){
     await ghPushWatchlistLive();
     await ghPushAlertsFile(cfg);
     await ghPushNotesLive();
+    await ghPushReviewsLive();
   }
 }
 // Push the full tj_data.json to GitHub (create or update via SHA), then also
@@ -23863,6 +24035,15 @@ async function ghPull(){
         if(_currentPage==='notes'&&typeof notesRender==='function')notesRender();
       }
     }catch(ne){console.warn('Notes pull error:',ne.message);}
+    // Pull Reviews from the live tj_reviews.json — excluded from tj_config.json (see ghIsConfigSetting).
+    try{
+      var rvStr=await ghFetchFileContent(cfg,GH_REVIEWS_FILE);
+      if(rvStr){
+        var rvData=JSON.parse(rvStr);
+        if(rvData&&Array.isArray(rvData.reviews))await saveReviewsData({reviews:rvData.reviews});
+        if(_currentPage==='review'&&typeof reviewRender==='function')reviewRender();
+      }
+    }catch(rve){console.warn('Reviews pull error:',rve.message);}
     await ghvAdoptAll(cfg); // this device is now exactly at GitHub's version — remember it
     var now=new Date().toISOString();
     localStorage.setItem('tj-gh-last-sync',now);
@@ -23895,7 +24076,7 @@ async function ghSnapshot(type,name){
     // (same version-token logic as page load). A manual/auto backup is skipped if that isn't possible.
     try{
       var _pre=await ghvPullAll(cfg,false);
-      var _bad=['data','config','fx','wl','notes'].filter(function(n){return !_pre[n].ok;});
+      var _bad=['data','config','fx','wl','notes','reviews'].filter(function(n){return !_pre[n].ok;});
       if(_bad.length&&(type==='manual'||type==='auto'))throw new Error('could not sync with GitHub first ('+_pre[_bad[0]].msg+') — backup skipped so a stale copy is not saved');
       if(_pre.changed&&_currentPage!=='log'){try{refreshUI();}catch(e){}}
     }catch(pe){
@@ -24006,7 +24187,23 @@ async function ghSnapshot(type,name){
         if(!notesResp.ok){var notesErr=await notesResp.json().catch(function(){return{};});throw new Error('HTTP '+notesResp.status+' '+(notesErr.message||''));}
         notesBkpMsg='notes backup updated';
       }catch(nex){console.warn('Notes backup error:',nex.message);}
-      var alertsBkpMsg=(_paAlerts&&_paAlerts.length>0)?'trades snapshot + config backup + alerts backup + '+fxBkpMsg+' + '+wlBkpMsg+' + '+notesBkpMsg:'trades snapshot + config backup + '+fxBkpMsg+' + '+wlBkpMsg+' + '+notesBkpMsg+' (no alerts to back up)';
+      // Also overwrite the single reviews backup file (bkp/reviews_backup.json) — same pattern as notes.
+      var reviewsBkpMsg='no reviews backup';
+      try{
+        var rvPayload=await ghBuildReviewsPayload();
+        var rvContent=utf8ToBase64(JSON.stringify(rvPayload,null,2));
+        var rvSha=await ghGetFileSHAByPath(cfg,GH_BKP_REVIEWS_FILE);
+        var rvBody={message:'TJ reviews backup — '+ts+ghvTag(),content:rvContent};
+        if(rvSha)rvBody.sha=rvSha;
+        var rvResp=await fetch('https://api.github.com/repos/'+cfg.user+'/'+cfg.repo+'/contents/'+GH_BKP_REVIEWS_FILE,{
+          method:'PUT',
+          headers:{'Authorization':'token '+cfg.token,'Accept':'application/vnd.github.v3+json','Content-Type':'application/json'},
+          body:JSON.stringify(rvBody)
+        });
+        if(!rvResp.ok){var rvErr=await rvResp.json().catch(function(){return{};});throw new Error('HTTP '+rvResp.status+' '+(rvErr.message||''));}
+        reviewsBkpMsg='reviews backup updated';
+      }catch(rvx){console.warn('Reviews backup error:',rvx.message);}
+      var alertsBkpMsg=(_paAlerts&&_paAlerts.length>0)?'trades snapshot + config backup + alerts backup + '+fxBkpMsg+' + '+wlBkpMsg+' + '+notesBkpMsg+' + '+reviewsBkpMsg:'trades snapshot + config backup + '+fxBkpMsg+' + '+wlBkpMsg+' + '+notesBkpMsg+' + '+reviewsBkpMsg+' (no alerts to back up)';
       if(type==='auto')toast('Automatic backup saved — '+alertsBkpMsg,'ok');
       else toast('Manual backup saved — '+alertsBkpMsg,'ok');
     } else {
@@ -24070,6 +24267,7 @@ async function ghListSnapshots(){
     var wlFile=allFiles.find(function(f){return f.path==='bkp/watchlist_backup.json';});
     // ── Notes backup: single bkp/notes_backup.json ──
     var notesFile=allFiles.find(function(f){return f.path==='bkp/notes_backup.json';});
+    var reviewsFile=allFiles.find(function(f){return f.path==='bkp/reviews_backup.json';});
     // Build tabbed UI
     el.innerHTML=
       '<div style="display:flex;gap:2px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:3px;margin-bottom:14px;flex-wrap:wrap" id="snap-tab-bar">'
@@ -24078,12 +24276,14 @@ async function ghListSnapshots(){
       +'<button id="snap-tab-fx" class="form-tab" onclick="ghSnapTabSwitch(\'fx\')" style="flex:1">💱 FX Backup</button>'
       +'<button id="snap-tab-watchlist" class="form-tab" onclick="ghSnapTabSwitch(\'watchlist\')" style="flex:1">👁 Watchlist Backup</button>'
       +'<button id="snap-tab-notes" class="form-tab" onclick="ghSnapTabSwitch(\'notes\')" style="flex:1">🗒️ Notes Backup</button>'
+      +'<button id="snap-tab-reviews" class="form-tab" onclick="ghSnapTabSwitch(\'reviews\')" style="flex:1">📝 Reviews Backup</button>'
       +'</div>'
       +'<div id="snap-pane-trades"></div>'
       +'<div id="snap-pane-config" style="display:none"></div>'
       +'<div id="snap-pane-fx" style="display:none"></div>'
       +'<div id="snap-pane-watchlist" style="display:none"></div>'
-      +'<div id="snap-pane-notes" style="display:none"></div>';
+      +'<div id="snap-pane-notes" style="display:none"></div>'
+      +'<div id="snap-pane-reviews" style="display:none"></div>';
     // ── Trade pane ──
     var tradePane=document.getElementById('snap-pane-trades');
     if(!tradeFiles.length){
@@ -24280,6 +24480,30 @@ async function ghListSnapshots(){
         +'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Merge notes'
         +'</button></div></div>';
     }
+    // ── Reviews pane ──
+    var rvPane=document.getElementById('snap-pane-reviews');
+    if(!reviewsFile){
+      rvPane.innerHTML='<div style="font-size:11px;color:var(--text3);padding:10px 0">No reviews backup yet. Use <strong>Manual Backup</strong> above to create one. Reviews are backed up as a single file — it is overwritten each time.</div>';
+    } else {
+      var rvCommitDate=null,rvCount=null;
+      try{
+        var rvCommitResp=await fetch('https://api.github.com/repos/'+cfg.user+'/'+cfg.repo+'/commits?path='+encodeURIComponent(GH_BKP_REVIEWS_FILE)+'&per_page=1&_='+Date.now(),{headers:{'Authorization':'token '+cfg.token,'Accept':'application/vnd.github.v3+json'}});
+        if(rvCommitResp.ok){var rvCommits=await rvCommitResp.json();if(rvCommits&&rvCommits[0]&&rvCommits[0].commit)rvCommitDate=rvCommits[0].commit.committer&&rvCommits[0].commit.committer.date||rvCommits[0].commit.author&&rvCommits[0].commit.author.date||null;}
+      }catch(rce){}
+      try{var rvRaw=await ghFetchFileContent(cfg,GH_BKP_REVIEWS_FILE);if(rvRaw){var rvD=JSON.parse(rvRaw);rvCount=(rvD&&Array.isArray(rvD.reviews))?rvD.reviews.length:null;}}catch(rre){}
+      rvPane.innerHTML='<div style="font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.7">'
+        +'Reviews backup stores your <strong style="color:var(--text2)">weekly / monthly / quarterly / yearly reviews</strong> from the Review page in a single file that is overwritten each time you run a Manual Backup. '
+        +'<code style="background:var(--bg3);padding:1px 5px;border-radius:3px">bkp/reviews_backup.json</code>'
+        +'</div>'
+        +'<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius)">'
+        +'<div><div style="font-size:12px;font-weight:600;color:var(--text)">reviews_backup.json</div>'
+        +'<div class="js-hint-mt">'+(rvCount!==null?rvCount+' review(s)':'Reviews')+'</div>'
+        +(rvCommitDate?'<div class="js-hint-mt" style="margin-top:4px">Backed up '+escHtml(new Date(rvCommitDate).toLocaleString())+'</div>':'')
+        +'</div><div style="display:flex;gap:5px;flex-shrink:0">'
+        +'<button class="btn btn-ghost btn-sm" style="color:var(--purple)" onclick="ghRestoreReviewsBackup()">Restore reviews</button>'
+        +'<button class="btn btn-ghost btn-sm" style="color:var(--green)" onclick="ghMergeReviewsBackup()">Merge reviews</button>'
+        +'</div></div>';
+    }
   }catch(e){el.innerHTML='<div style="font-size:11px;color:var(--red)">Error: '+escHtml(e.message)+'</div>';}
 }
 function ghSnapTabSwitch(tab){
@@ -24288,11 +24512,13 @@ function ghSnapTabSwitch(tab){
   document.getElementById('snap-tab-fx').classList.toggle('active',tab==='fx');
   document.getElementById('snap-tab-watchlist').classList.toggle('active',tab==='watchlist');
   document.getElementById('snap-tab-notes').classList.toggle('active',tab==='notes');
+  var _rvT=document.getElementById('snap-tab-reviews');if(_rvT)_rvT.classList.toggle('active',tab==='reviews');
   document.getElementById('snap-pane-trades').style.display=tab==='trades'?'':'none';
   document.getElementById('snap-pane-config').style.display=tab==='config'?'':'none';
   document.getElementById('snap-pane-fx').style.display=tab==='fx'?'':'none';
   document.getElementById('snap-pane-watchlist').style.display=tab==='watchlist'?'':'none';
   document.getElementById('snap-pane-notes').style.display=tab==='notes'?'':'none';
+  var _rvP=document.getElementById('snap-pane-reviews');if(_rvP)_rvP.style.display=tab==='reviews'?'':'none';
 }
 // Restore the single config backup from bkp/config_backup.json
 // ── Generic "type WORD to confirm" modal (see #typeconfirm-modal in the HTML) ──
@@ -24648,6 +24874,68 @@ async function ghMergeNotesBackup(){
     }
   });
 }
+// Restore the single reviews backup from bkp/reviews_backup.json (replaces all current reviews)
+async function ghRestoreReviewsBackup(){
+  var cfg=ghGetConfig();
+  if(!cfg.user||!cfg.repo||!cfg.token){toast('GitHub not configured','err');return;}
+  var remote;
+  try{
+    toast('Fetching reviews backup…','ok');
+    var raw=await ghFetchFileContent(cfg,GH_BKP_REVIEWS_FILE);
+    if(!raw){toast('Reviews backup not found. Run a Manual Backup first.','err');return;}
+    var data=JSON.parse(raw);
+    if(!data||!Array.isArray(data.reviews))throw new Error('backup file has no reviews list');
+    remote=data.reviews;
+  }catch(e){toast('Restore error: '+e.message,'err');return;}
+  var current=await getReviewsData();
+  openTypeConfirmModal({
+    title:'Restore reviews backup?',
+    message:'This will replace your current reviews ('+current.reviews.length+') with the '+remote.length+' review(s) from the backup.\n\nIf this backup file turns out to be invalid or corrupt, the restore is cancelled and nothing is touched.',
+    expectedWord:'RESTORE',
+    confirmLabel:'Restore',
+    onCancel:function(){toast('Restore cancelled','ok');},
+    onConfirm:async function(){
+      try{
+        await saveReviewsData({reviews:remote});
+        if(_currentPage==='review'&&typeof reviewRender==='function')await reviewRender();
+        toast('Reviews restored ('+remote.length+')','ok');
+        ghAutoSyncReviews();
+      }catch(e){toast('Restore error: '+e.message,'err');}
+    }
+  });
+}
+// Merge the single reviews backup into the current reviews — adds reviews whose id isn't present locally;
+// where both exist the more recently updated one wins. Nothing is deleted.
+async function ghMergeReviewsBackup(){
+  var cfg=ghGetConfig();
+  if(!cfg.user||!cfg.repo||!cfg.token){toast('GitHub not configured','err');return;}
+  var remote;
+  try{
+    toast('Fetching reviews backup…','ok');
+    var raw=await ghFetchFileContent(cfg,GH_BKP_REVIEWS_FILE);
+    if(!raw){toast('Reviews backup not found. Run a Manual Backup first.','err');return;}
+    var data=JSON.parse(raw);
+    if(!data||!Array.isArray(data.reviews))throw new Error('backup file has no reviews list');
+    remote=data.reviews;
+  }catch(e){toast('Merge error: '+e.message,'err');return;}
+  openTypeConfirmModal({
+    title:'Merge reviews backup?',
+    message:'This will add reviews from the backup ('+remote.length+' total) that you don\'t already have (matched by id). Where both copies exist, the most recently edited one is kept. Nothing is deleted.',
+    expectedWord:'MERGE',
+    confirmLabel:'Merge',
+    onCancel:function(){toast('Merge cancelled','ok');},
+    onConfirm:async function(){
+      try{
+        var cur=await getReviewsData(),before=cur.reviews.length;
+        var merged=ghvUnion(cur.reviews,remote);
+        await saveReviewsData({reviews:merged});
+        if(_currentPage==='review'&&typeof reviewRender==='function')await reviewRender();
+        toast('Reviews merged: '+(merged.length-before)+' added','ok');
+        ghAutoSyncReviews();
+      }catch(e){toast('Merge error: '+e.message,'err');}
+    }
+  });
+}
 function ghSnapDeselectAll(){
   document.querySelectorAll('.snap-chk').forEach(function(c){c.checked=false;});
   ghSnapshotSelectionChanged();
@@ -24731,7 +25019,7 @@ async function importJsonFiles(input,mode){
         // same batch just wrote.
         var hasTradeData=parsedFiles.some(function(d){return detectBackupShape(d)==='trades';});
         if(isRestore&&hasTradeData){await dbClear('trades');await dbClear('images');await dbClear('sessions');}
-        var totals={trades:0,skippedTrades:0,images:0,configRestored:false,fx:null,watchlists:null,notes:null};
+        var totals={trades:0,skippedTrades:0,images:0,configRestored:false,fx:null,watchlists:null,notes:null,reviews:null};
         var allImportedTrades=[];
         for(var j=0;j<parsedFiles.length;j++){
           var pf=parsedFiles[j];
@@ -24741,6 +25029,7 @@ async function importJsonFiles(input,mode){
           if(r.fx)totals.fx=r.fx;
           if(r.watchlists)totals.watchlists=r.watchlists;
           if(r.notes)totals.notes=r.notes;
+          if(r.reviews)totals.reviews=r.reviews;
           if(detectBackupShape(pf)==='trades')allImportedTrades=allImportedTrades.concat(Array.isArray(pf)?pf:(pf.trades||[]));
         }
         // Restore mode only: same as ghRestoreLatestBackup, top up strategies/asset types/pairs
@@ -24749,6 +25038,7 @@ async function importJsonFiles(input,mode){
         if(isRestore&&allImportedTrades.length)await syncConfigFromTrades(allImportedTrades);
         if(totals.fx&&_currentPage==='fx-tracker'&&typeof fxRender==='function')fxRender();
         if(totals.notes&&_currentPage==='notes'&&typeof notesRender==='function')await notesRender();
+        if(totals.reviews){if(_currentPage==='review'&&typeof reviewRender==='function')await reviewRender();if(typeof reviewUpdateNavBadge==='function')reviewUpdateNavBadge();}
         // Refresh anything config-related that refreshUI() below doesn't already cover
         if(totals.configRestored){
           if(typeof renderChecklistEditor==='function')renderChecklistEditor();
@@ -24757,7 +25047,7 @@ async function importJsonFiles(input,mode){
           if(typeof aiUpdateProviderStatus==='function')aiUpdateProviderStatus();
         }
         var msg=(isRestore?'Restored ':'Merged ')+totals.trades+' trades, '+totals.images+' images'+(totals.skippedTrades?' ('+totals.skippedTrades+' dupes skipped)':'')
-          +(totals.configRestored?', config restored':'')+(totals.fx?', '+totals.fx.length+' FX conversions':'')+(totals.watchlists?', '+totals.watchlists.length+' watchlists':'')+(totals.notes?', notes board ('+totals.notes.notes.length+' note(s))':'');
+          +(totals.configRestored?', config restored':'')+(totals.fx?', '+totals.fx.length+' FX conversions':'')+(totals.watchlists?', '+totals.watchlists.length+' watchlists':'')+(totals.notes?', notes board ('+totals.notes.notes.length+' note(s))':'')+(totals.reviews?', '+totals.reviews.length+' review(s)':'');
         toast(msg,'ok');
         await refreshUI();
         // Sync the actual GitHub data files (tj_data.json + tj_config.json) — NOT the bkp/
@@ -24770,6 +25060,7 @@ async function importJsonFiles(input,mode){
         if(totals.fx)ghPushFxLive();
         if(totals.watchlists)ghPushWatchlistLive();
         if(totals.notes)ghPushNotesLive();
+        if(totals.reviews)ghPushReviewsLive();
       }catch(e){toast((isRestore?'Restore':'Merge')+' error: '+e.message,'err');}
       input.value='';
     }
@@ -34023,6 +34314,438 @@ document.addEventListener('wheel', function(){
   }
   sync();
 })();
+</script>
+<script>
+/* ══ Review mode ═══════════════════════════════════════════════════════════
+   Periodic review page (weekly / monthly / quarterly / yearly).
+   Storage (nothing here touches localStorage):
+     • 'reviews-data'   settings key → {reviews:[{id,mode,from,to,goalMet,goalNote,mistakes,mistakesNote,learned,focus,dueDate,done,doneAt,createdAt,updatedAt}]}
+                        Own file tj_reviews.json on GitHub (+ bkp/reviews_backup.json) — see GH_REVIEWS_FILE / ghBuildReviewsPayload.
+                        Excluded from tj_config.json by ghIsConfigSetting().
+     • 'reviewSettings' settings key → {weekStart, dueDays:{weekly,monthly,quarterly,yearly}} — goes to tj_config.json like every other setting.
+   Review id = mode_from_to (one review per period). Higher-level reviews roll up the level below
+   (weekly ← session retros, monthly ← weekly reviews, quarterly ← monthly, yearly ← quarterly).
+   Trade date used for the range = the same "logged date" the Logged-date filters use (_loggedMsOf). ═══════════════════ */
+var REVIEW_MODES=['weekly','monthly','quarterly','yearly'];
+var REVIEW_MODE_LABEL={weekly:'Weekly',monthly:'Monthly',quarterly:'Quarterly',yearly:'Yearly'};
+var REVIEW_NOUN={weekly:'week',monthly:'month',quarterly:'quarter',yearly:'year'};
+var REVIEW_CHILD={monthly:'weekly',quarterly:'monthly',yearly:'quarterly'};
+var RV_MODE_KEY='tj-review-mode'; // last-used cadence, browser-local only (not in config, never synced)
+var REVIEW_DEFAULT_SETTINGS={mode:'weekly',weekStart:1,dueDays:{weekly:1,monthly:3,quarterly:7,yearly:14}};
+var _rv={mode:'weekly',offset:-1,custom:false,from:'',to:'',settings:null,cur:null,reviews:[],saveTimer:null,tok:0,inited:false};
+var RV_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var RV_MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function rvEl(id){return document.getElementById(id);}
+function rvPad(n){return n<10?'0'+n:''+n;}
+function rvYmd(d){return d.getFullYear()+'-'+rvPad(d.getMonth()+1)+'-'+rvPad(d.getDate());}
+function rvParse(s){var p=(s||'').split('-');return new Date(+p[0],(+p[1]||1)-1,+p[2]||1);}
+function rvAddDays(s,n){var d=rvParse(s);d.setDate(d.getDate()+n);return rvYmd(d);}
+function rvFmt(s,noYear){var d=rvParse(s);return d.getDate()+' '+RV_MON[d.getMonth()]+(noYear?'':' '+d.getFullYear());}
+// Period (from/to, inclusive) of the given mode that contains date string ds.
+function rvContaining(mode,ds,ws){
+  var d=rvParse(ds),y=d.getFullYear(),m=d.getMonth(),f,l;
+  if(mode==='weekly'){var diff=(d.getDay()-ws+7)%7;f=new Date(y,m,d.getDate()-diff);l=new Date(y,m,d.getDate()-diff+6);}
+  else if(mode==='monthly'){f=new Date(y,m,1);l=new Date(y,m+1,0);}
+  else if(mode==='quarterly'){var q=Math.floor(m/3);f=new Date(y,q*3,1);l=new Date(y,q*3+3,0);}
+  else{f=new Date(y,0,1);l=new Date(y,11,31);}
+  return{from:rvYmd(f),to:rvYmd(l)};
+}
+// Period n steps away from the one containing ds.
+function rvShift(mode,ds,n,ws){
+  var d=rvParse(ds);
+  if(mode==='weekly')d.setDate(d.getDate()+7*n);
+  else if(mode==='monthly')d=new Date(d.getFullYear(),d.getMonth()+n,1);
+  else if(mode==='quarterly')d=new Date(d.getFullYear(),d.getMonth()+3*n,1);
+  else d=new Date(d.getFullYear()+n,0,1);
+  return rvContaining(mode,rvYmd(d),ws);
+}
+function rvPeriod(mode,offset,ws){return rvShift(mode,rvYmd(new Date()),offset,ws);}
+function rvLabel(mode,from,to){
+  var c=rvContaining(mode,from,_rv.settings?_rv.settings.weekStart:1),f=rvParse(from);
+  if(c.from===from&&c.to===to){
+    if(mode==='monthly')return RV_MONF[f.getMonth()]+' '+f.getFullYear();
+    if(mode==='quarterly')return'Q'+(Math.floor(f.getMonth()/3)+1)+' '+f.getFullYear();
+    if(mode==='yearly')return''+f.getFullYear();
+  }
+  return rvFmt(from,rvParse(from).getFullYear()===rvParse(to).getFullYear())+' – '+rvFmt(to);
+}
+function rvShortLabel(mode,from){
+  var f=rvParse(from);
+  if(mode==='weekly')return rvFmt(from,true);
+  if(mode==='monthly')return RV_MON[f.getMonth()]+' '+String(f.getFullYear()).slice(2);
+  if(mode==='quarterly')return'Q'+(Math.floor(f.getMonth()/3)+1)+' '+String(f.getFullYear()).slice(2);
+  return''+f.getFullYear();
+}
+// ── Storage ──
+async function rvLoadSettings(){
+  var s=await getSetting('reviewSettings',null),d=JSON.parse(JSON.stringify(REVIEW_DEFAULT_SETTINGS));
+  if(s&&typeof s==='object'){
+    if(s.weekStart===0||s.weekStart===1)d.weekStart=s.weekStart;
+    if(s.dueDays&&typeof s.dueDays==='object')REVIEW_MODES.forEach(function(k){var v=parseInt(s.dueDays[k],10);if(!isNaN(v)&&v>=0&&v<=365)d.dueDays[k]=v;});
+  }
+  _rv.settings=d;
+  if(s&&typeof s==='object'&&'mode' in s){rvSaveSettings().catch(function(){});} // one-time: drop the stale 'mode' value from config
+  return d;
+}
+async function rvSaveSettings(){await setSetting('reviewSettings',{weekStart:_rv.settings.weekStart,dueDays:_rv.settings.dueDays});if(typeof ghAutoSyncConfig==='function')ghAutoSyncConfig();}
+async function getReviewsData(){
+  var d=await getSetting('reviews-data',null);
+  if(!d||typeof d!=='object'||!Array.isArray(d.reviews))d={reviews:[]};
+  return d;
+}
+async function saveReviewsData(d){await setSetting('reviews-data',{reviews:Array.isArray(d&&d.reviews)?d.reviews:[]});}
+function rvId(mode,from,to){return mode+'_'+from+'_'+to;}
+function rvBlank(mode,from,to){return{id:rvId(mode,from,to),mode:mode,from:from,to:to,goalMet:'',goalNote:'',mistakes:'',mistakesNote:'',learned:'',focus:'',dueDate:'',done:false};}
+// ── Due / status ──
+function rvDueOf(rec,st){return rec.dueDate||rvAddDays(rec.to,(st.dueDays&&st.dueDays[rec.mode]!=null)?st.dueDays[rec.mode]:1);}
+function rvDaysBetween(a,b){return Math.round((rvParse(b)-rvParse(a))/86400000);}
+function rvStatus(rec,st){
+  var today=rvYmd(new Date()),due=rvDueOf(rec,st);
+  if(rec.done)return{txt:'✓ Done',cls:'ok',key:'ok'};
+  var has=!!(rec.goalMet||rec.goalNote||rec.mistakes||rec.mistakesNote||rec.learned||rec.focus);
+  var late=rvDaysBetween(due,today);
+  if(late>0)return{txt:'Overdue by '+late+'d'+(has?' · draft':''),cls:'bad',key:'bad'};
+  if(late===0)return{txt:'Due today'+(has?' · draft':''),cls:'warn',key:'warn'};
+  return{txt:(rec.to>=today?'In progress · ':'')+'due in '+(-late)+'d'+(has?' · draft':''),cls:has?'warn':'',key:has?'warn':''};
+}
+// ── Init / header ──
+async function reviewInit(){
+  var st=await rvLoadSettings();
+  if(!_rv.inited){var lm='weekly';try{var sm=localStorage.getItem(RV_MODE_KEY);if(REVIEW_MODES.indexOf(sm)>=0)lm=sm;}catch(e){}_rv.mode=lm;_rv.inited=true;}
+  await rvPopulateFilters();
+  await reviewRender();
+}
+function rvSyncHeader(){
+  var st=_rv.settings;
+  rvEl('rv-modes').innerHTML=REVIEW_MODES.map(function(m){return'<button class="rv-mode'+(m===_rv.mode?' on':'')+'" onclick="reviewSetMode(\''+m+'\')">'+REVIEW_MODE_LABEL[m]+'</button>';}).join('');
+  rvEl('rv-label').textContent=rvLabel(_rv.mode,_rv.from,_rv.to);
+  var sub=rvFmt(_rv.from)+' → '+rvFmt(_rv.to);
+  if(_rv.custom)sub+=' · custom range';else if(_rv.offset===0)sub+=' · current '+REVIEW_NOUN[_rv.mode]+' (in progress)';
+  rvEl('rv-sub').textContent=sub;
+  rvEl('rv-latest-btn').textContent='Last '+REVIEW_NOUN[_rv.mode];
+  var f=rvEl('rv-from'),t=rvEl('rv-to');if(f.value!==_rv.from)f.value=_rv.from;if(t.value!==_rv.to)t.value=_rv.to;
+  rvEl('rv-ws').value=String(st.weekStart);
+  rvEl('rv-ws-wrap').style.display=_rv.mode==='weekly'?'':'none';
+  rvEl('rv-due-days').value=st.dueDays[_rv.mode];
+}
+async function rvFlush(){
+  if(_rv.saveTimer){clearTimeout(_rv.saveTimer);_rv.saveTimer=null;await rvSaveNow();}
+}
+async function reviewSetMode(m){
+  await rvFlush();
+  _rv.mode=m;_rv.offset=-1;_rv.custom=false;try{localStorage.setItem(RV_MODE_KEY,m);}catch(e){}reviewRender();
+}
+async function reviewShift(n){await rvFlush();_rv.offset=Math.min(0,_rv.offset+n);_rv.custom=false;reviewRender();}
+async function reviewLatest(){await rvFlush();_rv.offset=-1;_rv.custom=false;reviewRender();}
+async function reviewGoto(off){await rvFlush();_rv.offset=off;_rv.custom=false;reviewRender();}
+async function reviewRangeChanged(){
+  var f=rvEl('rv-from').value,t=rvEl('rv-to').value;if(!f||!t)return;
+  if(f>t){var x=f;f=t;t=x;}
+  await rvFlush();_rv.custom=true;_rv.from=f;_rv.to=t;reviewRender();
+}
+function reviewToggleFilters(){rvEl('rv-fgrid').classList.toggle('open');}
+// ── Filters ──
+function rvRealSessions(sessions){return sessions.filter(function(s){return !s.archived&&!s.isDemo;});}
+function rvFillSelect(id,allLabel,vals){
+  var el=rvEl(id);if(!el)return;var cur=el.value;
+  vals=Array.from(new Set(vals.filter(Boolean))).sort(function(a,b){return String(a).localeCompare(String(b));});
+  el.innerHTML='<option value="">'+allLabel+'</option>'+vals.map(function(v){return'<option value="'+escHtml(v)+'">'+escHtml(v)+'</option>';}).join('');
+  el.value=vals.indexOf(cur)>=0?cur:'';
+}
+async function rvPopulateSessionSelect(){
+  var sessions=rvRealSessions(await dbGetAllCached('sessions')),el=rvEl('rv-session'),cur=el.value;
+  var ty=rvEl('rv-sessiontype').value,cc=rvEl('rv-ccy').value;
+  sessions=sessions.filter(function(s){return(!ty||sessionTypeOf(s)===ty)&&(!cc||sessionCcyOf(s)===cc);});
+  sessions.sort(function(a,b){return new Date(b.startDate||0)-new Date(a.startDate||0);});
+  el.innerHTML='<option value="">All sessions</option>'+sessions.map(function(s){return'<option value="'+escHtml(s.id)+'">'+escHtml(s.name||s.id)+'</option>';}).join('');
+  el.value=sessions.some(function(s){return s.id===cur;})?cur:'';
+}
+async function rvPopulateFilters(){
+  var trades=await dbGetAllCached('trades'),sessions=await dbGetAllCached('sessions');
+  var ok=new Set(rvRealSessions(sessions).map(function(s){return s.id;}));
+  trades=trades.filter(function(t){return ok.has(t.sessionId);});
+  rvFillSelect('rv-asset','All asset types',trades.map(function(t){return t.assetType;}));
+  rvFillSelect('rv-pair','All pairs',trades.map(function(t){return t.pair;}));
+  rvFillSelect('rv-strategy','All strategies',trades.map(function(t){return tradeStrategyName(t);}));
+  await rvPopulateSessionSelect();
+}
+async function reviewFilterChanged(resetSessions){
+  await rvFlush();
+  if(resetSessions)await rvPopulateSessionSelect();
+  reviewRender();
+}
+async function reviewResetFilters(){
+  ['rv-sessiontype','rv-ccy','rv-session','rv-asset','rv-pair','rv-dir','rv-strategy','rv-result'].forEach(function(id){rvEl(id).value='';});
+  rvEl('rv-skipped').value='taken';
+  await rvPopulateSessionSelect();
+  await rvFlush();_rv.custom=false;reviewRender();
+}
+function rvFilters(){
+  var g=function(id){return rvEl(id).value;};
+  return{type:g('rv-sessiontype'),ccy:g('rv-ccy'),ses:g('rv-session'),asset:g('rv-asset'),pair:g('rv-pair'),dir:g('rv-dir'),strat:g('rv-strategy'),res:g('rv-result'),skip:g('rv-skipped')||'taken'};
+}
+// ── Render ──
+function rvMoney(n){return(n>=0?'+':'-')+Math.abs(n).toFixed(2);}
+function rvR(n){return n==null?'—':(n>=0?'+':'')+n.toFixed(2)+'R';}
+function rvSum(a,f){return a.reduce(function(s,t){return s+(f(t)||0);},0);}
+function rvPerCcy(trades,fn){var o={USD:0,CAD:0,n:{USD:0,CAD:0}};trades.forEach(function(t){var c=tradeCcy(t);o[c]+=fn(t)||0;o.n[c]++;});return o;}
+function rvCcyHtml(o,ccys,fmt,colour){
+  return ccys.map(function(c){var v=o[c];return'<span class="'+(colour?(v>=0?'rv-pos':'rv-neg'):'')+'">'+fmt(v)+(ccys.length>1?' <small>'+c+'</small>':'')+'</span>';}).join('<br>');
+}
+async function reviewRender(){
+  var tok=++_rv.tok,root=rvEl('rv-body');
+  if(!root)return;
+  await rvFlush();
+  var st=_rv.settings||await rvLoadSettings();
+  if(!_rv.custom){var p=rvPeriod(_rv.mode,_rv.offset,st.weekStart);_rv.from=p.from;_rv.to=p.to;}
+  rvSyncHeader();
+  var F=rvFilters(),mode=_rv.mode,from=_rv.from,to=_rv.to;
+  var fromMs=rvParse(from).getTime(),toMs=rvParse(to).getTime()+86399999;
+  var allTrades=await dbGetAllCached('trades'),allSess=await dbGetAllCached('sessions');
+  var sessions=rvRealSessions(allSess),sessMap={};sessions.forEach(function(s){sessMap[s.id]=s;});
+  var trades=allTrades.filter(function(t){
+    var s=sessMap[t.sessionId];if(!s)return false;
+    if(F.ses&&t.sessionId!==F.ses)return false;
+    if(!F.ses&&F.type&&sessionTypeOf(s)!==F.type)return false;
+    if(F.ccy&&tradeCcy(t)!==F.ccy)return false;
+    if(F.asset&&t.assetType!==F.asset)return false;
+    if(F.pair&&t.pair!==F.pair)return false;
+    if(F.dir&&t.type!==F.dir)return false;
+    if(F.strat&&tradeStrategyName(t)!==F.strat)return false;
+    if(F.res==='win'&&t.winLoss!==1)return false;
+    if(F.res==='loss'&&t.winLoss!==0)return false;
+    if(F.res==='be'&&t.winLoss!==0.5)return false;
+    if(F.skip==='skipped'&&!t.skipped)return false;
+    if(F.skip==='taken'&&t.skipped)return false;
+    var ms=_loggedMsOf(t);if(isNaN(ms)||ms<fromMs||ms>toMs)return false;
+    return true;
+  });
+  trades=enrichSkippedPL(trades);
+  trades.sort(function(a,b){return _loggedMsOf(a)-_loggedMsOf(b);});
+  var fees={};
+  for(var i=0;i<trades.length;i++){try{var fr=await computeTradeFeesAsync(trades[i]);fees[trades[i].id]=(fr&&fr.total)||0;}catch(e){fees[trades[i].id]=0;}}
+  var rd=await getReviewsData();
+  if(tok!==_rv.tok)return; // a newer render started while fees were computing
+  _rv.reviews=rd.reviews;
+  var id=rvId(mode,from,to);
+  var found=rd.reviews.find(function(r){return r.id===id;});
+  _rv.cur=found?Object.assign({},found):rvBlank(mode,from,to);
+  var prev=rd.reviews.filter(function(r){return r.mode===mode&&r.to<from;}).sort(function(a,b){return a.to<b.to?1:-1;})[0]||null;
+  var nActive=['type','ccy','ses','asset','pair','dir','strat','res'].filter(function(k){return F[k];}).length+(F.skip!=='taken'?1:0);
+  rvEl('rv-fsum').textContent=(nActive?nActive+' filter'+(nActive>1?'s':'')+' active':'All sessions · all trades')+' · '+trades.length+' trade'+(trades.length===1?'':'s');
+  root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades)+rvFormHtml(_rv.cur,prev,trades,st);
+  rvRenderStrip();rvUpdateStatusUI();
+}
+function rvStatsHtml(trades,fees,sessMap){
+  var n=trades.length;
+  if(!n)return'<div class="rv-card"><div class="rv-empty">No trades logged in this period with the current filters.</div></div>';
+  var wins=trades.filter(function(t){return t.winLoss===1;}),losses=trades.filter(function(t){return t.winLoss===0;}),be=trades.filter(function(t){return t.winLoss===0.5;}),open=trades.filter(function(t){return t.winLoss==null;});
+  var closed=n-open.length,wr=closed?(wins.length/closed*100):0;
+  var gross=rvPerCcy(trades,function(t){return t.plDollar;}),fee=rvPerCcy(trades,function(t){return fees[t.id];});
+  var net={USD:gross.USD-fee.USD,CAD:gross.CAD-fee.CAD};
+  var ccys=['USD','CAD'].filter(function(c){return gross.n[c]>0;});if(!ccys.length)ccys=['USD'];
+  var base={USD:0,CAD:0},seen={};
+  trades.forEach(function(t){var s=sessMap[t.sessionId];if(s&&!seen[s.id]){seen[s.id]=1;base[sessionCcyOf(s)]+=(s.startingEquity||5000);}});
+  var pct={};['USD','CAD'].forEach(function(c){pct[c]=base[c]>0?net[c]/base[c]*100:0;});
+  var rrT=trades.filter(function(t){return t.actualRR!=null&&t.actualRR!==0;}),avgRR=rrT.length?rvSum(rrT,function(t){return t.actualRR;})/rrT.length:null;
+  var wR=wins.filter(function(t){return t.actualRR!=null;}),lR=losses.filter(function(t){return t.actualRR!=null;});
+  var avgW=wR.length?rvSum(wR,function(t){return t.actualRR;})/wR.length:null,avgL=lR.length?rvSum(lR,function(t){return t.actualRR;})/lR.length:null;
+  var gW=rvSum(wins,function(t){return t.plDollar;}),gL=Math.abs(rvSum(losses,function(t){return t.plDollar;}));
+  var pf=gL>0?(gW/gL).toFixed(2):(gW>0?'∞':'—');
+  var totalR=rvSum(trades,function(t){return t.actualRR;});
+  var rated=trades.filter(function(t){return t.actualRR!=null;}).slice().sort(function(a,b){return b.actualRR-a.actualRR;});
+  var best=rated[0],worst=rated[rated.length-1];
+  var durT=trades.filter(function(t){return t.durationMin!=null&&t.durationMin>0;}),avgDur=durT.length?rvSum(durT,function(t){return t.durationMin;})/durT.length:null;
+  var durTxt='—';if(avgDur!=null)durTxt=avgDur<60?Math.round(avgDur)+'m':avgDur<1440?Math.floor(avgDur/60)+'h '+Math.round(avgDur%60)+'m':Math.floor(avgDur/1440)+'d '+Math.round((avgDur%1440)/60)+'h';
+  var streak=0,maxS=0;trades.slice().sort(function(a,b){return new Date(a.entryTime||0)-new Date(b.entryTime||0);}).forEach(function(t){if(t.winLoss===0){streak++;if(streak>maxS)maxS=streak;}else if(t.winLoss===1)streak=0;});
+  var totalFee=fee.USD+fee.CAD;
+  // $ amount with the % of starting equity in brackets, one line per currency
+  var plPct=function(o,colour){return ccys.map(function(c){var v=o[c],pc=base[c]>0?v/base[c]*100:0;
+    return'<span class="'+(colour?(v>=0?'rv-pos':'rv-neg'):'')+'">'+rvMoney(v)+' <span class="rv-pct">('+(pc>=0?'+':'')+pc.toFixed(2)+'%)</span>'+(ccys.length>1?' <small>'+c+'</small>':'')+'</span>';}).join('<br>');};
+  // Best / worst traded asset = pair with highest / lowest total R over the period
+  var pm={};trades.forEach(function(t){var k=t.pair||'—';var g=pm[k]=pm[k]||{k:k,n:0,r:0};g.n++;g.r+=t.actualRR||0;});
+  var assets=Object.keys(pm).map(function(k){return pm[k];}).sort(function(a,b){return b.r-a.r;});
+  var bestA=assets[0],worstA=assets.length>1?assets[assets.length-1]:null;
+  var T=function(l,v,s){return'<div class="rv-row"><span class="l">'+l+'</span><span class="v">'+v+'</span>'+(s?'<span class="s">'+s+'</span>':'')+'</div>';};
+  var assetTile=function(l,g,cls){return g?T(l,'<span class="'+cls+'">'+escHtml(g.k)+'</span>',rvR(g.r)+' · '+g.n+' trade'+(g.n===1?'':'s')):T(l,'—','only one asset traded');};
+  var G=function(title,cls,inner){return'<div class="rv-grp"><div class="rv-gl">'+title+'</div>'+inner+'</div>';};
+  var tiles='<div class="rv-groups">'+G('Results','c5',
+      T('Trades',n,wins.length+'W · '+losses.length+'L · '+be.length+'BE'+(open.length?' · '+open.length+' open':''))
+     +T('Win rate','<span class="'+(wr>=50?'rv-pos':'rv-neg')+'">'+wr.toFixed(1)+'%</span>',wins.length+'/'+closed+' closed')
+     +T('Gross P/L',plPct(gross,true))
+     +T('Fees (est.)',totalFee>0?rvCcyHtml(fee,ccys,function(v){return'-'+v.toFixed(2);},false):'<span style="color:var(--text3)">—</span>',totalFee>0?'':'none configured')
+     +T('Net P/L',plPct(net,true),'gross − fees'))
+   +G('Risk & reward','c5',
+      T('Avg RR','<span class="'+(avgRR!=null&&avgRR<0?'rv-neg':'rv-pos')+'">'+rvR(avgRR)+'</span>','win '+rvR(avgW)+' / loss '+rvR(avgL))
+     +T('Total R','<span class="'+(totalR>=0?'rv-pos':'rv-neg')+'">'+rvR(totalR)+'</span>')
+     +T('Profit factor',pf)
+     +T('Avg hold',durTxt,durT.length?durT.length+' timed':'')
+     +T('Max loss streak',maxS))
+   +G('Highs & lows','c4',
+      T('Best trade',best?'<span class="rv-pos">'+rvR(best.actualRR)+'</span>':'—',best?escHtml(best.pair||''):'')
+     +T('Worst trade',worst?'<span class="rv-neg">'+rvR(worst.actualRR)+'</span>':'—',worst?escHtml(worst.pair||''):'')
+     +assetTile('Best traded asset',bestA,'rv-pos')
+     +assetTile('Worst traded asset',worstA,'rv-neg'))+'</div>';
+  function grp(title,keyFn,nameFn){
+    var m={};trades.forEach(function(t){var k=keyFn(t)||'—';(m[k]=m[k]||[]).push(t);});
+    var rows=Object.keys(m).map(function(k){var a=m[k],c=a.filter(function(t){return t.winLoss===1||t.winLoss===0;}),w=a.filter(function(t){return t.winLoss===1;}).length,rr=a.filter(function(t){return t.actualRR!=null;});
+      return{name:nameFn?nameFn(k):k,n:a.length,wr:c.length?w/c.length*100:null,avg:rr.length?rvSum(rr,function(t){return t.actualRR;})/rr.length:null,tot:rvSum(a,function(t){return t.actualRR;})};}).sort(function(a,b){return b.n-a.n;});
+    var more=rows.length>8?'<tr><td colspan="5" style="text-align:left;color:var(--text3)">+ '+(rows.length-8)+' more</td></tr>':'';
+    return'<div><div class="rv-h">'+title+'</div><table class="rv-t"><thead><tr><th>&nbsp;</th><th>#</th><th>Win%</th><th>Avg R</th><th>Σ R</th></tr></thead><tbody>'
+      +rows.slice(0,8).map(function(r){return'<tr><td title="'+escHtml(r.name)+'">'+escHtml(r.name)+'</td><td>'+r.n+'</td><td>'+(r.wr==null?'—':r.wr.toFixed(0)+'%')+'</td><td class="'+(r.avg!=null&&r.avg<0?'rv-neg':'')+'">'+(r.avg==null?'—':r.avg.toFixed(2))+'</td><td class="'+(r.tot<0?'rv-neg':r.tot>0?'rv-pos':'')+'">'+r.tot.toFixed(2)+'</td></tr>';}).join('')+more+'</tbody></table></div>';
+  }
+  return'<div class="rv-card"><div class="rv-h">Performance</div>'+tiles
+    +'<div class="rv-tables">'+grp('By strategy',function(t){return tradeStrategyName(t);})+grp('By pair',function(t){return t.pair;})+grp('By session',function(t){return t.sessionId;},function(k){return sessMap[k]?(sessMap[k].name||k):k;})+'</div></div>';
+}
+function rvHasText(h){return !!(h&&String(h).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').trim());}
+function rvRollupHtml(mode,from,to,trades,sessions,F,reviews){
+  var child=REVIEW_CHILD[mode];
+  if(child){
+    var kids=reviews.filter(function(r){return r.mode===child&&r.from>=from&&r.from<=to;}).sort(function(a,b){return a.from<b.from?-1:1;});
+    var st=_rv.settings;
+    var body=kids.length?kids.map(function(r){
+      var s=rvStatus(r,st),T=function(l,v){return rvHasText(v)?'<div class="rv-txt"><b>'+l+'</b>'+escHtml(v)+'</div>':'';};
+      var gm=r.goalMet?'<span class="rv-chip '+(r.goalMet==='yes'?'ok':r.goalMet==='no'?'bad':'warn')+'">Goal: '+r.goalMet+'</span>':'',mm=r.mistakes?'<span class="rv-chip '+(r.mistakes==='yes'?'bad':r.mistakes==='no'?'ok':'warn')+'">Repeated mistakes: '+r.mistakes+'</span>':'';
+      return'<div class="rv-item"><div class="rv-item-h">'+escHtml(rvLabel(r.mode,r.from,r.to))+gm+mm+'<span class="rv-chip '+s.cls+'" style="margin-left:auto">'+s.txt+'</span></div>'
+        +T('Goal notes',r.goalNote)+T('Mistakes',r.mistakesNote)+T('Learned',r.learned)+T('Focus next',r.focus)+'</div>';
+    }).join(''):'<div class="rv-empty">No '+REVIEW_MODE_LABEL[child].toLowerCase()+' reviews saved inside this period.</div>';
+    return'<div class="rv-card"><div class="rv-h">'+REVIEW_MODE_LABEL[child]+' reviews in this '+REVIEW_NOUN[mode]+' ('+kids.length+')</div>'+body+'</div>';
+  }
+  // Weekly: session retrospectives for sessions that traded in the range (or started in it)
+  return rvRetroHtml(mode,from,to,trades,sessions,F,true);
+}
+function rvRetroHtml(mode,from,to,trades,sessions,F,open){
+  var agg={};trades.forEach(function(t){var a=agg[t.sessionId]=agg[t.sessionId]||{n:0,r:0};a.n++;a.r+=t.actualRR||0;});
+  var list=sessions.filter(function(s){
+    if(F.ses&&s.id!==F.ses)return false;
+    if(!F.ses&&F.type&&sessionTypeOf(s)!==F.type)return false;
+    if(F.ccy&&sessionCcyOf(s)!==F.ccy)return false;
+    return !!agg[s.id]||(s.startDate&&String(s.startDate).slice(0,10)>=from&&String(s.startDate).slice(0,10)<=to);
+  }).sort(function(a,b){return new Date(a.startDate||0)-new Date(b.startDate||0);});
+  var body=list.length?list.map(function(s){
+    var a=agg[s.id],has=rvHasText(s.retrospective);
+    return'<div class="rv-item"><div class="rv-item-h">'+escHtml(s.name||s.id)+'<span class="rv-chip">'+escHtml((SESSION_TYPE_META[sessionTypeOf(s)]||{}).label||'')+'</span>'
+      +'<span class="rv-item-m">'+(a?a.n+' trade'+(a.n===1?'':'s')+' · '+rvR(a.r):'no trades in range')+'</span>'
+      +(has?'':'<span class="rv-item-m" style="margin-left:auto">no retro written</span>')+'</div>'
+      +(has?'<div class="rv-retro retro-view-body">'+s.retrospective+'</div>':'')+'</div>';
+  }).join(''):'<div class="rv-empty">No sessions traded in this period.</div>';
+  return'<div class="rv-card"><div class="rv-h">Session retros in this '+REVIEW_NOUN[mode]+' ('+list.length+')</div>'+body+'</div>';
+}
+function rvTradesHtml(trades){
+  if(!trades.length)return'';
+  var rows=trades.map(function(t){
+    var ms=_loggedMsOf(t),res=t.winLoss===1?'<span class="rv-pos">W</span>':t.winLoss===0?'<span class="rv-neg">L</span>':t.winLoss===0.5?'BE':'Open';
+    var errs=tradeActiveErrors(t).join(', ');
+    return'<tr class="rv-click" onclick="openDetail(\''+t.id+'\')"><td>'+escHtml(String(t.num||''))+' '+escHtml(t.pair||'')+'</td><td>'+(isNaN(ms)?'':rvFmt(rvYmd(new Date(ms)),true))+'</td><td>'+escHtml(t.type||'')+'</td><td title="'+escHtml(tradeStrategyName(t))+'">'+escHtml(tradeStrategyName(t))+'</td><td>'+res+'</td><td class="'+((t.actualRR||0)<0?'rv-neg':'')+'">'+(t.actualRR!=null?t.actualRR.toFixed(2):'—')+'</td><td class="'+((t.plDollar||0)<0?'rv-neg':'rv-pos')+'">'+((t.plDollar!=null)?rvMoney(t.plDollar):'—')+'</td><td title="'+escHtml(errs)+'">'+escHtml(errs)+'</td></tr>';
+  }).join('');
+  return'<div class="rv-card"><details class="rv-det"><summary>Trades in this period ('+trades.length+')</summary><div style="overflow-x:auto;margin-top:8px"><table class="rv-t"><thead><tr><th>Trade</th><th style="text-align:right">Logged</th><th style="text-align:right">Dir</th><th style="text-align:right">Strategy</th><th>Res</th><th>R</th><th>P/L</th><th style="text-align:right">Errors</th></tr></thead><tbody>'+rows+'</tbody></table></div></details></div>';
+}
+function rvFormHtml(cur,prev,trades,st){
+  var noun=REVIEW_NOUN[cur.mode],pl=prev?rvLabel(prev.mode,prev.from,prev.to):'';
+  var prevFocus=prev&&rvHasText(prev.focus)?'<div class="rv-prev"><b>Goal you set in your '+escHtml(pl)+' review</b>'+escHtml(prev.focus)+'</div>':'<div class="rv-prev" style="opacity:.7"><b>Previous '+noun+' goal</b>No earlier '+noun+'ly review with a focus note was found.</div>';
+  var ec={};trades.forEach(function(t){tradeActiveErrors(t).forEach(function(e){ec[e]=(ec[e]||0)+1;});});
+  var errs=Object.keys(ec).sort(function(a,b){return ec[b]-ec[a];}).slice(0,8);
+  var errHtml=errs.length?'<div class="rv-errs">'+errs.map(function(e){return'<span class="rv-err">'+escHtml(e)+' ×'+ec[e]+'</span>';}).join('')+'</div>':'<div class="rv-empty">No error tags logged on trades in this period.</div>';
+  var prevLearn=prev&&rvHasText(prev.learned)?'<div class="rv-prev"><b>What you learned last time</b>'+escHtml(prev.learned)+'</div>':'';
+  var seg=function(k,opts){return'<div class="rv-seg">'+opts.map(function(o){return'<button type="button" class="'+o[2]+(cur[k]===o[0]?' on':'')+'" data-rvk="'+k+'" data-rvv="'+o[0]+'" onclick="reviewVerdict(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div>';};
+  var ta=function(k,ph,rows){return'<textarea class="rv-ta" style="min-height:'+(rows||78)+'px" placeholder="'+ph+'" oninput="reviewField(\''+k+'\',this.value)">'+escHtml(cur[k]||'')+'</textarea>';};
+  return'<div class="rv-card"><div class="rv-h">Your '+noun+' review</div>'
+   +'<div class="rv-qblock"><div class="rv-q">1 · Did I fulfil the goal set in my previous review?</div>'+prevFocus+seg('goalMet',[['yes','Yes','g'],['partly','Partly','a'],['no','No','r']])+ta('goalNote','What worked / what got in the way…',60)+'</div>'
+   +'<div class="rv-qblock"><div class="rv-q">2 · Did I repeat mistakes from previous sessions / reviews?</div>'+errHtml+prevLearn+seg('mistakes',[['no','No','g'],['some','Some','a'],['yes','Yes','r']])+ta('mistakesNote','Which mistakes came back, and why…',60)+'</div>'
+   +'<div class="rv-qblock"><div class="rv-q">3 · What did I learn this '+noun+'?</div>'+ta('learned','Key lessons, patterns, insights…')+'</div>'
+   +'<div class="rv-qblock"><div class="rv-q">4 · What do I need to focus on next '+noun+'?</div>'+ta('focus','Specific, checkable goals for next '+noun+'… (shown to you at the next review)')+'</div>'
+   +'<div class="rv-foot"><button class="btn btn-primary" id="rv-done-btn" onclick="reviewToggleDone()"></button><span class="rv-save" id="rv-save-state"></span></div></div>';
+}
+// ── Strip / status ──
+function rvRenderStrip(){
+  var st=_rv.settings,el=rvEl('rv-strip');if(!el)return;
+  var h='';
+  for(var off=0;off>-8;off--){
+    var p=rvPeriod(_rv.mode,off,st.weekStart),id=rvId(_rv.mode,p.from,p.to);
+    var rec=_rv.reviews.find(function(r){return r.id===id;})||rvBlank(_rv.mode,p.from,p.to);
+    var s=off===0&&!rec.done?{key:''}:rvStatus(rec,st);
+    var on=!_rv.custom&&off===_rv.offset;
+    h+='<button class="rv-pchip '+s.key+(on?' on':'')+'" onclick="reviewGoto('+off+')" title="'+escHtml(rvLabel(_rv.mode,p.from,p.to))+'">'+(s.key==='ok'?'✓ ':s.key==='bad'?'! ':'')+escHtml(rvShortLabel(_rv.mode,p.from))+(off===0?' (now)':'')+'</button>';
+  }
+  el.innerHTML=h;
+}
+function rvUpdateStatusUI(){
+  var c=_rv.cur,st=_rv.settings;if(!c||!st)return;
+  var s=rvStatus(c,st),chip=rvEl('rv-status-chip');
+  if(chip){chip.className='rv-chip '+s.cls;chip.textContent=s.txt;}
+  var due=rvEl('rv-due');if(due){var v=rvDueOf(c,st);if(due.value!==v)due.value=v;}
+  var b=rvEl('rv-done-btn');if(b){b.textContent=c.done?'✓ Review done — click to reopen':'Mark review as done';b.className='btn '+(c.done?'btn-ghost':'btn-primary');}
+}
+function rvSetSaveState(t){var e=rvEl('rv-save-state');if(e)e.textContent=t;}
+// ── Editing / saving ──
+function reviewField(k,v){if(!_rv.cur)return;_rv.cur[k]=v;rvQueueSave();}
+function reviewVerdict(k,v){
+  if(!_rv.cur)return;_rv.cur[k]=_rv.cur[k]===v?'':v;
+  document.querySelectorAll('#page-review [data-rvk="'+k+'"]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-rvv')===_rv.cur[k]);});
+  rvQueueSave();
+}
+function rvQueueSave(){clearTimeout(_rv.saveTimer);rvSetSaveState('Saving…');rvUpdateStatusUI();_rv.saveTimer=setTimeout(function(){_rv.saveTimer=null;rvSaveNow();},600);}
+async function rvSaveNow(){
+  var c=_rv.cur;if(!c)return;
+  var d=await getReviewsData(),i=d.reviews.findIndex(function(r){return r.id===c.id;});
+  c.updatedAt=Date.now();if(!c.createdAt)c.createdAt=c.updatedAt;
+  var rec=Object.assign({},c);
+  if(i>=0)d.reviews[i]=rec;else d.reviews.push(rec);
+  await saveReviewsData(d);
+  _rv.reviews=d.reviews;
+  rvSetSaveState('Saved');rvRenderStrip();rvUpdateStatusUI();
+  if(typeof ghAutoSyncReviews==='function')ghAutoSyncReviews();
+  reviewUpdateNavBadge();
+}
+async function reviewToggleDone(){
+  var c=_rv.cur;if(!c)return;
+  c.done=!c.done;c.doneAt=c.done?Date.now():null;
+  clearTimeout(_rv.saveTimer);_rv.saveTimer=null;
+  await rvSaveNow();
+  toast(c.done?'Review marked as done':'Review reopened','ok');
+}
+async function reviewSetDue(v){
+  var c=_rv.cur;if(!c)return;
+  var def=rvAddDays(c.to,_rv.settings.dueDays[c.mode]);
+  c.dueDate=(v&&v!==def)?v:'';
+  clearTimeout(_rv.saveTimer);_rv.saveTimer=null;
+  var has=!!(c.goalMet||c.goalNote||c.mistakes||c.mistakesNote||c.learned||c.focus||c.dueDate||c.done);
+  if(has)await rvSaveNow();else{rvUpdateStatusUI();rvRenderStrip();}
+}
+async function reviewSetDueDays(v){
+  var n=parseInt(v,10);if(isNaN(n)||n<0)n=0;if(n>365)n=365;
+  _rv.settings.dueDays[_rv.mode]=n;rvEl('rv-due-days').value=n;
+  await rvSaveSettings();rvUpdateStatusUI();rvRenderStrip();reviewUpdateNavBadge();
+}
+async function reviewSetWeekStart(v){
+  await rvFlush();_rv.settings.weekStart=(parseInt(v,10)===0)?0:1;
+  await rvSaveSettings();_rv.custom=false;reviewRender();
+}
+// ── Sidebar badge: reviews of a cadence you use whose last finished period is overdue ──
+async function reviewUpdateNavBadge(){
+  try{
+    var btn=rvEl('nav-review');if(!btn)return;
+    var st=_rv.settings||await rvLoadSettings(),rd=await getReviewsData(),today=rvYmd(new Date()),n=0;
+    REVIEW_MODES.forEach(function(m){
+      if(m!==st.mode&&!rd.reviews.some(function(r){return r.mode===m;}))return;
+      var p=rvPeriod(m,-1,st.weekStart),id=rvId(m,p.from,p.to);
+      var rec=rd.reviews.find(function(r){return r.id===id;})||rvBlank(m,p.from,p.to);
+      if(!rec.done&&today>rvDueOf(rec,st))n++;
+    });
+    var old=btn.querySelector('.rv-nav-badge');if(old)old.remove();
+    if(n>0){var b=document.createElement('span');b.className='rv-nav-badge';b.title=n+' overdue review'+(n>1?'s':'');b.textContent=n;btn.appendChild(b);}
+  }catch(e){}
+}
+// Hook into nav() — same pattern as the Notes page
+var _reviewNavOriginal=nav;
+nav=function(id,btn){
+  if(_currentPage==='review'&&id!=='review')rvFlush();
+  _reviewNavOriginal(id,btn);
+  if(id==='review')reviewInit();
+};
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')rvFlush();});
+window.addEventListener('pagehide',function(){rvFlush();});
+setTimeout(reviewUpdateNavBadge,2500);
 </script>
 </body>
 </html>
