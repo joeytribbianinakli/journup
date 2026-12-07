@@ -3330,7 +3330,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="frow-inline fi-price">
             <div class="frow"><label class="flabel" style="display:inline-flex;align-items:center">Balance used (<span id="f-acct-ccy">$</span>)<span class="th-info" tabindex="0">i<span class="th-info-tip">The number before "/" is the portion actually committed to this trade — carried over from the position size calculator, and locked here since it was already set when you sized this trade there. The number after "/" is your session's full capital and can't be changed here.</span></span></label><div class="bal-split"><div class="bal-split-input-wrap"><span class="bal-split-prefix" id="f-acct-prefix">$</span><input type="number" id="f-acct" value="5000" readonly style="color:var(--text3);cursor:default" title="Balance committed to this trade — auto-filled from selected session"></div><span class="bal-split-sep">/</span><span id="f-acct-total" class="bal-split-total" title="Session's total capital (fixed)">$5,000</span></div></div>
             <div class="frow"><label class="flabel">Risk (%) <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-riskpct" value="1" step="0.1" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
-            <div class="frow"><label class="flabel" style="display:inline-flex;align-items:center">Target RR <span style="color:var(--red);margin-left:2px">*</span><span class="th-info right" id="f-qty-plan-info" tabindex="0" style="display:none">i<span class="th-info-tip" id="f-qty-plan-tip" style="width:290px"></span></span></label><input type="number" id="f-trr" step="0.1" placeholder="e.g. 3" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
+            <div class="frow"><label class="flabel" style="display:inline-flex;align-items:center">Target RR <span style="color:var(--red);margin-left:2px">*</span><span class="th-info right" id="f-qty-plan-info" tabindex="0" style="display:none">i<span class="th-info-tip" id="f-qty-plan-tip" style="width:330px"></span></span></label><input type="number" id="f-trr" step="0.1" placeholder="e.g. 3" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
             <div class="frow">
               <label class="flabel" style="display:inline-flex;align-items:center">Total Quantity (units) <span style="color:var(--red);margin-left:2px">*</span></label>
               <input type="number" id="f-qty" step="any" placeholder="e.g. 100000" oninput="recalc();_validatePartialQty()">
@@ -22152,8 +22152,8 @@ function renderPlannedPartials(){
   }
   var rows=pl.tps.map(function(t,i){
     return'<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--border)">'
-      +'<span><b>TP'+(i+1)+'</b> <span class="mono">'+escHtml(String(t.price))+'</span></span>'
-      +'<span class="mono" style="white-space:nowrap">'+fmt(t.pct)+'% · '+fmt(t.units)+' units'+(t.r!=null?' · '+fmt(t.r)+'R':'')+'</span></div>';
+      +'<span style="white-space:nowrap"><b>TP'+(i+1)+'</b> <span class="mono">'+escHtml(String(t.price))+'</span></span>'
+      +'<span class="mono" style="white-space:nowrap">'+Number(t.pct).toLocaleString(undefined,{maximumFractionDigits:2})+'% · '+fmt(t.units)+' units'+(t.r!=null?' · '+fmt(t.r)+'R':'')+'</span></div>';
   }).join('');
   tip.innerHTML='<div style="font-weight:700;color:var(--text);margin-bottom:5px">Planned partials (from calculator)</div>'+rows
     +'<div style="margin-top:5px;padding-top:5px;border-top:1px solid var(--border2)">Total <span class="mono">'+fmt(pl.totalUnits)+'</span> units</div>'
