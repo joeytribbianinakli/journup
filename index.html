@@ -3330,9 +3330,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="frow-inline fi-price">
             <div class="frow"><label class="flabel" style="display:inline-flex;align-items:center">Balance used (<span id="f-acct-ccy">$</span>)<span class="th-info" tabindex="0">i<span class="th-info-tip">The number before "/" is the portion actually committed to this trade — carried over from the position size calculator, and locked here since it was already set when you sized this trade there. The number after "/" is your session's full capital and can't be changed here.</span></span></label><div class="bal-split"><div class="bal-split-input-wrap"><span class="bal-split-prefix" id="f-acct-prefix">$</span><input type="number" id="f-acct" value="5000" readonly style="color:var(--text3);cursor:default" title="Balance committed to this trade — auto-filled from selected session"></div><span class="bal-split-sep">/</span><span id="f-acct-total" class="bal-split-total" title="Session's total capital (fixed)">$5,000</span></div></div>
             <div class="frow"><label class="flabel">Risk (%) <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-riskpct" value="1" step="0.1" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
-            <div class="frow"><label class="flabel">Target RR <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-trr" step="0.1" placeholder="e.g. 3" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
+            <div class="frow"><label class="flabel" style="display:inline-flex;align-items:center">Target RR <span style="color:var(--red);margin-left:2px">*</span><span class="th-info right" id="f-qty-plan-info" tabindex="0" style="display:none">i<span class="th-info-tip" id="f-qty-plan-tip" style="width:290px"></span></span></label><input type="number" id="f-trr" step="0.1" placeholder="e.g. 3" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
             <div class="frow">
-              <label class="flabel" style="display:inline-flex;align-items:center">Total Quantity (units) <span style="color:var(--red);margin-left:2px">*</span><span class="th-info right" id="f-qty-plan-info" tabindex="0" style="display:none">i<span class="th-info-tip" id="f-qty-plan-tip" style="width:290px"></span></span></label>
+              <label class="flabel" style="display:inline-flex;align-items:center">Total Quantity (units) <span style="color:var(--red);margin-left:2px">*</span></label>
               <input type="number" id="f-qty" step="any" placeholder="e.g. 100000" oninput="recalc();_validatePartialQty()">
               <div id="qty-partial-validation" style="display:none;font-size:10px;margin-top:4px;font-weight:600"></div>
             </div>
@@ -11467,7 +11467,7 @@ async function _onEditedTradeSessionMoved(sess){
       // Back to the original session — restore the saved quantity and partial quantities
       if(trade.qty!=null)qtyEl.value=trade.qty;
       _syncFeesMarginOpen();
-      _plannedPartials=trade.plannedPartials||null;renderPlannedPartials();
+      _plannedPartials=trade.plannedPartials||null;_plannedTP=trade.plannedTP||null;renderPlannedPartials();
       var _sv=trade.partialTPs||[];
       if(_partialTPs.length&&_sv.length===_partialTPs.length){
         _partialTPs.forEach(function(p,i){p.qty=_sv[i].qty;p.pct=_sv[i].pct;});
@@ -13834,7 +13834,7 @@ async function saveTrade(){
     errors:(document.getElementById('f-error-val').value||'').split(',').filter(Boolean),
     acct,riskpct,riskDollar:parseFloat(riskDollar.toFixed(2)),
     ccy:_acctCtx.ccy,fxRate:_acctCtx.ccy==='CAD'?_acctCtx.rate:null,
-    plannedPartials:_plannedPartials||null,
+    plannedPartials:_plannedPartials||null,plannedTP:_plannedTP||null,
     entryPrice:entry,stopLoss:sl,exitPrice:exit,qty:actualQty,
     targetRR:trr,targetPrice:(parseFloat((document.getElementById('f-target-price')||{}).value)||null),actualRR:(arr!=null)?parseFloat(arr.toFixed(3)):null,
     plDollar:parseFloat(pl.toFixed(2)),plPct:parseFloat(plPct.toFixed(4)),
@@ -13922,7 +13922,7 @@ function cancelEdit(goBack){
 // number to keep (used by editTrade so the form doesn't overwrite it with a
 // freshly generated one); otherwise a new trade # is generated.
 async function clearForm(skipCancelEdit){
-  _plannedPartials=null;if(typeof renderPlannedPartials==='function')renderPlannedPartials();
+  _plannedPartials=null;_plannedTP=null;_exitAuto={exit:null,partials:null};if(typeof renderPlannedPartials==='function')renderPlannedPartials();
   if(!skipCancelEdit)cancelEdit();
   try{_resetEditTextareaHeights();}catch(e){}
   // The calculator's committed-balance hand-off belongs to one specific trade — once the
@@ -14050,7 +14050,7 @@ async function editTrade(id){
   await clearForm(true,trade.num||'');
   var s=function(elId,val){var el=document.getElementById(elId);if(el&&val!=null)el.value=val;};
   document.getElementById('f-num').value=trade.num||'';
-  _plannedPartials=trade.plannedPartials||null;renderPlannedPartials();
+  _plannedPartials=trade.plannedPartials||null;_plannedTP=trade.plannedTP||null;renderPlannedPartials();
   // Pair
   var pSel=document.getElementById('f-pair');
   [].forEach.call(pSel.options,function(o){if(o.value===trade.pair)o.selected=true;});
@@ -22108,8 +22108,10 @@ function preClProceedToCalc() {
 // ── Planned partials carried from the calculator ─────────────────────────
 // The calculator's partial TPs are plans, not fills, so they are NOT turned into Log Trade's
 // partial rows. Instead the plan (TP price, % of position, units, R) is kept here, shown in an
-// info icon beside Total Quantity, and saved on the trade as `plannedPartials`.
+// info icon beside Target RR, and saved on the trade as `plannedPartials`.
 var _plannedPartials=null;
+// Single planned TP from the calculator (non-partial trades): {price, r}. Shown in the same info icon.
+var _plannedTP=null;
 function _calcBuildPlannedPartials(inst,totalUnits,entry,sl){
   var tps=(_calcPartialTPs||[]).filter(function(p){return parseFloat(p.price)>0&&parseFloat(p.pct)>0;});
   if(!tps.length||!(totalUnits>0))return null;
@@ -22134,8 +22136,20 @@ function renderPlannedPartials(){
   var info=document.getElementById('f-qty-plan-info'),tip=document.getElementById('f-qty-plan-tip');
   if(!info||!tip)return;
   var pl=_plannedPartials;
-  if(!pl||!pl.tps||!pl.tps.length){info.style.display='none';tip.innerHTML='';return;}
   var fmt=function(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:6});};
+  if(!pl||!pl.tps||!pl.tps.length){
+    var ptp=_plannedTP;
+    if(ptp&&parseFloat(ptp.price)>0){
+      tip.innerHTML='<div style="font-weight:700;color:var(--text);margin-bottom:5px">Planned target (from calculator)</div>'
+        +'<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--border)">'
+        +'<span><b>TP</b> <span class="mono">'+escHtml(String(ptp.price))+'</span></span>'
+        +(ptp.r!=null?'<span class="mono" style="white-space:nowrap">'+fmt(ptp.r)+'R</span>':'')+'</div>'
+        +'<div style="margin-top:5px;font-size:10px;color:var(--text3)">Planned target, not a fill.</div>';
+      info.style.display='inline-flex';
+      return;
+    }
+    info.style.display='none';tip.innerHTML='';return;
+  }
   var rows=pl.tps.map(function(t,i){
     return'<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--border)">'
       +'<span><b>TP'+(i+1)+'</b> <span class="mono">'+escHtml(String(t.price))+'</span></span>'
@@ -22146,6 +22160,68 @@ function renderPlannedPartials(){
     +'<div style="margin-top:5px;font-size:10px;color:var(--text3)">Planned targets, not fills. Log what actually filled with Add partial below.</div>';
   info.style.display='inline-flex';
 }
+// ── Exit criteria -> exit price / partial TPs ────────────────────────────
+// Picking TP fills the exit price with the calculator's TP (non-partial trades) or the partial
+// TP rows from the calculator's plan (trades with partials). Picking SL fills the exit price with
+// the Stop Loss. Anything else leaves it blank. Only ever fills empty fields, and only undoes its
+// own earlier fill if the person hasn't edited it since, so typed values are never wiped.
+var _exitAuto={exit:null,partials:null};
+function _exitAutoPartialSig(){return _partialTPs.map(function(p){return String(p.price)+'|'+String(p.qty);}).join(',');}
+function onExitCriteriaPick(){
+  try{
+    var crit=(document.getElementById('tp-exit-a-val')||{}).value||'';
+    var exitEl=document.getElementById('f-exit');
+    // 1) undo an earlier auto-fill that is still untouched
+    if(_exitAuto.partials!==null){
+      if(_partialTPs.length&&_exitAutoPartialSig()===_exitAuto.partials){_partialTPs=[];renderPartialTPs();}
+      _exitAuto.partials=null;
+    }
+    if(_exitAuto.exit!==null){
+      if(exitEl&&!exitEl.disabled&&exitEl.value===_exitAuto.exit){exitEl.value='';recalc();}
+      _exitAuto.exit=null;
+    }
+    // 2) apply the new criteria
+    if(crit==='TP'){
+      var pl=_plannedPartials;
+      if(pl&&pl.tps&&pl.tps.length){
+        if(!_partialTPs.length){
+          var fq=parseFloat((document.getElementById('f-qty')||{}).value)||0;
+          var tot=parseFloat(pl.totalUnits)||0;
+          var same=!(fq>0)||Math.abs(fq-tot)<1e-9;
+          var ints=Math.abs(tot-Math.round(tot))<1e-9;
+          var pctSum=pl.tps.reduce(function(a,t){return a+(parseFloat(t.pct)||0);},0);
+          var splits=Math.abs(pctSum-100)<0.01;
+          var sum=0;
+          var rows=pl.tps.map(function(t,i){
+            var q=t.units;
+            if(!same){
+              var u=fq*(parseFloat(t.pct)||0)/100;
+              q=ints?Math.round(u):Math.round(u*1e6)/1e6;
+              if(splits&&i===pl.tps.length-1)q=Math.round((fq-sum)*1e6)/1e6;
+            }
+            sum+=q;
+            return{id:'ptp-'+(Date.now().toString(36)+Math.random().toString(36).slice(2,5)+i),price:t.price,qty:q,pct:t.pct};
+          });
+          _partialTPs=rows;
+          renderPartialTPs();
+          _exitAuto.partials=_exitAutoPartialSig();
+          recalc();
+        }
+      } else if(exitEl&&!exitEl.disabled&&!exitEl.value){
+        var tp=(_plannedTP&&parseFloat(_plannedTP.price)>0)?parseFloat(_plannedTP.price):(parseFloat((document.getElementById('f-target-price')||{}).value)||0);
+        if(tp>0){exitEl.value=String(tp);_exitAuto.exit=exitEl.value;recalc();}
+      }
+    } else if(crit==='SL'){
+      var slStr=((document.getElementById('f-sl-price')||{}).value||'').trim();
+      if(exitEl&&!exitEl.disabled&&!exitEl.value&&parseFloat(slStr)>0){exitEl.value=slStr;_exitAuto.exit=exitEl.value;recalc();}
+    }
+  }catch(err){console.warn('Exit criteria auto-fill:',err&&err.message);}
+}
+// Delegated so it keeps working however the pills get (re)built; runs after the pill's own onclick.
+document.addEventListener('click',function(e){
+  var pill=e.target&&e.target.closest&&e.target.closest('#opt-exit-a .opt-pill');
+  if(pill)onExitCriteriaPick();
+});
 async function calcLogTrade(){
   // Validate we have minimum required values
   var entry=parseFloat((document.getElementById('calc-entry')||{}).value)||0;
@@ -22222,7 +22298,7 @@ async function calcLogTrade(){
   var entryEl=document.getElementById('f-entry');     if(entryEl) entryEl.value = entry;
   var slEl   =document.getElementById('f-sl-price');  if(slEl)    slEl.value    = sl;
   var qtyEl  =document.getElementById('f-qty');       if(qtyEl)   qtyEl.value   = calcLastUnits;
-  _plannedPartials=_planSnap;renderPlannedPartials();
+  _plannedPartials=_planSnap;_plannedTP=(capturedTP>0)?{price:capturedTP,r:(Math.abs(entry-sl)>0?Math.round(Math.abs(capturedTP-entry)/Math.abs(entry-sl)*100)/100:null)}:null;renderPlannedPartials();
   var trrEl  =document.getElementById('f-trr');       if(trrEl&&capturedRR) trrEl.value = capturedRR;
   if(capturedTP>0) _setTargetPrice(capturedTP);
   // Pre-fill entry date from the economic-calendar step's date — time is left as-is since
