@@ -13895,8 +13895,11 @@ async function saveTrade(){
   // trade that's actually closing out (has exit details), matching "reward yourself after
   // completing and journaling a trade" exactly rather than firing on every pending entry.
   if(!editingId&&_exitFieldsCount===4) offerBreak();
+  var _reopenDetailId=(editingId&&_detailReturnId===editingId)?_detailReturnId:null;
+  _detailReturnId=null;
   cancelEdit();clearForm();updateSidebarStats();
   nav('history',document.querySelector('.nav-item[onclick*="nav(\'history\'"]'));
+  if(_reopenDetailId){try{openDetail(_reopenDetailId);}catch(e){console.warn('Reopen detail:',e);}}
   // Auto-sync to GitHub (runs silently in background)
   ghAutoSync();
   } catch(err) { toast('Error saving: '+err.message,'err'); console.error(err); }
@@ -14045,8 +14048,10 @@ function _fitEditTextareas(){
   }catch(e){console.warn('fit edit textareas failed',e);}
 }
 // ══ Edit trade ════════════════════════════════════
+var _detailReturnId=null; // id of the trade whose detail modal was open when Edit was clicked
 async function editTrade(id){
   _histCaptureReturnScroll();
+  try{var _dOv=document.getElementById('detail-overlay');_detailReturnId=(_dOv&&_dOv.classList.contains('open'))?id:null;}catch(e){_detailReturnId=null;}
   var trade=await dbGet('trades',id);if(!trade)return;
   editingId=id;
   _acctCtx=ctxFromTrade(trade);updateLogCcyUI();
