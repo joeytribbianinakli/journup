@@ -242,7 +242,7 @@ table.data tbody tr:hover td{background:var(--bg3);color:var(--text)}
    icons that sit near a table's right edge — both keep the popover inside the clipping box. ── */
 .th-info{position:relative;display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:var(--bg4);color:var(--text3);font-size:9px;font-weight:800;font-style:italic;font-family:Georgia,'Times New Roman',serif;line-height:1;text-transform:none;letter-spacing:normal;cursor:help;margin-left:5px;vertical-align:middle;user-select:none;flex-shrink:0}
 .th-info:hover,.th-info:focus{background:var(--accent);color:#fff;outline:none}
-.th-info .th-info-tip{position:absolute;top:calc(100% + 8px);left:0;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);font-size:11px;font-weight:400;font-style:normal;text-transform:none;letter-spacing:normal;line-height:1.45;padding:9px 11px;border-radius:8px;width:210px;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .12s ease,transform .12s ease;pointer-events:none;z-index:60;white-space:normal}
+.th-info .th-info-tip{position:absolute;top:calc(100% + 8px);left:0;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);font-size:11px;font-weight:400;font-style:normal;font-family:'DM Sans',sans-serif;text-transform:none;letter-spacing:normal;line-height:1.45;padding:9px 11px;border-radius:8px;width:210px;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .12s ease,transform .12s ease;pointer-events:none;z-index:60;white-space:normal}
 .th-info .th-info-tip::before{content:'';position:absolute;bottom:100%;left:10px;border:5px solid transparent;border-bottom-color:var(--bg3)}
 .th-info.right .th-info-tip{left:auto;right:0}
 .th-info.right .th-info-tip::before{left:auto;right:10px}
@@ -3246,7 +3246,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             </div>
             <div class="frow" style="flex:1.2 1 150px">
               <label class="flabel">Pair <span style="color:var(--red);margin-left:2px">*</span></label>
-              <select id="f-pair" onchange="onPairChange()">
+              <select id="f-pair" onchange="_clearManualFeeInputs();onPairChange()">
                 <option value="">— select pair —</option>
               </select>
             </div>
@@ -3460,7 +3460,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               <div class="computed-section">
                 <div class="computed-section-items">
                   <div class="computed-item"><div class="ci-label">Position Size</div><div class="ci-val" id="c-qty">—</div></div>
-                  <div class="computed-item"><div class="ci-label">Position Value<span class="th-info" tabindex="0" id="c-posval-info" style="margin-top:-3px;margin-bottom:-3px">i<span class="th-info-tip" id="c-posval-tip" style="width:260px;text-align:left;text-transform:none;letter-spacing:normal">Enter entry price and quantity to see the margin breakdown for this position.</span></span></div><div class="ci-val" id="c-posval">—</div></div>
+                  <div class="computed-item"><div class="ci-label">Position Value<span class="th-info" tabindex="0" id="c-posval-info" style="margin-top:-3px;margin-bottom:-3px">i<span class="th-info-tip" id="c-posval-tip" style="width:230px;text-align:left;text-transform:none;letter-spacing:normal;font-family:'DM Sans',sans-serif">Enter entry price and quantity to see the breakdown.</span></span></div><div class="ci-val" id="c-posval">—</div></div>
                 </div>
               </div>
               <!-- Duration section -->
@@ -13405,6 +13405,12 @@ function _renderManualFeeRows(assetTypeName){
   }).join('');
   _manualFeeRowsType = assetTypeName;
 }
+// A manual fee is a flat $ amount typed for one specific pair, so a user-driven pair change clears them.
+// (Programmatic pair changes - draft restore, calculator prefill, edit - don't go through the inline onchange.)
+function _clearManualFeeInputs(){
+  _pendingManualFees = null;
+  document.querySelectorAll('#f-manual-fees-rows input').forEach(function(el){ el.value = ''; });
+}
 function _syncManualFeeRows(){
   var t = (document.getElementById('f-asset-type')||{}).value || '';
   if(t !== _manualFeeRowsType || (t && _pendingManualFees)) _renderManualFeeRows(t);
@@ -13413,10 +13419,10 @@ function _syncManualFeeRows(){
 var _fAcctTotalNum=0;
 function _updatePosValInfo(entry,qty,pair){
   var tip=document.getElementById('c-posval-tip');if(!tip)return;
-  if(!(entry>0&&qty>0)){tip.innerHTML='Enter entry price and quantity to see the margin breakdown for this position.';return;}
+  if(!(entry>0&&qty>0)){tip.innerHTML='Enter entry price and quantity to see the breakdown.';return;}
   var hasCtx=(typeof ccySym==='function'&&typeof _acctCtx!=='undefined'&&_acctCtx);
-  var S=hasCtx?ccySym(_acctCtx.ccy):'$',T=(hasCtx&&typeof ccyTag==='function')?ccyTag(_acctCtx.ccy):'';
-  var F=function(n){return S+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+T;};
+  var S=hasCtx?ccySym(_acctCtx.ccy):'$';
+  var F=function(n){return S+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});};
   var type=(document.getElementById('f-margin-type')||{}).value||'';
   var acct=parseFloat((document.getElementById('f-acct')||{}).value)||0;
   var total=(_fAcctTotalNum>0)?_fAcctTotalNum:acct;
@@ -13426,16 +13432,14 @@ function _updatePosValInfo(entry,qty,pair){
   col=(col>0&&isFinite(col)&&(type==='leverage'||type==='borrowed'))?col:0;
   var lev=parseFloat((document.getElementById('f-margin-lev')||{}).value);
   lev=(lev>0&&isFinite(lev)&&type)?lev:0;
-  var levTxt=lev>0?('1:'+(Math.abs(lev-Math.round(lev))<0.005?Math.round(lev):lev.toFixed(1))):((col>0&&pos>0)?('\u2248 1:'+Math.max(1,Math.round(pos/col))+' (position \u00f7 collateral)'):'\u2014');
+  var levTxt=lev>0?('1:'+(Math.abs(lev-Math.round(lev))<0.005?Math.round(lev):lev.toFixed(1))):((col>0&&pos>0)?('\u2248 1:'+Math.max(1,Math.round(pos/col))):'\u2014');
   var h='<b>Margin breakdown</b><br>';
   if(!type){
-    h+='Margin type not set \u2014 nothing is locked.<br><b>Balance left:</b> '+F(total)+' of '+F(total);
+    h+='Margin type not set';
   } else {
     h+='<b>Leverage:</b> '+levTxt+'<br>';
-    h+='<b>Margin collateral:</b> '+(col>0?F(col):'\u2014 (not set)')+'<br>';
-    h+='<b>Margin used:</b> '+((col>0&&acct>0)?((col/acct*100).toFixed(1)+'% of balance used'):'\u2014')+'<br>';
-    if(type==='borrowed')h+='<b>Borrowed:</b> '+F(Math.max(0,pos-acct))+'<br>';
-    h+='<b>Balance left:</b> '+F(Math.max(0,total-col))+' of '+F(total)+' capital';
+    h+='<b>Margin collateral:</b> '+(col>0?F(col)+((acct>0)?' ('+(col/acct*100).toFixed(1)+'%)':''):'\u2014');
+    if(type==='borrowed')h+='<br><b>Borrowed:</b> '+F(Math.max(0,pos-acct));
   }
   tip.innerHTML=h;
 }
@@ -14000,7 +14004,7 @@ async function saveTrade(){
     pl=actualQty?toAccountPL(diff*actualQty,pair,entry):0;
     plPct=acct?(pl/acct)*100:0;
     arr=null;
-    if(entry&&exit&&actualQty&&diff!==0){
+    if(entry&&exit&&actualQty){
       if(sl&&sl!==entry){
         var slDist=Math.abs(entry-sl);
         var exitDist=Math.abs(exit-entry);
@@ -14515,7 +14519,7 @@ var ALL_HISTORY_COLS=[
   {key:'ltf',       label:'LTF',       sortVal:function(t){return t.ltf||'';},                    render:function(t){return'<td style="font-size:11px;color:var(--text2)">'+escHtml(t.ltf||'—')+'</td>';}},
   {key:'targetRR',  label:'Target RR', sortVal:function(t){return parseFloat(t.targetRR)||0;},    render:function(t){return'<td class="mono">'+(t.targetRR?t.targetRR+'R':'—')+'</td>';}},
   {key:'loggedAt',  label:'Logged at', sortVal:function(t){return t.loggedAt||t.savedAt||'';},    render:function(t){var d=t.loggedAt||t.savedAt;if(!d)return'<td>—</td>';var dt=new Date(d);return'<td style="color:var(--text3);font-size:11px;white-space:nowrap" title="'+escHtml(d)+'">'+dt.toLocaleDateString()+' '+dt.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+'</td>';}},
-  {key:'fees',      label:'Fees (est.)',sortVal:function(t){return 0;}, render:function(t){return'<td class="mono hist-fee-cell" data-trade-id="'+escHtml(t.id||'')+'" data-asset="'+escHtml(t.assetType||'')+'" data-entry="'+escHtml(String(t.entryPrice||''))+'" data-qty="'+escHtml(String(t.qty||''))+'" data-dur="'+escHtml(String(t.durationMin||0))+'" data-pair="'+escHtml(t.pair||'')+'" data-dir="'+escHtml(t.type||'')+'"'+(t.ccy==='CAD'?' data-ccy="CAD" data-fx="'+escHtml(String(t.fxRate||1))+'"':'')+((t.manualFees||t.marginRate)?' data-fopts="'+escHtml(JSON.stringify({m:t.manualFees||null,r:t.marginRate==null?null:t.marginRate,b:t.marginBorrowed==null?null:t.marginBorrowed}))+'"':'')+'><span style="color:var(--text3);font-size:10px">…</span></td>';}},
+  {key:'fees',      label:'Fees (est.)',sortVal:function(t){return 0;}, render:function(t){return'<td class="mono hist-fee-cell" data-trade-id="'+escHtml(t.id||'')+'" data-asset="'+escHtml(t.assetType||'')+'" data-entry="'+escHtml(String(t.entryPrice||''))+'" data-qty="'+escHtml(String(t.qty||''))+'" data-dur="'+escHtml(String(t.durationMin||0))+'" data-pair="'+escHtml(t.pair||'')+'" data-dir="'+escHtml(t.type||'')+'"'+((!t.exitPrice&&!(t.partialTPs&&t.partialTPs.length))?' data-open="1"':'')+(t.ccy==='CAD'?' data-ccy="CAD" data-fx="'+escHtml(String(t.fxRate||1))+'"':'')+((t.manualFees||t.marginRate)?' data-fopts="'+escHtml(JSON.stringify({m:t.manualFees||null,r:t.marginRate==null?null:t.marginRate,b:t.marginBorrowed==null?null:t.marginBorrowed}))+'"':'')+'><span style="color:var(--text3);font-size:10px">…</span></td>';}},
   {key:'netPL',     label:'Net P/L',sortVal:function(t){return parseFloat(t.plDollar)||0;}, render:function(t){var isPartial=(t.partialTPs&&t.partialTPs.length)?'1':'0';return'<td class="mono hist-netpl-cell" data-trade-id="'+escHtml(t.id||'')+'" data-pl="'+escHtml(String(t.plDollar||0))+'"'+(t.ccy==='CAD'?' data-ccy="CAD"':'')+' data-acct="'+escHtml(String(t.acct||0))+'" data-partial="'+isPartial+'"><span style="color:var(--text3);font-size:10px">…</span></td>';}},
 ];
 // ── Sort state ──────────────────────────────────────
@@ -14724,7 +14728,7 @@ function enrichSkippedPL(trades){
       var priceDiff=isLong?(exit-entry):(entry-exit);
       plDollar=parseFloat(toAccountPL(priceDiff*qty,t.pair,entry,t).toFixed(2));
       plPct=acct?parseFloat(((plDollar/acct)*100).toFixed(4)):0;
-      actualRR=(slDist&&priceDiff!==0)?parseFloat((priceDiff/slDist).toFixed(3)):null;
+      actualRR=slDist?parseFloat((priceDiff/slDist).toFixed(3)):null;
       winLoss=plDollar>0?1:(plDollar<0?0:0.5);
     }
     return Object.assign({},t,{plDollar:plDollar,plPct:plPct,winLoss:winLoss,actualRR:actualRR});
@@ -15841,7 +15845,7 @@ async function _renderHistoryImpl(){
       var _fopts = null;
       if(cell.dataset.fopts){ try{ var _fo = JSON.parse(cell.dataset.fopts); _fopts = { manualFees:_fo.m, marginRate:_fo.r, marginBorrowed:_fo.b }; }catch(e){ _fopts = null; } }
       if(cell.dataset.ccy==='CAD'){ _fopts = _fopts || {}; _fopts.ctx = { ccy:'CAD', rate:parseFloat(cell.dataset.fx)||1 }; }
-      var feeResult = assetFees ? calcTradeFees(assetFees, qty, entry, dur, pair, dir, _fopts) : null;
+      var feeResult = (assetFees && cell.dataset.open!=='1') ? calcTradeFees(assetFees, qty, entry, dur, pair, dir, _fopts) : null; // open (pending) trades carry no fees yet
       var feeTotal  = (feeResult && feeResult.total > 0) ? feeResult.total : 0;
       cell.innerHTML = feeTotal > 0
         ? '<span style="color:var(--amber)">-'+'$'+feeTotal.toFixed(4)+(cell.dataset.ccy==='CAD'?' CAD':'')+'</span>'
@@ -21289,7 +21293,9 @@ function calcTradeFees(assetFees, qty, entry, durationMin, pair, direction, opts
       });
     };
     var mRate = parseFloat(opts.marginRate);
-    if(mRate > 0){
+    // Trades saved before the borrowed amount was stored (marginBorrowed null/undefined) can't be
+    // recomputed, so they keep the asset-level Margin financing fee instead of silently dropping to $0.
+    if(mRate > 0 && opts.marginBorrowed != null){
       _bkDrop(['Margin financing','Margin interest']);
       var mDays = durationMin > 0 ? Math.ceil(durationMin / (60*24)) : 0;
       var mBorrowed = parseFloat(opts.marginBorrowed) || 0;
@@ -21332,6 +21338,8 @@ function _invalidateAssetFeesCache(){ _assetFeesCache = null; }
 // Returns { total, breakdown } or null if no fee config found.
 async function computeTradeFeesAsync(trade){
   if(!trade || !trade.assetType || !trade.entryPrice || !trade.qty) return null;
+  // Pending trade (no exit price and no partial exits yet): nothing has closed, so no fees are charged until it does.
+  if(!trade.exitPrice && !(trade.partialTPs && trade.partialTPs.length)) return null;
   var fees = await _getAssetFeesForType(trade.assetType);
   if(!fees) return null;
   return calcTradeFees(fees, parseFloat(trade.qty), parseFloat(trade.entryPrice), trade.durationMin || 0, trade.pair, trade.type, { manualFees:trade.manualFees||null, marginRate:trade.marginRate, marginBorrowed:trade.marginBorrowed, ctx:ctxFromTrade(trade) });
@@ -31322,7 +31330,7 @@ function cfDownloadPatch(){
 /* (i) info popover — scoped copy so it also works in a plain copy that lacks the app's .th-info styles */
 #pa-cloud-panel .th-info{position:relative;display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:var(--bg4);color:var(--text3);font-size:9px;font-weight:800;font-style:italic;font-family:Georgia,'Times New Roman',serif;line-height:1;text-transform:none;letter-spacing:normal;cursor:help;margin-left:5px;vertical-align:middle;user-select:none;flex-shrink:0}
 #pa-cloud-panel .th-info:hover,.th-info:focus{background:var(--accent);color:#fff;outline:none}
-#pa-cloud-panel .th-info .th-info-tip{position:absolute;top:calc(100% + 8px);left:0;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);font-size:11px;font-weight:400;font-style:normal;text-transform:none;letter-spacing:normal;line-height:1.45;padding:9px 11px;border-radius:8px;width:210px;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .12s ease,transform .12s ease;pointer-events:none;z-index:60;white-space:normal}
+#pa-cloud-panel .th-info .th-info-tip{position:absolute;top:calc(100% + 8px);left:0;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);font-size:11px;font-weight:400;font-style:normal;font-family:'DM Sans',sans-serif;text-transform:none;letter-spacing:normal;line-height:1.45;padding:9px 11px;border-radius:8px;width:210px;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .12s ease,transform .12s ease;pointer-events:none;z-index:60;white-space:normal}
 #pa-cloud-panel .th-info:hover .th-info-tip,.th-info:focus .th-info-tip{opacity:1;visibility:visible;transform:translateY(0)}
 #pa-cloud-panel .th-info .th-info-tip b{color:var(--text);font-weight:700}
 </style>
