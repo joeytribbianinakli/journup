@@ -2573,7 +2573,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       <div id="ti-rating-insight" style="font-size:12px;color:var(--text3);margin:0 2px 12px;line-height:1.6"></div>
       <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Your star rating vs results<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares the 1–5 star rating you give each trade with how it really turned out. If higher ratings do not produce better results, your gut feeling about trade quality is not matching reality yet. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-rating"></div></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Strategy<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Strategy chosen on each trade. Shows which strategy actually earns money. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-strategy"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry model<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry model in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-model"></div></div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry method<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry method in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-method"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Single TP vs partial TPs<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares trades closed in one exit (no partial profits taken, whatever the exit: TP, SL or manual) with trades where you took partial profits, split by how many partials. Shows whether scaling out helps or costs you R. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-partials"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry method<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry method in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-method"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Single TP vs partial TPs<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares trades closed in one exit (no partial profits taken, whatever the exit: TP, SL or manual) with trades where you took partial profits, split by how many partials. \u2018Partial exit (details not logged)\u2019 = exit type marked Partial but no partial TP rows saved. Shows whether scaling out helps or costs you R. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-partials"></div></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Trailing stop loss<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you trailed the stop loss vs trades where you did not (the “Trail SL” answer on the trade). Shows whether trailing improves results. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-trail"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">TP changed during the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you moved the take-profit after entry vs trades where you left it alone. Shows whether changing the TP mid-trade helps or hurts. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-tpchg"></div></div></div>
       <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">What led to the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Each “What led to the trade” chip you ticked, with the results of every trade that had it. A trade with several chips counts in each of their rows. Shows which triggers or reasons for entering actually pay. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-led"></div></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Issues noted vs no issues<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you wrote something in the Issues box vs trades with it empty. Shows how much trades with execution or setup problems cost you. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-issues"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion before the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt BEFORE entering. A trade with several tags counts in each row. This is the most actionable one: it shows which mental states you should not trade in. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-before"></div></div></div>
@@ -3509,21 +3509,14 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           </div>
           <div class="cond-box" id="trail-box">
             <div class="cond-box-label">SL Trailing details</div>
-            <div class="frow"><label class="flabel">How was SL trailed? (describe each step)</label><textarea id="trail-notes" placeholder="e.g. Moved to break-even after 1R. Trailed behind each 15m swing low..."></textarea></div>
+            <div class="frow"><label class="flabel">How was SL trailed? (describe each step) <span style="color:var(--red);margin-left:2px">*</span></label><textarea id="trail-notes" placeholder="e.g. Moved to break-even after 1R. Trailed behind each 15m swing low..."></textarea></div>
             <input type="hidden" id="trail-trigger" value="Manual">
             <input type="hidden" id="trail-count" value="">
             <input type="hidden" id="trail-final-sl" value="">
           </div>
           <div class="cond-box" id="tp-change-box">
             <div class="cond-box-label">TP change details</div>
-            <div class="frow"><label class="flabel">Why was TP changed?</label><textarea id="tpchg-notes" placeholder="e.g. Extended TP after seeing strong momentum..."></textarea></div>
-            <div class="frow-inline fi-grid" style="margin-top:8px">
-              <div class="frow"><label class="flabel">Original TP</label><input type="number" id="tpchg-orig" step="any" placeholder="e.g. 1.08000"></div>
-              <div class="frow"><label class="flabel">New TP</label><input type="number" id="tpchg-new" step="any" placeholder="e.g. 1.08350"></div>
-              <div class="frow"><label class="flabel">Direction</label>
-                <select id="tpchg-dir"><option>Extended (wider)</option><option>Reduced (tighter)</option><option>Partial close</option></select>
-              </div>
-            </div>
+            <div class="frow"><label class="flabel">Why was TP changed? <span style="color:var(--red);margin-left:2px">*</span></label><textarea id="tpchg-notes" placeholder="e.g. Extended TP after seeing strong momentum..."></textarea></div>
           </div>
         </div>
         <!-- Analysis (formerly its own tab) — same accordions/fields/ids, now a section of Trade info -->
@@ -7846,6 +7839,9 @@ var DB_NAME='TradingJournal',DB_VER=4,db=null;
 var SS_ZONES=['htf-W','htf-D','htf-4h','mtf-1h','mtf-30m','ltf-15m','ltf-5m','ltf-1m','setup','issues','postanalysis'];
 var pendingImages={'htf-W':[],'htf-D':[],'htf-4h':[],'mtf-1h':[],'mtf-30m':[],'ltf-15m':[],'ltf-5m':[],'ltf-1m':[],'setup':[],'issues':[],'postanalysis':[]};
 var editingId=null,charts={};
+// Old trades saved Original TP / New TP / Direction in tpChangeDetail. Those fields are gone from the form,
+// but the values are carried through an edit so no saved data is lost.
+var _legacyTpChg=null;
 var dashPairFilterSelected=null; // pair (or asset type, depending on dashPairChartMode) selected in the "By pair" donut on the dashboard; null = show overall Win/Loss
 var dashPairChartMode='pair'; // 'pair' | 'assetType' — what the "By pair" donut (and its linked Win/Loss + Exit criteria) groups by
 var activePasteZone=null;
@@ -13710,6 +13706,29 @@ async function saveTrade(){
   // Exit criteria is conditionally required — see combined exit-details check below
   var tpplaceVal=document.getElementById('tp-tpplace-val').value;
   if(!tpplaceVal){toast('TP placement is required','err');switchTab(0,null);return;}
+  // ── Exit criteria vs partial TPs ──
+  // "Partial" means more than one exit price, so it needs at least two partial TP rows; and once
+  // partial TP rows exist the trade is a partial trade, so its exit criteria can't be "TP".
+  var _validPartialCount=_partialTPs.filter(function(p){return parseFloat(p.price)>0&&parseFloat(p.qty)>0;}).length;
+  if(exitCritVal==='Partial'&&_validPartialCount<2){
+    toast('Exit criteria is Partial \u2014 add at least two partial TP rows (each with a price and quantity). A single exit price isn\u2019t a partial exit','err');switchTab(0,null);return;
+  }
+  if(exitCritVal==='TP'&&_validPartialCount>0){
+    toast('Partial TPs are set, so exit criteria can\u2019t be TP \u2014 choose Partial, or remove the partial TP rows','err');switchTab(0,null);return;
+  }
+  // ── Trade management: reasons are mandatory when answered Yes ──
+  var _trailYes=document.getElementById('f-trail-val').value==='Yes';
+  var _tpChgYes=document.getElementById('f-tpchg-val').value==='Yes';
+  if(_tpChgYes&&!(document.getElementById('tpchg-notes').value||'').trim()){
+    toast('TP changed is Yes \u2014 explain why the TP was changed','err');switchTab(0,null);
+    try{document.getElementById('tpchg-notes').focus();}catch(e){}
+    return;
+  }
+  if(_trailYes&&!(document.getElementById('trail-notes').value||'').trim()){
+    toast('SL trailing is Yes \u2014 describe how the SL was trailed','err');switchTab(0,null);
+    try{document.getElementById('trail-notes').focus();}catch(e){}
+    return;
+  }
   // ── Combined exit-details check ──
   // Exit price, exit criteria, exit date, and exit time are each optional individually
   // (a trade saved with none of them is a still-running/pending trade). But if ANY one
@@ -13903,7 +13922,7 @@ async function saveTrade(){
     tpTrail:document.getElementById('f-trail-val').value,
     tpTpChg:document.getElementById('f-tpchg-val').value,
     trailDetail:document.getElementById('f-trail-val').value==='Yes'?{notes:document.getElementById('trail-notes').value,trigger:document.getElementById('trail-trigger').value,count:document.getElementById('trail-count').value,finalSl:document.getElementById('trail-final-sl').value}:null,
-    tpChangeDetail:document.getElementById('f-tpchg-val').value==='Yes'?{notes:document.getElementById('tpchg-notes').value,orig:document.getElementById('tpchg-orig').value,newTp:document.getElementById('tpchg-new').value,dir:document.getElementById('tpchg-dir').value}:null,
+    tpChangeDetail:document.getElementById('f-tpchg-val').value==='Yes'?Object.assign({notes:document.getElementById('tpchg-notes').value},_legacyTpChg||{}):null,
     planIf:document.getElementById('plan-if').value,planIfThen:document.getElementById('plan-if-then').value,
     planElseIf:document.getElementById('plan-elseif').value,planElseIfThen:document.getElementById('plan-elseif-then').value,
     emoBefore:document.getElementById('emo-before').value,emoAfter:document.getElementById('emo-after').value,emoComplete:document.getElementById('emo-complete').value,
@@ -13970,13 +13989,13 @@ function cancelEdit(goBack){
 // number to keep (used by editTrade so the form doesn't overwrite it with a
 // freshly generated one); otherwise a new trade # is generated.
 async function clearForm(skipCancelEdit){
-  _plannedPartials=null;_plannedTP=null;_exitAuto={exit:null,partials:null};if(typeof renderPlannedPartials==='function')renderPlannedPartials();
+  _plannedPartials=null;_plannedTP=null;_exitAuto={exit:null,partials:null,tpChg:null};_legacyTpChg=null;if(typeof renderPlannedPartials==='function')renderPlannedPartials();
   if(!skipCancelEdit)cancelEdit();
   try{_resetEditTextareaHeights();}catch(e){}
   // The calculator's committed-balance hand-off belongs to one specific trade — once the
   // form is blanked it no longer applies, so #f-acct goes back to tracking session equity.
   _logAcctOverride=null;
-  var textIds=['f-entry','f-sl-price','f-sl','f-exit','f-qty','trail-notes','trail-count','trail-final-sl','tpchg-notes','tpchg-orig','tpchg-new',
+  var textIds=['f-entry','f-sl-price','f-sl','f-exit','f-qty','trail-notes','trail-count','trail-final-sl','tpchg-notes',
     'plan-if-then','plan-elseif-then','tp-rr-a'];
   textIds.forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   _setTargetPrice(null);
@@ -13995,7 +14014,7 @@ async function clearForm(skipCancelEdit){
   document.getElementById('f-rating').selectedIndex=0;
   var wld2=document.getElementById('f-winloss-display');if(wld2){wld2.value='';wld2.style.color='';}
   var wlh2=document.getElementById('f-winloss');if(wlh2)wlh2.value='';
-  document.getElementById('trail-trigger').selectedIndex=0;document.getElementById('tpchg-dir').selectedIndex=0;
+  document.getElementById('trail-trigger').selectedIndex=0;
   // Reset opt pills - clear all selections (no defaults)
   ['opt-type','opt-model','opt-method','opt-ltf','opt-trail','opt-criteria','opt-slplace','opt-tpplace','opt-exit-a','opt-error','opt-error-2','opt-emo-before','opt-emo-after','opt-emo-complete'].forEach(function(gid){
     var grp=document.getElementById(gid);if(!grp)return;
@@ -14142,7 +14161,7 @@ async function editTrade(id){
   if(trade.entryTime){setDT('f-etime-date','f-etime-time',trade.entryTime);}
   if(trade.exitTime){setDT('f-xtime-date','f-xtime-time',trade.exitTime);}
   if(trade.trailDetail){s('trail-notes',trade.trailDetail.notes);s('trail-trigger',trade.trailDetail.trigger);s('trail-count',trade.trailDetail.count);s('trail-final-sl',trade.trailDetail.finalSl);}
-  if(trade.tpChangeDetail){s('tpchg-notes',trade.tpChangeDetail.notes);s('tpchg-orig',trade.tpChangeDetail.orig);s('tpchg-new',trade.tpChangeDetail.newTp);s('tpchg-dir',trade.tpChangeDetail.dir);}
+  if(trade.tpChangeDetail){s('tpchg-notes',trade.tpChangeDetail.notes);var _lg={};['orig','newTp','dir'].forEach(function(k){if(trade.tpChangeDetail[k]!=null&&trade.tpChangeDetail[k]!=='')_lg[k]=trade.tpChangeDetail[k];});_legacyTpChg=Object.keys(_lg).length?_lg:null;}
   toggleTrailDetail();toggleTpDetail();
   setOptPill('opt-criteria',trade.tpCriteria||'');s('tp-criteria-val',trade.tpCriteria||'');
   setOptPill('opt-slplace',trade.tpSlPlace||'');s('tp-slplace-val',trade.tpSlPlace||'');
@@ -16107,7 +16126,7 @@ async function openDetail(id,opts){
     +'<div class="detail-item" data-dmf="tpCriteria"><div class="di-label">TP criteria</div><div class="di-val">'+(trade.tpCriteria||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="slTrailing"><div class="di-label">SL trailing</div><div class="di-val">'+(trade.tpTrail||'No')+(trade.trailDetail?' ('+trade.trailDetail.trigger+')':'')+'</div></div>'
     +(trade.trailDetail&&trade.trailDetail.notes?'<div class="detail-item" data-dmf="slTrailDesc" style="grid-column:1/-1"><div class="di-label">SL trail description</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(trade.trailDetail.notes),_numToId)+'</div></div>':'')
-    +'<div class="detail-item" data-dmf="tpChanged"><div class="di-label">TP changed</div><div class="di-val">'+(trade.tpTpChg||'No')+(trade.tpChangeDetail?' → '+trade.tpChangeDetail.dir:'')+'</div></div>'
+    +'<div class="detail-item" data-dmf="tpChanged"><div class="di-label">TP changed</div><div class="di-val">'+(trade.tpTpChg||'No')+(trade.tpChangeDetail&&trade.tpChangeDetail.dir?' → '+trade.tpChangeDetail.dir:'')+'</div></div>'
     +(trade.tpChangeDetail&&(trade.tpChangeDetail.orig||trade.tpChangeDetail.newTp)?'<div class="detail-item" data-dmf="tpChgLevels"><div class="di-label">TP change (original → new)</div><div class="di-val mono">'+escHtml(String(trade.tpChangeDetail.orig||'—'))+' → '+escHtml(String(trade.tpChangeDetail.newTp||'—'))+'</div></div>':'')
     +(trade.tpChangeDetail&&trade.tpChangeDetail.notes?'<div class="detail-item" data-dmf="tpChgNotes" style="grid-column:1/-1"><div class="di-label">TP change description</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(trade.tpChangeDetail.notes),_numToId)+'</div></div>':'')
     +(trade.partialTPs&&trade.partialTPs.length?
@@ -17675,10 +17694,10 @@ async function _renderTradeInfoAnalytics(trades,nm){
   closed.forEach(function(t){push(st,tradeStrategyName(t)||'Not set',t);push(md,t.model||'Not set',t);push(me,t.method||'Not set',t);});
   put('ti-strategy',st,'Strategy');put('ti-model',md,'Entry model');put('ti-method',me,'Entry method');
   // Single TP vs partials
-  var pt={},pOrder=['No partials (single exit)','1 partial','2 partials','3+ partials'];
+  var pt={},pOrder=['No partials (single exit)','Partial exit (details not logged)','1 partial','2 partials','3+ partials'];
   closed.forEach(function(t){
     var n=(t.partialTPs||[]).filter(function(p){return parseFloat(p.price)>0&&parseFloat(p.qty)>0;}).length;
-    push(pt,n===0?pOrder[0]:(n===1?pOrder[1]:(n===2?pOrder[2]:pOrder[3])),t);
+    push(pt,n===0?(t.tpExitA==='Partial'?pOrder[1]:pOrder[0]):(n===1?pOrder[2]:(n===2?pOrder[3]:pOrder[4])),t);
   });
   put('ti-partials',pt,'Exit style',pOrder);
   // Trade management: trailing SL, TP changed
@@ -22500,12 +22519,33 @@ function renderPlannedPartials(){
   info.style.display='inline-flex';
 }
 // ── Exit criteria -> exit price / partial TPs ────────────────────────────
-// Picking TP fills the exit price with the calculator's TP (non-partial trades) or the partial
-// TP rows from the calculator's plan (trades with partials). Picking SL fills the exit price with
-// the Stop Loss. Anything else leaves it blank. Only ever fills empty fields, and only undoes its
-// own earlier fill if the person hasn't edited it since, so typed values are never wiped.
-var _exitAuto={exit:null,partials:null};
+// What the calculator planned decides what gets filled:
+//   • TP picked      -> exit price = the calculator's single TP. If the calculator planned partials
+//                       nothing is filled (partial rows are never created from TP) and a warning shows.
+//   • Partial picked -> partial TP rows filled from the calculator's partial plan. If the calculator
+//                       planned a single TP nothing is filled and a warning shows.
+//   • SL picked      -> exit price = Stop Loss.
+// Warnings never block anything. When the exit style differs from the plan (single TP -> Partial, or
+// partials -> TP) "TP changed" is set to Yes so the reason has to be written; that auto-set is undone
+// if the pick is changed again and the person hasn't touched "TP changed" themselves.
+// Only ever fills empty fields, and only undoes its own earlier fill if untouched, so typed values are
+// never wiped.
+var _exitAuto={exit:null,partials:null,tpChg:null};
 function _exitAutoPartialSig(){return _partialTPs.map(function(p){return String(p.price)+'|'+String(p.qty);}).join(',');}
+// What the calculator planned: {kind:'partial'|'single'|'', price}
+function _planInfo(){
+  var pl=_plannedPartials;
+  if(pl&&pl.tps&&pl.tps.length>=2)return{kind:'partial',price:0};
+  if(pl&&pl.tps&&pl.tps.length===1)return{kind:'single',price:parseFloat(pl.tps[0].price)||0};
+  if(_plannedTP&&parseFloat(_plannedTP.price)>0)return{kind:'single',price:parseFloat(_plannedTP.price)};
+  return{kind:'',price:0};
+}
+function _setTpChangedPill(val){
+  var hid=document.getElementById('f-tpchg-val');if(!hid)return;
+  hid.value=val;
+  document.querySelectorAll('.opt-pill[onclick*="f-tpchg-val"]').forEach(function(p){p.classList.toggle('selected',p.dataset.val===val);});
+  if(typeof toggleTpDetail==='function')toggleTpDetail();
+}
 function onExitCriteriaPick(){
   try{
     var crit=(document.getElementById('tp-exit-a-val')||{}).value||'';
@@ -22519,10 +22559,28 @@ function onExitCriteriaPick(){
       if(exitEl&&!exitEl.disabled&&exitEl.value===_exitAuto.exit){exitEl.value='';recalc();}
       _exitAuto.exit=null;
     }
+    if(_exitAuto.tpChg!==null){
+      var _hid=document.getElementById('f-tpchg-val');
+      if(_hid&&_hid.value==='Yes')_setTpChangedPill(_exitAuto.tpChg);
+      _exitAuto.tpChg=null;
+    }
     // 2) apply the new criteria
+    var plan=_planInfo();
+    var changedPlan=false;
     if(crit==='TP'){
-      var pl=_plannedPartials;
-      if(pl&&pl.tps&&pl.tps.length){
+      if(plan.kind==='partial'){
+        changedPlan=true;
+        toast('This trade was planned with partial TPs in the calculator, so the exit price wasn\u2019t auto-filled. TP changed set to Yes \u2014 add the reason','warn');
+      } else if(exitEl&&!exitEl.disabled&&!exitEl.value){
+        var tp=plan.price>0?plan.price:(parseFloat((document.getElementById('f-target-price')||{}).value)||0);
+        if(tp>0){exitEl.value=String(tp);_exitAuto.exit=exitEl.value;recalc();}
+      }
+    } else if(crit==='Partial'){
+      if(plan.kind==='single'){
+        changedPlan=true;
+        toast('This trade was planned with a single TP in the calculator, so no partials were auto-filled. TP changed set to Yes \u2014 add the reason','warn');
+      } else if(plan.kind==='partial'){
+        var pl=_plannedPartials;
         if(!_partialTPs.length){
           var fq=parseFloat((document.getElementById('f-qty')||{}).value)||0;
           var tot=parseFloat(pl.totalUnits)||0;
@@ -22546,16 +22604,23 @@ function onExitCriteriaPick(){
           _exitAuto.partials=_exitAutoPartialSig();
           recalc();
         }
-      } else if(exitEl&&!exitEl.disabled&&!exitEl.value){
-        var tp=(_plannedTP&&parseFloat(_plannedTP.price)>0)?parseFloat(_plannedTP.price):(parseFloat((document.getElementById('f-target-price')||{}).value)||0);
-        if(tp>0){exitEl.value=String(tp);_exitAuto.exit=exitEl.value;recalc();}
       }
     } else if(crit==='SL'){
       var slStr=((document.getElementById('f-sl-price')||{}).value||'').trim();
       if(exitEl&&!exitEl.disabled&&!exitEl.value&&parseFloat(slStr)>0){exitEl.value=slStr;_exitAuto.exit=exitEl.value;recalc();}
     }
+    // 3) exit style differs from the calculator plan -> TP changed = Yes (reason becomes mandatory)
+    if(changedPlan){
+      var hid2=document.getElementById('f-tpchg-val');
+      if(hid2&&hid2.value!=='Yes'){_exitAuto.tpChg=hid2.value||'';_setTpChangedPill('Yes');}
+    }
   }catch(err){console.warn('Exit criteria auto-fill:',err&&err.message);}
 }
+// Picking TP changed by hand means the person owns that value now — never auto-revert it.
+document.addEventListener('click',function(e){
+  var pill=e.target&&e.target.closest&&e.target.closest('.opt-pill[onclick*="f-tpchg-val"]');
+  if(pill)_exitAuto.tpChg=null;
+});
 // Delegated so it keeps working however the pills get (re)built; runs after the pill's own onclick.
 document.addEventListener('click',function(e){
   var pill=e.target&&e.target.closest&&e.target.closest('#opt-exit-a .opt-pill');
