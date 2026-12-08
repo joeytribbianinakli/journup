@@ -2292,7 +2292,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       <div class="trd-tabnav" id="trd-tabnav">
-        <button class="trd-tabnav-btn active" data-tab="quality" onclick="trdSwitchTab('quality',this)">
+        <button class="trd-tabnav-btn active" data-tab="overview" onclick="trdSwitchTab('overview',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+          Overview
+        </button>
+        <button class="trd-tabnav-btn" data-tab="quality" onclick="trdSwitchTab('quality',this)">
           <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           Ratings &amp; Mistakes
         </button>
@@ -2308,6 +2312,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
           Discipline &amp; Direction
         </button>
+        <button class="trd-tabnav-btn" data-tab="tradeinfo" onclick="trdSwitchTab('tradeinfo',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
+          Trade Info
+        </button>
         <button class="trd-tabnav-btn" data-tab="timing" onclick="trdSwitchTab('timing',this)">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           Timing &amp; Session Patterns
@@ -2317,7 +2325,18 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           Markets &amp; Pairs
         </button>
       </div>
-      <div class="trd-tab-panel active" data-tab="quality">
+      <div class="trd-tab-panel active" data-tab="overview">
+      <div class="analytics-group-label first">Overview</div>
+      <div class="stats-grid" id="trd-ov-kpis"></div>
+      <div class="card" style="margin-bottom:22px"><div class="card-header"><span class="card-title">Net P/L by entry month (after estimated fees, last 24 months)</span></div><div class="card-body"><div class="chart-wrap" style="height:220px"><canvas id="chart-ov-monthly"></canvas></div></div></div>
+      <div class="card" style="margin-bottom:22px"><div class="card-header"><span class="card-title">Monthly performance (grouped by entry month)</span></div><div class="table-wrap" id="trd-ov-monthly-table"></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+        <div class="card"><div class="card-header"><span class="card-title">Where you make money</span></div><div class="table-wrap" id="trd-ov-strengths"></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Where you lose money</span></div><div class="table-wrap" id="trd-ov-leaks"></div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin:-8px 2px 22px">Strengths &amp; leaks rank every pair, direction, asset type, session, weekday, entry-time block, LTF entry and mistake type by total net P/L. Only categories with 3+ closed trades are shown.</div>
+      </div>
+      <div class="trd-tab-panel" data-tab="quality">
       <div class="analytics-group-label first">Ratings &amp; Mistakes</div>
       <div class="trd-tab-toolbar">
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),true)">Expand all</button>
@@ -2424,10 +2443,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <svg id="trd-outcome-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
       </div>
       <div id="trd-outcome-body" class="trd-acc-body" style="display:block">
-        <div class="stats-grid" id="dash-outcome-result-stats"></div>
-        <div class="stats-grid" id="dash-outcome-exit-stats"></div>
+                <div class="stats-grid" id="dash-outcome-exit-stats"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
-          <div class="card"><div class="card-header"><span class="card-title">Result split (Win / Loss / Breakeven)</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-outcome-result"></canvas></div></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">Performance by exit type</span></div><div class="table-wrap" id="trd-exit-perf"></div></div>
           <div class="card"><div class="card-header"><span class="card-title">Exit type breakdown</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-outcome-exit"></canvas></div></div></div>
         </div>
       </div>
@@ -2537,6 +2555,29 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="card"><div class="card-header"><span class="card-title">Avg P/L: Long vs Short</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-direction-pl"></canvas></div></div></div>
         </div>
       </div>
+      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTilt()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Overtrading &amp; Tilt</span>
+        <svg id="trd-tilt-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-tilt-body" class="trd-acc-body" style="display:block">
+        <div id="trd-tilt-insight" style="font-size:12px;color:var(--text3);margin:0 2px 12px;line-height:1.6"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+          <div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Results by trade number within the day<span class="th-info" tabindex="0">i<span class="th-info-tip">Every trade is numbered by its order within its own calendar day (by entry date): 1st, 2nd, or 3rd+ trade of that day. Each row then shows how ALL your 1st trades did, all your 2nd trades, and so on. Use it to see whether your results get worse the more you trade in a single day (overtrading or fatigue). Columns: Trades = how many trades fall in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L = net of fees. A row with only a few trades is too small to trust. Each day's count follows the filters above.</span></span></span></div><div class="table-wrap" id="trd-tilt-order"></div></div>
+          <div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Results by what the previous trade did<span class="th-info" tabindex="0">i<span class="th-info-tip">Every trade is grouped by how the most recent trade that had ALREADY CLOSED at the moment you entered it ended (a trade still open does not count). ‘After a win’ = all trades you took straight after a winning trade; ‘After 1 loss’ = straight after a single loss; ‘After 2+ losses in a row’ = after two or more consecutive losses; ‘After breakeven’ = after a breakeven trade; ‘No earlier closed trade’ = nothing had closed yet when you entered it. Use it to spot tilt: revenge trading after losses (weaker results) or overconfidence after wins. Columns: Trades = how many fall in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L = net of fees. Small rows are too few trades to trust. Follows the filters above, so a pair filter changes which trade counts as the previous one.</span></span></span></div><div class="table-wrap" id="trd-tilt-after"></div></div>
+        </div>
+      </div>
+      </div>
+      <div class="trd-tab-panel" data-tab="tradeinfo">
+      <div class="analytics-group-label first">Trade Info Fields</div>
+      <div id="ti-rating-insight" style="font-size:12px;color:var(--text3);margin:0 2px 12px;line-height:1.6"></div>
+      <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Your star rating vs results<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares the 1–5 star rating you give each trade with how it really turned out. If higher ratings do not produce better results, your gut feeling about trade quality is not matching reality yet. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-rating"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Strategy<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Strategy chosen on each trade. Shows which strategy actually earns money. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-strategy"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry model<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry model in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-model"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry method<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry method in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-method"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Single TP vs partial TPs<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares trades closed in one exit (no partial profits taken, whatever the exit: TP, SL or manual) with trades where you took partial profits, split by how many partials. Shows whether scaling out helps or costs you R. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-partials"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Trailing stop loss<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you trailed the stop loss vs trades where you did not (the “Trail SL” answer on the trade). Shows whether trailing improves results. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-trail"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">TP changed during the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you moved the take-profit after entry vs trades where you left it alone. Shows whether changing the TP mid-trade helps or hurts. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-tpchg"></div></div></div>
+      <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">What led to the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Each “What led to the trade” chip you ticked, with the results of every trade that had it. A trade with several chips counts in each of their rows. Shows which triggers or reasons for entering actually pay. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-led"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Issues noted vs no issues<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you wrote something in the Issues box vs trades with it empty. Shows how much trades with execution or setup problems cost you. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-issues"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion before the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt BEFORE entering. A trade with several tags counts in each row. This is the most actionable one: it shows which mental states you should not trade in. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-before"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion after entry<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt right AFTER entering, while the trade was running. Multiple tags count in each row. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-after"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion at completion<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt when the trade was complete. This is partly caused by the result itself, so read it as a reaction, not a cause. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-complete"></div></div></div>
       </div>
       <div class="trd-tab-panel" data-tab="timing">
       <div class="analytics-group-label first">Timing &amp; Session Patterns</div>
@@ -11879,7 +11920,7 @@ async function populateSessionSelects(restoreSessionId){
   updateFilterSessionSummary('edg-session-filter','edg-filter-summary','edg-skipped-filter');
 }
 // ══ Navigation ════════════════════════════════════
-var pageMap={review:{title:'Review',sub:'Weekly, monthly, quarterly & yearly performance reviews'},'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Ratings, error types, direction & entry-time performance'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
+var pageMap={review:{title:'Review',sub:'Weekly, monthly, quarterly & yearly performance reviews'},'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Overview, mistakes, risk, discipline, timing & markets'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
 var _currentPage='dashboard';
 function nav(id,btn){
   var _navPrevPage=_currentPage;
@@ -17267,7 +17308,9 @@ function _renderQualityAnalytics(trades){
   var errPLColors=errPLData.map(function(v){return v>=0?c.green:c.red;});
   if(charts.errorPL)charts.errorPL.destroy();
   var _cvEP=document.getElementById('chart-error-pl');
-  if(_cvEP)charts.errorPL=safeChart(_cvEP.getContext('2d'),{type:'bar',data:{labels:errPLLabels,datasets:plDs('Avg P/L',errPLData,errPLArrs,c,'avg')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL11443')]});
+  // One row per error type: give each bar ~24px so every label fits (min 160px, the original height)
+  if(_cvEP&&_cvEP.parentElement)_cvEP.parentElement.style.height=Math.max(160,errPLLabels.length*24+50)+'px';
+  if(_cvEP)charts.errorPL=safeChart(_cvEP.getContext('2d'),{type:'bar',data:{labels:errPLLabels,datasets:plDs('Avg P/L',errPLData,errPLArrs,c,'avg')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10},autoSkip:false},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL11443')]});
   // ── Error type impact table ──
   // Row order and the two right-most columns answer the questions a raw average
   // can't:
@@ -17422,6 +17465,253 @@ function _renderErrorEvo(trades){
   var _cvEC=document.getElementById('chart-error-evo-count');
   if(_cvEC)charts.errorEvoCount=safeChart(_cvEC.getContext('2d'),{type:'line',data:{labels:evoLabels,datasets:buildDatasets('count')},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',onClick:isolateLegendClick,onHover:legendHoverCursor,onLeave:legendLeaveCursor,labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},tooltip:{callbacks:{label:function(ctx){return ctx.dataset.label+': '+ctx.parsed.y+' trade'+(ctx.parsed.y===1?'':'s');}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},stepSize:1,precision:0},grid:{color:c.grid}}}}});
 }
+// ══ Trade Analytics additions: Overview, strengths/leaks, overtrading & tilt, exit-type performance ══
+// All figures here are NET of fees (same fee engine as the Dashboard's Total P/L card).
+var _trdNetMap={};
+async function _trdBuildNetMap(trades){
+  var m={};
+  for(var i=0;i<trades.length;i++){
+    var t=trades[i],fee=0,g=parseFloat(t.plDollar)||0;
+    try{var fr=await computeTradeFeesAsync(t);fee=(fr&&fr.total)?fr.total:0;}catch(e){fee=0;}
+    m[t.id]={gross:g,fee:fee,net:g-fee};
+  }
+  _trdNetMap=m;return m;
+}
+function _ovMoney(v,signed){
+  if(v==null||isNaN(v))return'—';
+  return(v<0?'-':(signed&&v>0?'+':''))+_viewSym+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function _ovNet(t,nm){return nm[t.id]?nm[t.id].net:(parseFloat(t.plDollar)||0);}
+function _ovStats(arr,nm){
+  var closed=arr.filter(function(t){return t.winLoss!=null;});
+  var gp=0,gl=0,nw=0,nl=0,sum=0;
+  closed.forEach(function(t){var v=_ovNet(t,nm);sum+=v;if(t.winLoss===1){gp+=v;nw++;}else if(t.winLoss===0){gl+=-v;nl++;}});
+  return{n:closed.length,wr:winRate(closed),rr:avgRRof(closed),net:sum,avg:closed.length?sum/closed.length:null,gp:gp,gl:gl,nw:nw,nl:nl,pf:gl>0?gp/gl:(gp>0?Infinity:null)};
+}
+function _ovCol(v){return v==null?'var(--text3)':(v>=0?'var(--green)':'var(--red)');}
+function _ovTable(head,rows){
+  if(!rows.length)return'<div class="empty-state"><p>Not enough trades yet</p></div>';
+  return'<table class="data"><thead><tr>'+head.map(function(h){return'<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+}
+function _ovRow(label,st,sub){
+  return'<tr><td style="font-weight:600;color:var(--text)">'+escHtml(label)+(sub?'<span style="color:var(--text3);font-size:10px;font-weight:400;margin-left:6px">'+escHtml(sub)+'</span>':'')+'</td>'+
+    '<td class="mono">'+st.n+'</td>'+
+    '<td class="mono" style="color:'+(st.wr!=null?(st.wr>=50?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(st.wr!=null?st.wr.toFixed(1)+'%':'—')+'</td>'+
+    '<td class="mono">'+(st.rr!=null?st.rr.toFixed(2)+'R':'—')+'</td>'+
+    '<td class="mono" style="color:'+_ovCol(st.avg)+'">'+_ovMoney(st.avg,true)+'</td>'+
+    '<td class="mono" style="color:'+_ovCol(st.net)+'">'+_ovMoney(st.net,true)+'</td></tr>';
+}
+function _renderOverviewAnalytics(trades,nm){
+  var c=chartColors(true);
+  var closed=trades.filter(function(t){return t.winLoss!=null;});
+  var kEl=document.getElementById('trd-ov-kpis');
+  var st=_ovStats(closed,nm);
+  if(kEl){
+    if(!closed.length){kEl.innerHTML='<div class="empty-state" style="grid-column:1/-1"><p>No closed trades in the current filter</p></div>';}
+    else{
+      var wins=closed.filter(function(t){return t.winLoss===1;}).length,losses=closed.filter(function(t){return t.winLoss===0;}).length,be=closed.length-wins-losses;
+      var gross=0,fees=0,grossWins=0;closed.forEach(function(t){var m=nm[t.id];if(m){gross+=m.gross;fees+=m.fee;if(t.winLoss===1)grossWins+=m.gross;}});
+      var _allR=closed.filter(function(t){return t.actualRR!=null;}).map(function(t){return t.actualRR;});
+      var expR=_allR.length?_allR.reduce(function(a,v){return a+v;},0)/_allR.length:null;
+      var avgWin=st.nw?st.gp/st.nw:null,avgLoss=st.nl?st.gl/st.nl:null;
+      var payoff=(avgWin!=null&&avgLoss)?avgWin/avgLoss:null;
+      var beWR=payoff!=null?100/(1+payoff):null;
+      // Same definition as the Dashboard: avg actual R of trades marked Win / Loss
+      var _wR=closed.filter(function(t){return t.winLoss===1&&t.actualRR!=null;}).map(function(t){return t.actualRR;});
+      var _lR=closed.filter(function(t){return t.winLoss===0&&t.actualRR!=null;}).map(function(t){return t.actualRR;});
+      var avgWinRR=_wR.length?_wR.reduce(function(a,v){return a+v;},0)/_wR.length:null;
+      var avgLossRR=_lR.length?_lR.reduce(function(a,v){return a+v;},0)/_lR.length:null;
+      var byNet=closed.slice().sort(function(a,b){return _ovNet(b,nm)-_ovNet(a,nm);});
+      var best=byNet[0],worst=byNet[byNet.length-1];
+      var durs=closed.filter(function(t){return t.durationMin>0;}).map(function(t){return t.durationMin;});
+      var avgDur=durs.length?durs.reduce(function(a,b){return a+b;},0)/durs.length:null;
+      function card(cls,label,val,sub){return'<div class="stat-card '+cls+'"><div class="stat-label">'+label+'</div><div class="stat-value" style="font-size:18px">'+val+'</div><div class="stat-sub">'+sub+'</div></div>';}
+      function tl(t){return t?'#'+escHtml(t.num||'')+' '+escHtml(t.pair||''):'';}
+      kEl.innerHTML=
+        card(st.net>=0?'green':'red','Net P/L',_ovMoney(st.net,true),'before fees '+_ovMoney(gross,true)+' · '+closed.length+' closed trades')+
+        card(st.wr>=50?'green':'red','Win rate',st.wr!=null?st.wr.toFixed(1)+'%':'—',wins+'W · '+losses+'L · '+be+'BE'+(beWR!=null?' · needs '+beWR.toFixed(0)+'% to break even':''))+
+        card(st.pf!=null&&st.pf>=1?'green':'red','Profit factor',st.pf==null?'—':(st.pf===Infinity?'∞':st.pf.toFixed(2)),'winning trades ÷ losing trades (net of fees)')+
+        card(st.avg>=0?'green':'red','Expectancy / trade',_ovMoney(st.avg,true),(expR!=null?expR.toFixed(2)+'R per trade (all closed)':'no R data'))+
+        card('green','Avg win',_ovMoney(avgWin),(avgWinRR!=null?'+'+avgWinRR.toFixed(2)+'R avg · ':'no R data · ')+st.nw+' winning trades')+
+        card('red','Avg loss',avgLoss!=null?_ovMoney(-avgLoss):'—',(avgLossRR!=null?avgLossRR.toFixed(2)+'R avg · ':'no R data · ')+st.nl+' losing trades')+
+        card(payoff!=null&&payoff>=1?'green':'amber','Payoff ratio',payoff!=null?payoff.toFixed(2):'—','avg win ÷ avg loss')+
+        card('green','Best trade',_ovMoney(_ovNet(best,nm),true),tl(best))+
+        card('red','Worst trade',_ovMoney(_ovNet(worst,nm),true),tl(worst))+
+        card('amber','Est. fees &amp; interest',_ovMoney(fees),(grossWins>0&&fees>0?(fees/grossWins*100).toFixed(1)+'% of gross profit (estimated from your fee settings)':(fees>0?'estimated from your fee settings':'no fees configured')))+
+        card('purple','Avg hold time',avgDur!=null?_fmtDurShort(avgDur):'—',durs.length+' trades with duration')+
+        (isMixedCcy(closed)?'<div style="grid-column:1/-1;font-size:11px;color:var(--amber)">Note: this set contains both USD and CAD trades. Dollar amounts are added together without conversion.</div>':'');
+    }
+  }
+  // ── Monthly performance ──
+  var byM={};
+  closed.forEach(function(t){
+    if(!t.entryTime)return;var d=new Date(t.entryTime);if(isNaN(d.getTime()))return;
+    var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');(byM[k]=byM[k]||[]).push(t);
+  });
+  var keys=Object.keys(byM).sort();
+  var mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function ml(k){var p=k.split('-');return mn[parseInt(p[1],10)-1]+" '"+p[0].slice(2);}
+  var cum=0,rows=[];
+  keys.forEach(function(k){
+    var m=_ovStats(byM[k],nm);cum+=m.net;
+    rows.push('<tr><td style="font-weight:600;color:var(--text)">'+ml(k)+'</td><td class="mono">'+m.n+'</td>'+
+      '<td class="mono" style="color:'+(m.wr!=null&&m.wr>=50?'var(--green)':'var(--red)')+'">'+(m.wr!=null?m.wr.toFixed(0)+'%':'—')+'</td>'+
+      '<td class="mono">'+(m.rr!=null?m.rr.toFixed(2)+'R':'—')+'</td>'+
+      '<td class="mono" style="color:'+(m.pf!=null&&m.pf>=1?'var(--green)':'var(--red)')+'">'+(m.pf==null?'—':(m.pf===Infinity?'∞':m.pf.toFixed(2)))+'</td>'+
+      '<td class="mono" style="color:'+_ovCol(m.net)+'">'+_ovMoney(m.net,true)+'</td>'+
+      '<td class="mono" style="color:'+_ovCol(cum)+'">'+_ovMoney(cum,true)+'</td></tr>');
+  });
+  var tEl=document.getElementById('trd-ov-monthly-table');
+  if(tEl)tEl.innerHTML=_ovTable(['Month','Trades','Win rate','Avg R','Profit factor','Net P/L','Cumulative'],rows.reverse());
+  var shown=keys.slice(-24);
+  var vals=shown.map(function(k){return parseFloat(_ovStats(byM[k],nm).net.toFixed(2));});
+  if(charts.ovMonthly)charts.ovMonthly.destroy();
+  var cv=document.getElementById('chart-ov-monthly');
+  if(cv)charts.ovMonthly=safeChart(cv.getContext('2d'),{type:'bar',data:{labels:shown.map(ml),datasets:[{label:'Net P/L',data:vals,backgroundColor:vals.map(function(v){return v>=0?c.green:c.red;}),borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(x){return _ovMoney(x.parsed.y,true)+' · '+byM[shown[x.dataIndex]].length+' trades';}}}},
+      scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}}});
+  // ── Strengths & leaks across every dimension ──
+  var b={},dow=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  function add(dim,label,t){if(!label)return;var k=dim+'||'+label;(b[k]=b[k]||{dim:dim,label:label,arr:[]}).arr.push(t);}
+  closed.forEach(function(t){
+    add('Pair',t.pair,t);add('Strategy',tradeStrategyName(t),t);add('Direction',t.type,t);add('Asset type',t.assetType,t);add('LTF entry',t.ltf,t);
+    if(t.entryTime){
+      var d=new Date(t.entryTime);
+      if(!isNaN(d.getTime())){
+        add('Weekday',dow[d.getDay()],t);var h=Math.floor(d.getHours()/4)*4;add('Entry time',h+':00–'+(h+4)+':00',t);
+        try{var ms=getMarketSession(t.entryTime,t.assetType);if(ms)add('Session',ms.label,t);}catch(e){}
+      }
+    }
+    var errs=[];try{errs=tradeActiveErrors(t)||[];}catch(e){}
+    errs.forEach(function(e){add('Mistake',e,t);});
+  });
+  var list=Object.keys(b).map(function(k){var o=b[k];o.st=_ovStats(o.arr,nm);return o;}).filter(function(o){return o.st.n>=3;});
+  var head=['Category','Trades','Win rate','Avg R','Avg P/L','Total P/L'];
+  var good=list.filter(function(o){return o.st.net>0;}).sort(function(a,z){return z.st.net-a.st.net;}).slice(0,6);
+  var bad=list.filter(function(o){return o.st.net<0;}).sort(function(a,z){return a.st.net-z.st.net;}).slice(0,6);
+  var gEl=document.getElementById('trd-ov-strengths'),lEl=document.getElementById('trd-ov-leaks');
+  if(gEl)gEl.innerHTML=_ovTable(head,good.map(function(o){return _ovRow(o.label,o.st,o.dim);}));
+  if(lEl)lEl.innerHTML=_ovTable(head,bad.map(function(o){return _ovRow(o.label,o.st,o.dim);}));
+}
+function _ovBucketTable(buckets,order,nm){
+  var rows=[];
+  order.forEach(function(k){var a=buckets[k];if(a&&a.length)rows.push(_ovRow(k,_ovStats(a,nm),''));});
+  return _ovTable(['Situation','Trades','Win rate','Avg R','Avg P/L','Total P/L'],rows);
+}
+function _ovInsight(buckets,order,nm,what){
+  var q=order.map(function(k){return{k:k,st:_ovStats(buckets[k]||[],nm)};}).filter(function(o){return o.st.n>=3;});
+  if(q.length<2)return'';
+  q.sort(function(a,z){return z.st.avg-a.st.avg;});
+  var hi=q[0],lo=q[q.length-1];
+  return'<div><b style="color:var(--text)">'+what+':</b> best average result is <b>'+escHtml(hi.k)+'</b> ('+_ovMoney(hi.st.avg,true)+'/trade, '+(hi.st.wr!=null?hi.st.wr.toFixed(0):'—')+'% win rate); weakest is <b>'+escHtml(lo.k)+'</b> ('+_ovMoney(lo.st.avg,true)+'/trade, '+(lo.st.wr!=null?lo.st.wr.toFixed(0):'—')+'% win rate).</div>';
+}
+function _renderTiltAnalytics(trades,nm){
+  var sorted=trades.filter(function(t){return t.winLoss!=null&&t.entryTime&&!isNaN(new Date(t.entryTime).getTime());})
+    .sort(function(a,z){return new Date(a.entryTime)-new Date(z.entryTime);});
+  var oK=['1st trade of the day','2nd trade of the day','3rd+ trade of the day'];
+  var aK=['No earlier closed trade','After a win','After 1 loss','After 2+ losses in a row','After breakeven'];
+  var ob={},ab={};oK.forEach(function(k){ob[k]=[];});aK.forEach(function(k){ab[k]=[];});
+  // Exit moment of each trade (exit time, else entry + duration, else entry itself)
+  function exMs(t){var e=new Date(t.entryTime).getTime(),x=t.exitTime?new Date(t.exitTime).getTime():NaN;if(!isNaN(x))return x;return e+((t.durationMin>0?t.durationMin:0)*60000);}
+  var byExit=sorted.slice().sort(function(a,z){return exMs(a)-exMs(z);});
+  var dayN={};
+  sorted.forEach(function(t){
+    var d=new Date(t.entryTime),dk=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),eMs=d.getTime();
+    dayN[dk]=(dayN[dk]||0)+1;var n=dayN[dk];
+    ob[oK[n>=3?2:n-1]].push(t);
+    // only trades that had already closed when this one was entered count as "the previous trade"
+    var closedBefore=[];
+    for(var q=0;q<byExit.length;q++){if(exMs(byExit[q])>eMs)break;if(byExit[q]!==t)closedBefore.push(byExit[q]);}
+    var prev=closedBefore.length?closedBefore[closedBefore.length-1]:null,lossRun=0;
+    for(var r=closedBefore.length-1;r>=0&&closedBefore[r].winLoss===0;r--)lossRun++;
+    var key=prev==null?aK[0]:(prev.winLoss===1?aK[1]:(prev.winLoss===0?(lossRun>=2?aK[3]:aK[2]):aK[4]));
+    ab[key].push(t);
+  });
+  var o=document.getElementById('trd-tilt-order'),a=document.getElementById('trd-tilt-after'),i=document.getElementById('trd-tilt-insight');
+  if(o)o.innerHTML=_ovBucketTable(ob,oK,nm);
+  if(a)a.innerHTML=_ovBucketTable(ab,aK,nm);
+  if(i){
+    var txt=_ovInsight(ob,oK,nm,'Trades per day')+_ovInsight(ab,aK,nm,'After the previous trade');
+    i.innerHTML=txt||'Needs at least 3 trades in two or more situations to compare. Results use net P/L and respect the filters above (a pair filter also changes how many trades count per day).';
+  }
+}
+function _renderExitPerfTable(trades,nm){
+  var types=['TP','SL','TSL','Partial','Manual'],b={'Not logged':[]};types.forEach(function(k){b[k]=[];});
+  trades.forEach(function(t){if(t.winLoss==null)return;var e=t.tpExitA;(e&&b[e]?b[e]:b['Not logged']).push(t);});
+  var rows=types.concat(['Not logged']).filter(function(k){return b[k].length;}).map(function(k){return _ovRow(k+(k==='Not logged'?'':' exit'),_ovStats(b[k],nm),'');});
+  var el=document.getElementById('trd-exit-perf');
+  if(el)el.innerHTML=_ovTable(['Exit','Trades','Win rate','Avg R','Avg P/L','Total P/L'],rows);
+}
+function toggleTrdTilt(){toggleCollapsible('trd-tilt-body','trd-tilt-chevron');}
+// ══ Trade Analytics: Trade Info fields (rating, classification, partials, management, what led, issues, emotions) ══
+function _tiTable(map,nm,head,order,limit){
+  var keys=Object.keys(map).filter(function(k){return map[k].length;});
+  if(order)keys=order.filter(function(k){return map[k]&&map[k].length;});
+  else keys.sort(function(a,z){return _ovStats(map[z],nm).net-_ovStats(map[a],nm).net;});
+  var rows=keys.slice(0,limit||14).map(function(k){
+    var r=_ovRow(k,_ovStats(map[k],nm),'');
+    return map[k].length<3?r.replace('<tr>','<tr style="opacity:.55">'):r;
+  });
+  return _ovTable([head,'Trades','Win rate','Avg R','Avg P/L','Total P/L'],rows);
+}
+async function _renderTradeInfoAnalytics(trades,nm){
+  var closed=trades.filter(function(t){return t.winLoss!=null;});
+  function put(id,map,head,order,limit){var el=document.getElementById(id);if(el)el.innerHTML=_tiTable(map,nm,head,order,limit);}
+  function push(m,k,t){k=(k==null?'':String(k)).trim();if(!k)return;(m[k]=m[k]||[]).push(t);}
+  // Star rating
+  var rt={},rOrder=['5 stars','4 stars','3 stars','2 stars','1 star','Not rated'];
+  closed.forEach(function(t){var n=(t.rating||'').length;push(rt,(n>=1&&n<=5)?(n+(n===1?' star':' stars')):'Not rated',t);});
+  put('ti-rating',rt,'Your rating',rOrder);
+  var hi=closed.filter(function(t){var n=(t.rating||'').length;return n>=4&&n<=5;}),lo=closed.filter(function(t){var n=(t.rating||'').length;return n>=1&&n<=3;});
+  var ri=document.getElementById('ti-rating-insight');
+  if(ri){
+    if(hi.length>=3&&lo.length>=3){
+      var h=_ovStats(hi,nm),l=_ovStats(lo,nm);
+      ri.innerHTML='<b style="color:var(--text)">Rating check:</b> your 4\u20135 star trades average '+_ovMoney(h.avg,true)+' per trade ('+(h.wr!=null?h.wr.toFixed(0):'\u2014')+'% win rate) vs '+_ovMoney(l.avg,true)+' ('+(l.wr!=null?l.wr.toFixed(0):'\u2014')+'%) for your 1\u20133 star trades \u2014 '+(h.avg>l.avg?'your ratings do point at the better trades.':'your high ratings are not producing better results yet.');
+    }else ri.innerHTML='Needs at least 3 trades rated 4\u20135 stars and 3 rated 1\u20133 stars to check whether your ratings predict results.';
+  }
+  // Classification
+  var st={},md={},me={};
+  closed.forEach(function(t){push(st,tradeStrategyName(t)||'Not set',t);push(md,t.model||'Not set',t);push(me,t.method||'Not set',t);});
+  put('ti-strategy',st,'Strategy');put('ti-model',md,'Entry model');put('ti-method',me,'Entry method');
+  // Single TP vs partials
+  var pt={},pOrder=['No partials (single exit)','1 partial','2 partials','3+ partials'];
+  closed.forEach(function(t){
+    var n=(t.partialTPs||[]).filter(function(p){return parseFloat(p.price)>0&&parseFloat(p.qty)>0;}).length;
+    push(pt,n===0?pOrder[0]:(n===1?pOrder[1]:(n===2?pOrder[2]:pOrder[3])),t);
+  });
+  put('ti-partials',pt,'Exit style',pOrder);
+  // Trade management: trailing SL, TP changed
+  var tr={},tc={};
+  closed.forEach(function(t){
+    push(tr,t.tpTrail==='Yes'?'Trailed SL':(t.tpTrail==='No'?'Did not trail':'Not logged'),t);
+    push(tc,t.tpTpChg==='Yes'?'TP changed':(t.tpTpChg==='No'?'TP left alone':'Not logged'),t);
+  });
+  put('ti-trail',tr,'Trailing SL',['Trailed SL','Did not trail','Not logged']);
+  put('ti-tpchg',tc,'Take profit',['TP changed','TP left alone','Not logged']);
+  // What led to the trade (chips; a trade counts in every chip it has)
+  var lg={};
+  closed.forEach(function(t){
+    var chips=Array.isArray(t.ledChips)?t.ledChips:[];
+    if(!chips.length)push(lg,'No chip selected',t);
+    chips.forEach(function(c){push(lg,c&&c.label,t);});
+  });
+  put('ti-led',lg,'Led to the trade',null,15);
+  // Issues present or not
+  var is={},iOrder=['Issues noted','No issues noted'];
+  closed.forEach(function(t){
+    var txt=String(t.issuesNotes||'').replace(/^\s*\d+\.\s*/gm,'').trim();
+    push(is,txt?iOrder[0]:iOrder[1],t);
+  });
+  put('ti-issues',is,'Issues box',iOrder);
+  // Emotions (tags only; free-text legacy entries are skipped)
+  var tags=[];try{tags=await getEmotionTags();}catch(e){}
+  [['emoBefore','ti-emo-before'],['emoAfter','ti-emo-after'],['emoComplete','ti-emo-complete']].forEach(function(pair){
+    var m={};
+    closed.forEach(function(t){_emoParse(t[pair[0]],tags).tags.forEach(function(g){push(m,g,t);});});
+    put(pair[1],m,'Emotion',null,12);
+  });
+}
 // ══ Trade Analytics page — its own filtered data set ═══════════════
 // Orchestrator for the "Trade Analytics" page: applies that page's own filter row
 // (independent of the dashboard's filters, uses trd-* element ids), then fans the
@@ -17495,6 +17785,14 @@ async function _renderTradeAnalyticsImpl(){
   });
   tradesAllPairs=enrichSkippedPL(tradesAllPairs);
   _renderPairAnalytics(tradesAllPairs);
+  // Overview / tilt / exit-type tables (net of fees). Isolated so a failure here can never break the sections above.
+  try{
+    var _nm=await _trdBuildNetMap(trades);
+    _renderOverviewAnalytics(trades,_nm);
+    _renderTiltAnalytics(trades,_nm);
+    _renderExitPerfTable(trades,_nm);
+    await _renderTradeInfoAnalytics(trades,_nm);
+  }catch(e){console.error('Trade Analytics extras failed',e);}
 }
 // ══ Edge Analyzer ═══════════════════════════════════════════════════
 // Answers "is there a statistically real edge in these trades?" from the same
