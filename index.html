@@ -11882,6 +11882,7 @@ async function populateSessionSelects(restoreSessionId){
 var pageMap={review:{title:'Review',sub:'Weekly, monthly, quarterly & yearly performance reviews'},'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Ratings, error types, direction & entry-time performance'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
 var _currentPage='dashboard';
 function nav(id,btn){
+  var _navPrevPage=_currentPage;
   // Reset log form when navigating away — but preserve it if going back to calc within the flow
   if(_currentPage==='log'&&id!=='log'){
     // Leaving the log form re-locks it and drops the calculator's balance hand-off, so a
@@ -11936,7 +11937,10 @@ function nav(id,btn){
     }
     scheduleAlignClassificationColumns();
   }
-  if(id==='history'){populateSessionSelects().then(function(){populateFilters();restoreHistFilterPrefs();renderHistory();});}
+  if(id==='history'){
+    if(_navPrevPage==='log'&&_histReturnScroll)_histArmReturnScroll();else _histReturnScroll=null;
+    populateSessionSelects().then(function(){populateFilters();restoreHistFilterPrefs();renderHistory();});
+  }else if(id!=='log'){_histReturnScroll=null;}
   if(id==='sessions')renderSessionsList();
   if(id==='checklist-editor'){renderChecklistEditor();renderSetupRatingsEditor();}
   if(id==='pre-checklist'){preClRender();}
@@ -14042,6 +14046,7 @@ function _fitEditTextareas(){
 }
 // ══ Edit trade ════════════════════════════════════
 async function editTrade(id){
+  _histCaptureReturnScroll();
   var trade=await dbGet('trades',id);if(!trade)return;
   editingId=id;
   _acctCtx=ctxFromTrade(trade);updateLogCcyUI();
@@ -14305,6 +14310,36 @@ var HIST_PAGE_SIZE=(function(){
   var n=parseInt(saved);
   return(n&&HIST_PAGE_SIZE_OPTIONS.indexOf(n)!==-1)?n:100; // default 100 if unset/invalid
 })();
+// ── Remember scroll position when editing a trade from History ──
+// editTrade() records where History was scrolled; when the user returns to History (after
+// Save or Cancel edit) nav() arms a short window in which the history render re-applies it.
+var _histReturnScroll=null; // {top,left,winTop,until}
+function _histCaptureReturnScroll(){
+  try{
+    if(_currentPage!=='history'){_histReturnScroll=null;return;}
+    var m=document.querySelector('.main'),w=document.getElementById('history-table-wrap');
+    _histReturnScroll={top:m?m.scrollTop:0,left:w?w.scrollLeft:0,winTop:window.pageYOffset||document.documentElement.scrollTop||0,until:0};
+  }catch(e){_histReturnScroll=null;}
+}
+function _histApplyReturnScroll(){
+  var s=_histReturnScroll;
+  if(!s||!s.until||Date.now()>s.until||_currentPage!=='history')return;
+  try{
+    var m=document.querySelector('.main'),w=document.getElementById('history-table-wrap');
+    if(m)m.scrollTop=s.top;
+    if(s.winTop)window.scrollTo(0,s.winTop);
+    if(w)w.scrollLeft=s.left;
+  }catch(e){}
+}
+function _histArmReturnScroll(){
+  var s=_histReturnScroll;if(!s)return;
+  s.until=Date.now()+1500;
+  var drop=function(){if(_histReturnScroll===s)_histReturnScroll=null;
+    ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){document.removeEventListener(ev,drop,true);});};
+  ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){document.addEventListener(ev,drop,{capture:true,passive:true});});
+  setTimeout(drop,1500);
+  _histApplyReturnScroll();
+}
 var _histPage=1;
 var _histLastFilterSig=null; // used to detect filter/sort changes and reset to page 1
 function histGoToPage(n){
@@ -15533,6 +15568,7 @@ async function _renderHistoryImpl(){
   wrap.innerHTML='<table class="data"><thead><tr>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table>';
   rebuildHistColWidthStyle();
   syncHistTopScrollbar();
+  _histApplyReturnScroll();requestAnimationFrame(_histApplyReturnScroll);
   if(pager){
     var rangeStart=pageStart+1,rangeEnd=Math.min(pageStart+HIST_PAGE_SIZE,filtered.length);
     var navHtml=(totalPages>1)
