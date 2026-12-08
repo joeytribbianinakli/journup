@@ -755,7 +755,6 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 /* Optional / secondary inputs: uniform small fields in a grid */
 #tab-0 .fi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 #tab-0 .fi-grid>.frow{min-width:0}
-#tab-0 #f-target-price[data-auto="1"]{color:var(--text3)}
 #tab-0 #f-manual-fees-rows{display:contents}
 /* Fees & margin: auto-fit (not auto-fill) so the fields stretch across the full row instead of leaving empty columns on the right */
 #tab-0 #fees-margin-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
@@ -3367,7 +3366,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <label class="flabel" style="display:inline-flex;align-items:center">USD/CAD rate (CAD per 1 USD)<span class="th-info" tabindex="0">i<span class="th-info-tip">This session's account is in CAD. P/L on USD-quoted pairs (EUR/USD, gold, stocks...) is converted USD to CAD at this rate. It is filled from the position size calculator, or the live rate; edit it to the rate you actually used. It is saved with the trade.</span></span></label>
             <input type="number" id="f-fxrate" step="any" min="0" placeholder="e.g. 1.4000" oninput="onLogFxInput()">
           </div>
-          <!-- Row 1: Balance used | Risk % | Target RR | Total Quantity | Stop Loss | Target price -->
+          <!-- Row 1: Balance used | Risk % | Target RR | Total Quantity | Stop Loss -->
           <div class="frow-inline fi-price">
             <div class="frow"><label class="flabel" style="display:inline-flex;align-items:center">Balance used (<span id="f-acct-ccy">$</span>)<span class="th-info" tabindex="0">i<span class="th-info-tip">The number before "/" is the portion actually committed to this trade — carried over from the position size calculator, and locked here since it was already set when you sized this trade there. The number after "/" is your session's full capital and can't be changed here.</span></span></label><div class="bal-split"><div class="bal-split-input-wrap"><span class="bal-split-prefix" id="f-acct-prefix">$</span><input type="number" id="f-acct" value="5000" readonly style="color:var(--text3);cursor:default" title="Balance committed to this trade — auto-filled from selected session"></div><span class="bal-split-sep">/</span><span id="f-acct-total" class="bal-split-total" title="Session's total capital (fixed)">$5,000</span></div></div>
             <div class="frow"><label class="flabel">Risk (%) <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-riskpct" value="1" step="0.1" readonly style="color:var(--text3);cursor:default;background:var(--bg);border-color:var(--border)" title="Carried over from the position size calculator"></div>
@@ -3378,7 +3377,6 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               <div id="qty-partial-validation" style="display:none;font-size:10px;margin-top:4px;font-weight:600"></div>
             </div>
             <div class="frow"><label class="flabel">Stop Loss <span style="color:var(--red);margin-left:2px">*</span></label><input type="number" id="f-sl-price" step="any" placeholder="e.g. 1.07200" oninput="recalc()"></div>
-            <div class="frow"><label class="flabel">Target price</label><input type="number" id="f-target-price" step="any" placeholder="auto" oninput="onTargetPriceInput()" title="Carried over from the position size calculator. When there is none, it is calculated from Entry, Stop Loss and Target RR until you type your own."></div>
           </div>
           <!-- Row 2: Entry price | Exit price | Entry time | Exit time | Win/Loss (auto) | Market session (auto) -->
           <div class="frow-inline fi-dt">
@@ -3438,8 +3436,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             </div>
             <div id="fees-margin-body" style="display:none;margin-top:8px">
             <div class="frow-inline fi-grid" id="fees-margin-grid">
-              <div class="frow"><label class="flabel">Margin amount (<span class="log-ccy">$</span>)</label><input type="number" id="f-margin-amt" min="0" step="any" placeholder="from calculator" oninput="recalc()"></div>
-              <div class="frow"><label class="flabel">Interest rate (% / year)</label><input type="number" id="f-margin-rate" min="0" step="any" placeholder="broker rate" oninput="recalc()"></div>
+              <div class="frow"><label class="flabel">Margin type</label><select id="f-margin-type" onchange="onMarginTypeUserChange();recalc()"><option value="">Not set</option><option value="leverage" selected>Leverage (no interest)</option><option value="borrowed">Borrowed (interest)</option></select></div>
+              <div class="frow" id="f-margin-collat-wrap"><label class="flabel">Margin collateral locked (<span class="log-ccy">$</span>)</label><input type="number" id="f-margin-collat" min="0" step="any" placeholder="from calculator" oninput="_fCollatAuto=false;recalc()"></div>
+              <div class="frow" id="f-margin-lev-wrap"><label class="flabel">Leverage used (1:x)</label><input type="number" id="f-margin-lev" min="1" step="any" placeholder="from calculator" oninput="recalc()"></div>
+              <div class="frow" id="f-margin-amt-wrap" style="display:none"><label class="flabel"><span id="f-margin-amt-word">Margin amount</span> (<span class="log-ccy">$</span>)</label><input type="number" id="f-margin-amt" min="0" step="any" placeholder="from calculator" oninput="recalc()"></div>
+              <div class="frow" id="f-margin-rate-wrap" style="display:none"><label class="flabel">Interest rate (% / year)</label><input type="number" id="f-margin-rate" min="0" step="any" placeholder="broker rate" oninput="recalc()"></div>
               <div class="frow-inline fi-grid" id="f-manual-fees-rows"></div>
             </div>
             <div id="f-margin-calc-note" style="display:none;font-size:10px;color:var(--text3);line-height:1.5;margin:-4px 0 10px"></div>
@@ -3459,7 +3460,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               <div class="computed-section">
                 <div class="computed-section-items">
                   <div class="computed-item"><div class="ci-label">Position Size</div><div class="ci-val" id="c-qty">—</div></div>
-                  <div class="computed-item"><div class="ci-label">Position Value</div><div class="ci-val" id="c-posval">—</div></div>
+                  <div class="computed-item"><div class="ci-label">Position Value<span class="th-info" tabindex="0" id="c-posval-info" style="margin-top:-3px;margin-bottom:-3px">i<span class="th-info-tip" id="c-posval-tip" style="width:260px;text-align:left;text-transform:none;letter-spacing:normal">Enter entry price and quantity to see the margin breakdown for this position.</span></span></div><div class="ci-val" id="c-posval">—</div></div>
                 </div>
               </div>
               <!-- Duration section -->
@@ -5562,6 +5563,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       #page-calculator .calc-section-box.risk-section{background:rgba(232,85,85,.07);border:1px solid rgba(232,85,85,.2);}
       #page-calculator .calc-section-box.tp-section{background:rgba(52,201,122,.07);border:1px solid rgba(52,201,122,.2);}
       #page-calculator .calc-section-box.margin-section-box{background:rgba(232,160,48,.06);border:1px solid rgba(232,160,48,.18);}
+      #page-calculator .calc-mtype-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+      #page-calculator .calc-mtype-btn{padding:7px 8px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;font-family:'DM Sans',sans-serif;line-height:1.35;text-align:center}
+      #page-calculator .calc-mtype-btn small{display:block;font-weight:500;font-size:9.5px;opacity:.8;margin-top:1px}
+      #page-calculator .calc-mtype-btn.on{background:rgba(77,127,255,.12);border-color:rgba(77,127,255,.4);color:var(--accent)}
       #page-calculator .calc-section-title{font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:8px;}
       #page-calculator .calc-section-title.r{color:var(--red)5;}
       #page-calculator .calc-section-title.g{color:var(--green)5;}
@@ -5763,17 +5768,33 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           </div>
           <!-- Margin-mode extras (shown only while "Use margin" is ON) -->
           <div id="calc-margin-extra" style="display:none;margin-bottom:10px">
-            <div class="calc-row2">
-              <div class="calc-field">
-                <label for="calc-margin-amt">Margin amount (<span class="calc-ccy">$</span>) <span style="color:var(--text3);font-size:10px">(optional)</span></label>
-                <input type="number" id="calc-margin-amt" min="0" step="any" placeholder="max your broker lends" oninput="calcMarginInputsChanged()">
-              </div>
-              <div class="calc-field">
-                <label for="calc-margin-rate">Interest rate (% / year) <span style="color:var(--text3);font-size:10px">(optional)</span></label>
-                <input type="number" id="calc-margin-rate" min="0" step="any" placeholder="broker's rate" oninput="calcMarginInputsChanged()">
-              </div>
+            <div class="calc-mtype-row" role="group" aria-label="Margin type">
+              <button type="button" class="calc-mtype-btn on" id="calc-mtype-leverage" onclick="calcSetMarginType('leverage')">Leverage<small>own balance as collateral &middot; no interest</small></button>
+              <button type="button" class="calc-mtype-btn" id="calc-mtype-borrowed" onclick="calcSetMarginType('borrowed')">Borrowed margin<small>broker loan &middot; interest charged</small></button>
             </div>
-            <div style="font-size:10px;color:var(--text3);line-height:1.4">Max position = balance + margin amount (leave blank for no cap). Interest applies only to the part of the position above your balance.</div>
+            <!-- LEVERAGE: part of your own balance is locked as margin collateral (no loan, no interest) -->
+            <div id="calc-mtype-leverage-box">
+              <div class="calc-field" style="margin-bottom:0">
+                <label for="calc-margin-collat">Margin collateral (<span class="calc-ccy">$</span>) from your balance <span style="color:var(--text3);font-size:10px">(optional)</span></label>
+                <input type="number" id="calc-margin-collat" min="0" step="any" placeholder="blank = required margin" oninput="calcMarginInputsChanged()">
+              </div>
+              <div id="calc-collat-err" style="display:none;font-size:10px;font-weight:600;color:var(--red);margin-top:4px;line-height:1.4"></div>
+              <div style="font-size:10px;color:var(--text3);line-height:1.4;margin-top:4px">The part of your balance locked as margin for this trade. No interest. Max position = collateral &times; leverage. Leave blank to use the required margin shown in Results. While the trade is logged and still pending, this amount is deducted from your available balance for your next trades.</div>
+            </div>
+            <!-- BORROWED: broker lends the shortfall, interest is charged on the borrowed part -->
+            <div id="calc-mtype-borrowed-box" style="display:none">
+              <div class="calc-row2">
+                <div class="calc-field">
+                  <label for="calc-margin-amt">Borrowed amount (<span class="calc-ccy">$</span>) <span style="color:var(--text3);font-size:10px">(optional)</span></label>
+                  <input type="number" id="calc-margin-amt" min="0" step="any" placeholder="borrowed from broker" oninput="calcMarginInputsChanged()">
+                </div>
+                <div class="calc-field">
+                  <label for="calc-margin-rate">Interest rate (% / year) <span style="color:var(--text3);font-size:10px">(optional)</span></label>
+                  <input type="number" id="calc-margin-rate" min="0" step="any" placeholder="broker's rate" oninput="calcMarginInputsChanged()">
+                </div>
+              </div>
+              <div style="font-size:10px;color:var(--text3);line-height:1.4">Max position = balance + borrowed amount (leave blank for no cap). Interest applies only to the part of the position above your balance. The part of your balance used in the trade is locked while the trade is logged and still pending.</div>
+            </div>
           </div>
           <div class="calc-info-toggle open" id="calc-info-toggle" onclick="calcToggleInfo()">
             <span id="calc-info-toggle-label">Instrument details</span>
@@ -5868,6 +5889,13 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <div class="calc-srow"><span class="calc-sl2">Borrowed (<span class="calc-ccy">$</span>)</span><span class="calc-sv a" id="calc-out-borrowed">—</span></div>
             <div class="calc-srow" id="calc-int-row-day" style="display:none"><span class="calc-sl2">Interest / day</span><span class="calc-sv r" id="calc-out-int-day">—</span></div>
             <div class="calc-srow" id="calc-int-row-yr" style="display:none"><span class="calc-sl2">Interest / year</span><span class="calc-sv r" id="calc-out-int-yr">—</span></div>
+          </div>
+          <!-- Margin collateral (leverage mode) — the part of your balance locked while the trade is open -->
+          <div class="calc-section-box margin-section-box" id="calc-collat-section" style="display:none">
+            <div class="calc-section-title a">Margin collateral</div>
+            <div class="calc-srow"><span class="calc-sl2">Locked from balance (<span class="calc-ccy">$</span>)</span><span class="calc-sv a" id="calc-out-collat">—</span></div>
+            <div class="calc-srow"><span class="calc-sl2">Interest</span><span class="calc-sv" id="calc-out-collat-int">None (own funds)</span></div>
+            <div class="calc-srow"><span class="calc-sl2">Free balance after (<span class="calc-ccy">$</span>)</span><span class="calc-sv" id="calc-out-free-after">—</span></div>
           </div>
         </div>
       </div>
@@ -11377,9 +11405,15 @@ function logStartFullFlow(){
 // Updates the (fixed) "$X" badge next to Log Trade's Balance used field. Kept separate
 // from #f-acct itself since #f-acct may hold a smaller committed amount (via the calculator
 // hand-off) while the badge always shows the session's actual full capital.
-function _setAcctTotalDisplay(total){
+function _setAcctTotalDisplay(total,locked){
+  _fAcctTotalNum=parseFloat(total)||0;
   var el=document.getElementById('f-acct-total');
   if(el)el.textContent=ccySym(_acctCtx.ccy)+(parseFloat(total)||0).toLocaleString(undefined,{maximumFractionDigits:2})+ccyTag(_acctCtx.ccy);
+  // When margin collateral of open leverage trades has been deducted, say so on hover
+  if(el){
+    if(locked>0)el.title='Available balance: session balance minus '+ccySym(_acctCtx.ccy)+locked.toLocaleString(undefined,{maximumFractionDigits:2})+' locked as margin collateral in open margin trades';
+    else el.removeAttribute('title');
+  }
 }
 // Balance before a given trade, built exactly the way rebalanceSession() builds the stored `acct`:
 // each earlier trade's gross P/L minus its estimated fees (rounded to cents at every step), compounded
@@ -11401,9 +11435,9 @@ async function _priorNetEquity(allT,sessionId,excludeId,thisTime,skipped,startEq
   }
   return eq;
 }
-function _applyAcctValue(acctEl,equity){
+function _applyAcctValue(acctEl,equity,locked){
   if(!acctEl)return;
-  _setAcctTotalDisplay(equity);
+  _setAcctTotalDisplay(equity,locked);
   acctEl.value=(_logAcctOverride!=null?_logAcctOverride:equity);
 }
 // Position size (in units) for a pair, using exactly the calculator's sizing maths (calcCalc():
@@ -11504,7 +11538,7 @@ async function _onEditedTradeSessionMoved(sess){
       // Back to the original session — restore the saved quantity and partial quantities
       if(trade.qty!=null)qtyEl.value=trade.qty;
       _syncFeesMarginOpen();
-      _plannedPartials=trade.plannedPartials||null;_plannedTP=trade.plannedTP||null;renderPlannedPartials();
+      _plannedPartials=trade.plannedPartials||null;_plannedTP=_tradePlannedTP(trade);renderPlannedPartials();
       var _sv=trade.partialTPs||[];
       if(_partialTPs.length&&_sv.length===_partialTPs.length){
         _partialTPs.forEach(function(p,i){p.qty=_sv[i].qty;p.pct=_sv[i].pct;});
@@ -11575,7 +11609,10 @@ async function onSessionChange(userChanged){
     if(!editingId){
       var isSkipped=document.getElementById('f-skipped')&&document.getElementById('f-skipped').checked;
       var equity=isSkipped?(sess.skippedCurrentEquity||sess.startingEquity||5000):(sess.currentEquity||sess.startingEquity||5000);
-      _applyAcctValue(document.getElementById('f-acct'),equity);
+      // Margin collateral parked in still-open leverage trades isn't available for this one
+      var _lk=0;
+      if(!isSkipped){try{_lk=sessionLockedCollateral(sess.id,await dbGetAll('trades')).amount;}catch(e){_lk=0;}}
+      if(!editingId)_applyAcctValue(document.getElementById('f-acct'),Math.max(0,parseFloat((equity-_lk).toFixed(2))),_lk);
     }
     var riskEl=document.getElementById('f-riskpct');
     if(!editingId&&riskEl&&sess.defaultRisk!=null){riskEl.value=sess.defaultRisk;}
@@ -12520,8 +12557,12 @@ function onSkippedChange(){
       if(!editingId){
         // New taken trade: use running taken equity (unless the calculator handed us
         // a smaller committed balance for this trade — see _logAcctOverride)
-        _applyAcctValue(acctEl,sess.currentEquity||sess.startingEquity||5000);
-        recalc();
+        (async function(){
+          var _eq=sess.currentEquity||sess.startingEquity||5000,_lk=0;
+          try{_lk=sessionLockedCollateral(sess.id,await dbGetAll('trades')).amount;}catch(e){_lk=0;}
+          if(!editingId)_applyAcctValue(acctEl,Math.max(0,parseFloat((_eq-_lk).toFixed(2))),_lk);
+          recalc();
+        })();
       } else {
         // Editing a trade and un-skipping: restore prior taken equity
         (async function(){
@@ -13178,37 +13219,36 @@ function computePartialPL(entry, sl, qty, type, acct, riskDollar, pair){
 // TPs are in use, otherwise computes straight from entry/exit/qty. Fee display is intentionally
 // NOT computed synchronously here — it's kicked off via the debounced recalcFeesAsync() below
 // since fee lookups need an IDB read and shouldn't block typing.
-// ── Target price: carried from the calculator (or typed) = manual; otherwise calculated from Entry, SL and Target RR ──
-var _targetAuto = true;
+// ── Target price helpers ──
+// There is no Target price field any more: a single TP lives in the info icon beside Target RR (see renderPlannedPartials).
+// _calcTPFromRR = Entry +/- SL distance x Target RR, rounded to the entry/SL precision. Returns 0 when it can't be worked out.
 function _decimalsOf(v){ var m = String(v == null ? '' : v).match(/\.(\d+)/); return m ? m[1].length : 0; }
-function _syncTargetPrice(){
-  var el = document.getElementById('f-target-price'); if(!el) return;
-  if(_targetAuto === false){ el.removeAttribute('data-auto'); return; }
-  var eStr = (document.getElementById('f-entry')||{}).value, sStr = (document.getElementById('f-sl-price')||{}).value;
-  var e = parseFloat(eStr), sl = parseFloat(sStr), rr = parseFloat((document.getElementById('f-trr')||{}).value);
-  if(e > 0 && sl > 0 && e !== sl && rr > 0){
-    var dec = Math.min(8, Math.max(_decimalsOf(eStr), _decimalsOf(sStr), 2));
-    var tp = e + (e > sl ? 1 : -1) * Math.abs(e - sl) * rr;
-    el.value = String(parseFloat(tp.toFixed(dec)));
-    el.setAttribute('data-auto','1');
-  } else { el.value = ''; el.removeAttribute('data-auto'); }
+function _calcTPFromRR(eStr, sStr, rrVal){
+  var e = parseFloat(eStr), sl = parseFloat(sStr), rr = parseFloat(rrVal);
+  if(!(e > 0 && sl > 0 && e !== sl && rr > 0)) return 0;
+  var dec = Math.min(8, Math.max(_decimalsOf(eStr), _decimalsOf(sStr), 2));
+  return parseFloat((e + (e > sl ? 1 : -1) * Math.abs(e - sl) * rr).toFixed(dec));
 }
-function onTargetPriceInput(){
-  var el = document.getElementById('f-target-price'); if(!el) return;
-  if(el.value === ''){ _targetAuto = true; _syncTargetPrice(); }
-  else { _targetAuto = false; el.removeAttribute('data-auto'); }
-}
-// Set a known target price (calculator hand-off / saved trade) and stop auto-calculating; no value = back to auto
-function _setTargetPrice(v){
-  var el = document.getElementById('f-target-price'); if(!el) return;
-  var n = parseFloat(v);
-  if(n > 0){ el.value = n; _targetAuto = false; el.removeAttribute('data-auto'); }
-  else { el.value = ''; _targetAuto = true; }
+// Planned single TP of a saved trade, for the info icon beside Target RR.
+// The stored plannedTP wins. Trades saved before it existed fall back to their saved target price, or to
+// Entry +/- SL distance x Target RR. Trades planned or filled as partials return null: their Target RR is a
+// blend of several TPs, so no single TP can be derived from it.
+function _tradePlannedTP(trade){
+  if(!trade) return null;
+  var p = trade.plannedTP;
+  if(p && parseFloat(p.price) > 0) return p;
+  if(trade.plannedPartials && trade.plannedPartials.tps && trade.plannedPartials.tps.length) return null;
+  if(trade.partialTPs && trade.partialTPs.length) return null;
+  var e = parseFloat(trade.entryPrice), sl = parseFloat(trade.stopLoss), rr = parseFloat(trade.targetRR);
+  var price = parseFloat(trade.targetPrice) || 0;
+  if(!(price > 0)) price = _calcTPFromRR(trade.entryPrice, trade.stopLoss, trade.targetRR);
+  if(!(price > 0)) return null;
+  var d = Math.abs(e - sl);
+  return { price: price, r: (d > 0) ? Math.round(Math.abs(price - e) / d * 100) / 100 : (rr > 0 ? rr : null) };
 }
 function recalc(){
   var entry=parseFloat(document.getElementById('f-entry').value)||0;
   var slPrice=parseFloat(document.getElementById('f-sl-price').value)||0;
-  _syncTargetPrice();
   // Auto-detect direction from Entry vs SL — SL below entry can only be a Long, SL above
   // entry can only be a Short, so there's no reason to make the user click the pill
   // themselves once both prices are in. Only touches the pill when it would actually
@@ -13321,6 +13361,8 @@ function recalc(){
     else{sessDisp.value='';sessDisp.style.color='';}
   }
   // Async fee update (debounced to avoid rapid IDB reads)
+  try{ _syncBorrowedAutoLock(entry, qty, (document.getElementById('f-pair')||{}).value||''); }catch(e){}
+  try{ _updatePosValInfo(entry, qty, (document.getElementById('f-pair')||{}).value||''); }catch(e){}
   recalcFeesAsync(entry, qty, durMin, type);
 }
 // Debounced async fee updater — reads asset fees from IDB then updates fee strip
@@ -13367,6 +13409,78 @@ function _syncManualFeeRows(){
   var t = (document.getElementById('f-asset-type')||{}).value || '';
   if(t !== _manualFeeRowsType || (t && _pendingManualFees)) _renderManualFeeRows(t);
 }
+// Position Value info icon: leverage, margin collateral, margin used and the balance left from the session capital.
+var _fAcctTotalNum=0;
+function _updatePosValInfo(entry,qty,pair){
+  var tip=document.getElementById('c-posval-tip');if(!tip)return;
+  if(!(entry>0&&qty>0)){tip.innerHTML='Enter entry price and quantity to see the margin breakdown for this position.';return;}
+  var hasCtx=(typeof ccySym==='function'&&typeof _acctCtx!=='undefined'&&_acctCtx);
+  var S=hasCtx?ccySym(_acctCtx.ccy):'$',T=(hasCtx&&typeof ccyTag==='function')?ccyTag(_acctCtx.ccy):'';
+  var F=function(n){return S+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+T;};
+  var type=(document.getElementById('f-margin-type')||{}).value||'';
+  var acct=parseFloat((document.getElementById('f-acct')||{}).value)||0;
+  var total=(_fAcctTotalNum>0)?_fAcctTotalNum:acct;
+  var conv=1;try{conv=quoteConvFactor(pair,entry)||1;}catch(e){conv=1;}
+  var pos=(entry*qty)/conv;
+  var col=parseFloat((document.getElementById('f-margin-collat')||{}).value);
+  col=(col>0&&isFinite(col)&&(type==='leverage'||type==='borrowed'))?col:0;
+  var lev=parseFloat((document.getElementById('f-margin-lev')||{}).value);
+  lev=(lev>0&&isFinite(lev)&&type)?lev:0;
+  var levTxt=lev>0?('1:'+(Math.abs(lev-Math.round(lev))<0.005?Math.round(lev):lev.toFixed(1))):((col>0&&pos>0)?('\u2248 1:'+Math.max(1,Math.round(pos/col))+' (position \u00f7 collateral)'):'\u2014');
+  var h='<b>Margin breakdown</b><br>';
+  if(!type){
+    h+='Margin type not set \u2014 nothing is locked.<br><b>Balance left:</b> '+F(total)+' of '+F(total);
+  } else {
+    h+='<b>Leverage:</b> '+levTxt+'<br>';
+    h+='<b>Margin collateral:</b> '+(col>0?F(col):'\u2014 (not set)')+'<br>';
+    h+='<b>Margin used:</b> '+((col>0&&acct>0)?((col/acct*100).toFixed(1)+'% of balance used'):'\u2014')+'<br>';
+    if(type==='borrowed')h+='<b>Borrowed:</b> '+F(Math.max(0,pos-acct))+'<br>';
+    h+='<b>Balance left:</b> '+F(Math.max(0,total-col))+' of '+F(total)+' capital';
+  }
+  tip.innerHTML=h;
+}
+// Borrowed margin on the Log form: the locked collateral is your own funds in the trade = the full Balance used
+// (session amount) whenever the position is bigger than it, or the position value if smaller. It follows balance /
+// entry / quantity changes until you type your own number or switch the margin type away.
+var _fCollatAuto=false,_fCollatPrev='';
+function _borrowedAutoLock(entry,qty,pair){
+  var acct=parseFloat((document.getElementById('f-acct')||{}).value)||0;
+  if(!(acct>0))return null;
+  var pos=(entry>0&&qty>0)?(entry*qty)/quoteConvFactor(pair,entry):0;
+  var v=(pos>0&&isFinite(pos))?Math.min(pos,acct):acct;
+  return Math.round(v*100)/100;
+}
+function _syncBorrowedAutoLock(entry,qty,pair){
+  if(!_fCollatAuto)return;
+  if(((document.getElementById('f-margin-type')||{}).value||'')!=='borrowed')return;
+  var v=_borrowedAutoLock(entry,qty,pair),c=document.getElementById('f-margin-collat');
+  if(v!=null&&c&&c.value!==String(v))c.value=v;
+}
+// User picked a margin type in the dropdown (not a load/prefill): Borrowed auto-fills the locked amount, leaving it restores the previous value.
+function onMarginTypeUserChange(){
+  var t=(document.getElementById('f-margin-type')||{}).value||'',c=document.getElementById('f-margin-collat');
+  if(t==='borrowed'){
+    if(!_fCollatAuto&&c)_fCollatPrev=c.value;
+    _fCollatAuto=true;
+    _syncBorrowedAutoLock(parseFloat((document.getElementById('f-entry')||{}).value)||0,parseFloat((document.getElementById('f-qty')||{}).value)||0,(document.getElementById('f-pair')||{}).value||'');
+  } else if(_fCollatAuto){
+    if(c)c.value=_fCollatPrev;
+    _fCollatAuto=false;_fCollatPrev='';
+  }
+  onMarginTypeChange();
+}
+// Margin type on the Log form: leverage shows the locked collateral only; borrowed (or legacy / not set) shows amount + rate.
+function onMarginTypeChange(){
+  var t=(document.getElementById('f-margin-type')||{}).value||'';
+  var lev=(t==='leverage');
+  var c=document.getElementById('f-margin-collat-wrap'),a=document.getElementById('f-margin-amt-wrap'),r=document.getElementById('f-margin-rate-wrap');
+  if(c)c.style.display=(lev||t==='borrowed')?'':'none';
+  var _lvw=document.getElementById('f-margin-lev-wrap');if(_lvw)_lvw.style.display=(lev||t==='borrowed')?'':'none';
+  if(a)a.style.display=lev?'none':'';
+  if(r)r.style.display=lev?'none':'';
+  var w=document.getElementById('f-margin-amt-word');
+  if(w)w.textContent=(t==='borrowed')?'Borrowed amount':'Margin amount';
+}
 function _setFeesMarginOpen(open){
   var b = document.getElementById('fees-margin-body'); if(!b) return;
   b.style.display = open ? '' : 'none';
@@ -13380,7 +13494,7 @@ function toggleFeesMargin(){
 // Expand Fees & margin only when it already holds values (edit, calculator pre-fill, draft restore); never collapses it.
 function _syncFeesMarginOpen(){
   var has = false;
-  ['f-margin-amt','f-margin-rate'].forEach(function(id){ var el = document.getElementById(id); if(el && el.value !== '') has = true; });
+  ['f-margin-amt','f-margin-rate','f-margin-collat','f-margin-lev','f-margin-type'].forEach(function(id){ var el = document.getElementById(id); if(el && el.value !== '' && !(id === 'f-margin-type' && el.value === 'leverage')) has = true; });
   if(_pendingManualFees){ Object.keys(_pendingManualFees).forEach(function(k){ if(_pendingManualFees[k] != null && _pendingManualFees[k] !== '') has = true; }); }
   document.querySelectorAll('#f-manual-fees-rows input').forEach(function(el){ if(el.value !== '') has = true; });
   if(has) _setFeesMarginOpen(true);
@@ -13389,6 +13503,11 @@ function _resetFeesMarginInputs(){
   _setFeesMarginOpen(false);
   var a = document.getElementById('f-margin-amt'); if(a) a.value = '';
   var r = document.getElementById('f-margin-rate'); if(r) r.value = '';
+  var mt = document.getElementById('f-margin-type'); if(mt) mt.value = 'leverage';
+  var ml = document.getElementById('f-margin-lev'); if(ml) ml.value = '';
+  var mc = document.getElementById('f-margin-collat'); if(mc) mc.value = '';
+  _fCollatAuto = false; _fCollatPrev = '';
+  onMarginTypeChange();
   _pendingManualFees = null;
   var w = document.getElementById('f-manual-fees-rows'); if(w) w.innerHTML = '';
   _manualFeeRowsType = null;
@@ -13400,7 +13519,24 @@ function _collectFeeOpts(entry, qty, pair){
   var rate = parseFloat((document.getElementById('f-margin-rate')||{}).value);
   var amt = parseFloat((document.getElementById('f-margin-amt')||{}).value);
   var acct = parseFloat((document.getElementById('f-acct')||{}).value) || 5000;
-  var o = { manualFees:_collectManualFees(), marginAmount:isNaN(amt)?null:amt, marginRate:isNaN(rate)?null:rate, marginBorrowed:0 };
+  var o = { manualFees:_collectManualFees(), marginAmount:isNaN(amt)?null:amt, marginRate:isNaN(rate)?null:rate, marginBorrowed:0, marginType:null, marginCollateral:null };
+  var _mType = (document.getElementById('f-margin-type')||{}).value || '';
+  if(_mType) o.marginType = _mType;
+  var _lvN = parseFloat((document.getElementById('f-margin-lev')||{}).value);
+  o.marginLeverage = (_mType && _lvN > 0 && isFinite(_lvN)) ? _lvN : null;
+  if(_mType === 'borrowed') _syncBorrowedAutoLock(entry, qty, pair);
+  if(_mType === 'leverage'){
+    // Own-balance collateral: nothing is borrowed, so no margin interest. Only the locked collateral is kept.
+    var _col = parseFloat((document.getElementById('f-margin-collat')||{}).value);
+    o.marginAmount = null; o.marginRate = null; o.marginBorrowed = 0;
+    o.marginCollateral = (_col > 0) ? _col : null;
+    return o;
+  }
+  if(_mType === 'borrowed'){
+    // Own funds in the trade are locked while it is pending, same as leverage.
+    var _bcol = parseFloat((document.getElementById('f-margin-collat')||{}).value);
+    o.marginCollateral = (_bcol > 0) ? _bcol : null;
+  }
   if(o.marginRate > 0 && entry > 0 && qty > 0){
     o.marginBorrowed = Math.max(0, (entry*qty)/quoteConvFactor(pair, entry) - acct);
   }
@@ -13409,12 +13545,30 @@ function _collectFeeOpts(entry, qty, pair){
 function _updateMarginNote(o, durMin){
   var el = document.getElementById('f-margin-calc-note');
   if(!el) return;
-  if(!o || !(o.marginRate > 0)){ el.style.display = 'none'; el.textContent = ''; return; }
+  if(o && o.marginType === 'leverage'){
+    if(o.marginCollateral > 0){
+      var _sy = (typeof ccySym === 'function' && typeof _acctCtx !== 'undefined' && _acctCtx) ? ccySym(_acctCtx.ccy) : '$';
+      el.textContent = 'Leverage: ' + _sy + o.marginCollateral.toFixed(2) + ' of your balance is locked as margin collateral while this trade is open (pending) \u00b7 no loan, so no margin interest';
+      el.style.display = '';
+    } else { el.style.display = 'none'; el.textContent = ''; }
+    return;
+  }
+  var _bLockTxt = '';
+  if(o && o.marginType === 'borrowed' && o.marginCollateral > 0){
+    var _bsy = (typeof ccySym === 'function' && typeof _acctCtx !== 'undefined' && _acctCtx) ? ccySym(_acctCtx.ccy) : '$';
+    _bLockTxt = _bsy + o.marginCollateral.toFixed(2) + ' of your balance is locked as margin collateral while this trade is open (pending)';
+  }
+  if(!o || !(o.marginRate > 0)){
+    if(_bLockTxt){ el.textContent = 'Borrowed: ' + _bLockTxt; el.style.display = ''; }
+    else { el.style.display = 'none'; el.textContent = ''; }
+    return;
+  }
   var days = durMin > 0 ? Math.ceil(durMin/1440) : 0;
   var txt = 'Borrowed: $' + o.marginBorrowed.toFixed(2) + ' (position value \u2212 balance used)';
   if(o.marginBorrowed <= 0) txt += ' \u00b7 nothing borrowed, so no margin interest';
   else if(days > 0) txt += ' \u00b7 Interest: $' + (o.marginBorrowed*(o.marginRate/100)*(days/365)).toFixed(2) + ' over ' + days + ' day' + (days===1?'':'s');
   else txt += ' \u00b7 interest is calculated once entry and exit times are set';
+  if(_bLockTxt) txt += ' \u00b7 ' + _bLockTxt;
   if(o.manualFees && o.manualFees.financing != null) txt += ' \u00b7 overridden by your manual Margin interest';
   el.textContent = txt;
   el.style.display = '';
@@ -13900,7 +14054,7 @@ async function saveTrade(){
     ccy:_acctCtx.ccy,fxRate:_acctCtx.ccy==='CAD'?_acctCtx.rate:null,
     plannedPartials:_plannedPartials||null,plannedTP:_plannedTP||null,
     entryPrice:entry,stopLoss:sl,exitPrice:exit,qty:actualQty,
-    targetRR:trr,targetPrice:(parseFloat((document.getElementById('f-target-price')||{}).value)||null),actualRR:(arr!=null)?parseFloat(arr.toFixed(3)):null,
+    targetRR:trr,actualRR:(arr!=null)?parseFloat(arr.toFixed(3)):null,
     plDollar:parseFloat(pl.toFixed(2)),plPct:parseFloat(plPct.toFixed(4)),
     entryTime:edt,exitTime:xdt,
     durationMin:durMs>0?Math.round(durMs/60000):null,
@@ -13932,7 +14086,7 @@ async function saveTrade(){
     whySkipped:document.getElementById('why-skipped-notes')?document.getElementById('why-skipped-notes').value:'',
     partialTPs:partialTPsSaved,
     partialDesc:partialDesc,
-    manualFees:_fo.manualFees,marginAmount:_fo.marginAmount,marginRate:_fo.marginRate,marginBorrowed:_fo.marginBorrowed,
+    manualFees:_fo.manualFees,marginAmount:_fo.marginAmount,marginRate:_fo.marginRate,marginBorrowed:_fo.marginBorrowed,marginType:_fo.marginType,marginCollateral:_fo.marginCollateral,marginLeverage:_fo.marginLeverage,
     htfTf:tfState.htf,mtfTf:tfState.mtf,ltfTf:tfState.ltf,
     starred:_oldStarred,
     reviewed:_oldReviewed,
@@ -13998,7 +14152,6 @@ async function clearForm(skipCancelEdit){
   var textIds=['f-entry','f-sl-price','f-sl','f-exit','f-qty','trail-notes','trail-count','trail-final-sl','tpchg-notes',
     'plan-if-then','plan-elseif-then','tp-rr-a'];
   textIds.forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
-  _setTargetPrice(null);
   // Restore pre-filled defaults for analysis/reflection textareas
   var prefilledDefaults={'setup-notes':'1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info: ','led-to-trade':'1. ','issues-notes':'1. ','post-analysis':'1. ','f-news':'1. ',
     'emo-before':'','emo-after':'','emo-complete':'','l-mistakes':'1. ','l-lessons':'1. ','l-good':'1. ',
@@ -14120,7 +14273,7 @@ async function editTrade(id){
   await clearForm(true,trade.num||'');
   var s=function(elId,val){var el=document.getElementById(elId);if(el&&val!=null)el.value=val;};
   document.getElementById('f-num').value=trade.num||'';
-  _plannedPartials=trade.plannedPartials||null;_plannedTP=trade.plannedTP||null;renderPlannedPartials();
+  _plannedPartials=trade.plannedPartials||null;_plannedTP=_tradePlannedTP(trade);renderPlannedPartials();
   // Pair
   var pSel=document.getElementById('f-pair');
   [].forEach.call(pSel.options,function(o){if(o.value===trade.pair)o.selected=true;});
@@ -14157,7 +14310,7 @@ async function editTrade(id){
     var _acctEl=document.getElementById('f-acct');
     if(_acctEl&&editingId===_idClosure){_setAcctTotalDisplay(_preTradeEquity);_acctEl.value=_preTradeEquity;recalc();}
   })(trade,id);
-  _setTargetPrice(trade.targetPrice);s('f-riskpct',trade.riskpct);s('f-entry',trade.entryPrice);s('f-sl-price',trade.stopLoss||'');s('f-exit',trade.exitPrice||'');s('f-qty',trade.qty);s('f-trr',trade.targetRR);
+  s('f-riskpct',trade.riskpct);s('f-entry',trade.entryPrice);s('f-sl-price',trade.stopLoss||'');s('f-exit',trade.exitPrice||'');s('f-qty',trade.qty);s('f-trr',trade.targetRR);
   if(trade.entryTime){setDT('f-etime-date','f-etime-time',trade.entryTime);}
   if(trade.exitTime){setDT('f-xtime-date','f-xtime-time',trade.exitTime);}
   if(trade.trailDetail){s('trail-notes',trade.trailDetail.notes);s('trail-trigger',trade.trailDetail.trigger);s('trail-count',trade.trailDetail.count);s('trail-final-sl',trade.trailDetail.finalSl);}
@@ -14235,6 +14388,10 @@ async function editTrade(id){
     if(pdesc)pdesc.value=trade.partialDesc||'';
   }
   s('f-margin-amt',trade.marginAmount);s('f-margin-rate',trade.marginRate);
+  var _emt=document.getElementById('f-margin-type');if(_emt)_emt.value=trade.marginType||((trade.marginRate>0||trade.marginAmount>0||trade.marginBorrowed>0)?'':'leverage'); // trades saved before margin type existed default to Leverage (unless they carry old loan/interest data)
+  var _eml=document.getElementById('f-margin-lev');if(_eml)_eml.value=(trade.marginLeverage!=null?trade.marginLeverage:'');
+  var _emc=document.getElementById('f-margin-collat');if(_emc)_emc.value=(trade.marginCollateral!=null?trade.marginCollateral:'');_fCollatAuto=false;_fCollatPrev='';
+  onMarginTypeChange();
   _pendingManualFees=trade.manualFees||null;
   _syncFeesMarginOpen();
   recalc();
@@ -16099,7 +16256,6 @@ async function openDetail(id,opts){
     +'<div class="detail-item" data-dmf="entry"><div class="di-label">Entry</div><div class="di-val mono">'+trade.entryPrice+'</div></div>'
     +'<div class="detail-item" data-dmf="exit"><div class="di-label">Exit</div><div class="di-val mono">'+(trade.exitPrice||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="sl"><div class="di-label">SL</div><div class="di-val mono">'+(trade.stopLoss||'—')+'</div></div>'
-    +'<div class="detail-item" data-dmf="targetPrice"><div class="di-label">Target price</div><div class="di-val mono">'+(trade.targetPrice||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="risk"><div class="di-label">Risk</div><div class="di-val mono">'+(function(){var _hR=trade.riskDollar!=null&&trade.riskDollar!=='',_hP=trade.riskpct!=null&&trade.riskpct!=='';if(_hR)return _dS+trade.riskDollar+(_hP?'('+trade.riskpct+'%)':'');return _hP?trade.riskpct+'%':'—';})()+'</div></div>'
     +'<div class="detail-item" data-dmf="qty"><div class="di-label">Qty (units)</div><div class="di-val mono">'+(trade.qty||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="posSize"><div class="di-label">Position size</div><div class="di-val mono">'+(function(){var q=parseFloat(trade.qty),e=parseFloat(trade.entryPrice);return(q&&e)?'$'+calcFmt(q*e,2):'—';})()+'</div></div>'
@@ -16264,7 +16420,7 @@ var DM_HIGHLIGHT_DEFAULT=[];
 var _dmHighlightPrefs=DM_HIGHLIGHT_DEFAULT.slice();
 var DM_FIELD_CATALOG=[
   {key:'result',title:'Result',fields:[['grossPL','Gross P/L'],['fees','Fees (est.)'],['netPL','Net P/L'],['actualRR','Actual RR'],['targetRR','Target RR']]},
-  {key:'priceSize',title:'Price & size',fields:[['entry','Entry'],['exit','Exit'],['sl','SL'],['targetPrice','Target price'],['risk','Risk'],['qty','Qty (units)'],['posSize','Position size'],['balance','Balance used']]},
+  {key:'priceSize',title:'Price & size',fields:[['entry','Entry'],['exit','Exit'],['sl','SL'],['risk','Risk'],['qty','Qty (units)'],['posSize','Position size'],['balance','Balance used']]},
   {key:'timing',title:'Timing',fields:[['entryTime','Entry date/time'],['exitTime','Exit date/time'],['duration','Duration'],['session','Market session']]},
   {key:'setupExec',title:'Setup & execution',fields:[['journalSession','Journal session'],['assetType','Asset type'],['ltf','LTF entry'],['timeframes','Timeframes (HTF / MTF / LTF)'],['model','Model'],['method','Entry method'],['slPlace','SL placed at'],['tpPlace','TP placed at'],['exitCriteria','Exit criteria'],['tpCriteria','TP criteria'],['slTrailing','SL trailing'],['slTrailDesc','SL trail description'],['tpChanged','TP changed'],['tpChgLevels','TP change (original \u2192 new)'],['tpChgNotes','TP change description'],['partialTPs','Partial TPs'],['partialHow','Partial TPs \u2014 how taken'],['plannedPartials','Planned partials (calculator)']]},
   {key:'review',title:'Review',fields:[['mistakeError','Mistake/error'],['userRating','User rating']]},
@@ -21195,6 +21351,26 @@ async function computeSessionNetEquityAsync(sess, allTrades){
   }
   return equity;
 }
+// ── Margin collateral locked by open (pending) leverage trades ─────────────────────
+// A leverage trade parks part of the account as margin collateral until it closes. That money
+// is not usable for the next trade, so it is subtracted from the AVAILABLE balance offered to
+// the calculator / Log Trade form. It never changes the stored equity chain (rebalanceSession,
+// computeSessionNetEquityAsync) — closing the trade (exit price set) releases it automatically.
+function tradeLockedCollateral(t){
+  if(!t||t.skipped||t.exitPrice)return 0;      // closed or skipped trades hold no collateral
+  if(t.marginType!=='leverage'&&t.marginType!=='borrowed')return 0; // trades with no margin type lock nothing
+  var c=parseFloat(t.marginCollateral);
+  return(c>0&&isFinite(c))?c:0;
+}
+function sessionLockedCollateral(sessId,allTrades,excludeId){
+  var sum=0,n=0;
+  (allTrades||[]).forEach(function(t){
+    if(!t||t.sessionId!==sessId||(excludeId&&t.id===excludeId))return;
+    var c=tradeLockedCollateral(t);
+    if(c>0){sum+=c;n++;}
+  });
+  return{amount:parseFloat(sum.toFixed(2)),count:n};
+}
 // ── Staging draft for asset modal ────────────────────────────────
 // All mutations inside the modal work on _assetsDraft (a deep copy).
 // Only saveAssets() flushes the draft to storage + git.
@@ -21617,6 +21793,9 @@ var calcCurrentClass = 'forex';
 var calcDirection = 'long';
 var calcInfoOpen = true;
 var calcUseMargin = false; // false = cap to balance (safe), true = allow leveraged position
+var calcMarginType = 'leverage'; // 'leverage' = own balance locked as collateral (no interest) | 'borrowed' = broker loan (interest)
+var calcLastBorrowLock = 0; // borrowed mode: own-funds part of the position (locked while the trade is pending)
+var calcLastMarginReq = 0; // required margin (position value / leverage) from the most recent calcCalc() run
 var calcLastUnits = 0; // units (not lots) from the most recent calcCalc() run
 var calcLastRR = 0;   // RR ratio from the most recent calcCalc() run (0 if no TP set)
 var calcLastCappedRiskPct = null; // actual risk % of the last calcCalc() run when the size was capped (1:1 / margin limit); null otherwise
@@ -21770,6 +21949,18 @@ function calcToggleMarginMode(){
   var mExtra=document.getElementById('calc-margin-extra');
   if(mExtra)mExtra.style.display=calcUseMargin?'block':'none';
   calcCalc();
+}
+// Switch the margin type: 'leverage' (own balance locked as collateral, no interest) or 'borrowed' (broker loan with interest)
+function calcSetMarginType(type,noCalc){
+  calcMarginType=(type==='borrowed')?'borrowed':'leverage';
+  var lv=calcMarginType==='leverage';
+  var bL=document.getElementById('calc-mtype-leverage'),bB=document.getElementById('calc-mtype-borrowed');
+  if(bL)bL.classList.toggle('on',lv);
+  if(bB)bB.classList.toggle('on',!lv);
+  var boxL=document.getElementById('calc-mtype-leverage-box'),boxB=document.getElementById('calc-mtype-borrowed-box');
+  if(boxL)boxL.style.display=lv?'block':'none';
+  if(boxB)boxB.style.display=lv?'none':'block';
+  if(!noCalc)calcCalc();
 }
 // Margin amount / interest-rate inputs changed: remember the (broker-fixed) rate for next time, then recalc
 function calcMarginInputsChanged(){
@@ -21994,6 +22185,7 @@ async function calcRefreshMaxBalance(){
     var allT=await dbGetAll('trades');
     _calcMaxBalance=isSkipped?(sess.skippedCurrentEquity||sess.startingEquity||5000)
                              :(await computeSessionNetEquityAsync(sess,allT));
+    if(!isSkipped)_calcMaxBalance=parseFloat(Math.max(0,_calcMaxBalance-sessionLockedCollateral(sess.id,allT).amount).toFixed(2));
     var el=document.getElementById('calc-balance');
     if(el)el.max=_calcMaxBalance;
     calcUpdateBalanceTotalDisplay();
@@ -22120,6 +22312,9 @@ async function calcOnBacktestSessionChange(){
   var isSkipped=document.getElementById('calc-skipped')&&document.getElementById('calc-skipped').checked;
   var allTradesForCalc=await dbGetAll('trades');
   var equity=isSkipped?(sess.skippedCurrentEquity||sess.startingEquity||5000):(await computeSessionNetEquityAsync(sess,allTradesForCalc));
+  // Money locked as margin collateral in still-open leverage trades isn't usable for this one
+  var _lockInfo={amount:0,count:0};
+  if(!isSkipped){_lockInfo=sessionLockedCollateral(sess.id,allTradesForCalc);equity=parseFloat(Math.max(0,equity-_lockInfo.amount).toFixed(2));}
   var riskPct=sess.defaultRisk||1;
   var balEl=document.getElementById('calc-balance');
   var riskEl=document.getElementById('calc-risk-pct');
@@ -22128,7 +22323,7 @@ async function calcOnBacktestSessionChange(){
   if(riskEl){riskEl.value=riskPct;}
   calcUpdateBalanceTotalDisplay();
   calcValidateBalance();
-  if(hint){hint.textContent='Balance '+ccySym(sessionCcyOf(sess))+equity.toLocaleString()+ccyTag(sessionCcyOf(sess))+' · Risk '+riskPct+'%'+(isSkipped?' (base equity — skipped)':' (running equity, after fees)')+' auto-filled';hint.style.display='block';}
+  if(hint){hint.textContent='Balance '+ccySym(sessionCcyOf(sess))+equity.toLocaleString()+ccyTag(sessionCcyOf(sess))+' · Risk '+riskPct+'%'+(isSkipped?' (base equity — skipped)':' (running equity, after fees)')+' auto-filled'+(_lockInfo.amount>0?' · '+ccySym(sessionCcyOf(sess))+_lockInfo.amount.toLocaleString(undefined,{maximumFractionDigits:2})+' locked as margin in '+_lockInfo.count+' open margin trade'+(_lockInfo.count>1?'s':'')+' (already deducted)':'');hint.style.display='block';}
   calcCalc();
 }
 // ══ Guided Trade-Logging Flow (pre-checklist → position-size calc → log form) ══
@@ -22314,6 +22509,8 @@ function flowBackToCalc(){
       var fxEl   =document.getElementById('calc-fxrate');       if(fxEl&&s.fxRate)     fxEl.value=s.fxRate;
       if(s.marginOn){
         if(!calcUseMargin&&typeof calcToggleMarginMode==='function')calcToggleMarginMode();
+        calcSetMarginType(s.marginType||'borrowed',true);
+        var mC=document.getElementById('calc-margin-collat');if(mC&&s.marginCollat)mC.value=s.marginCollat;
         var mA=document.getElementById('calc-margin-amt');if(mA&&s.marginAmt)mA.value=s.marginAmt;
         var mR=document.getElementById('calc-margin-rate');if(mR&&s.marginRate)mR.value=s.marginRate;
       }
@@ -22572,7 +22769,7 @@ function onExitCriteriaPick(){
         changedPlan=true;
         toast('This trade was planned with partial TPs in the calculator, so the exit price wasn\u2019t auto-filled. TP changed set to Yes \u2014 add the reason','warn');
       } else if(exitEl&&!exitEl.disabled&&!exitEl.value){
-        var tp=plan.price>0?plan.price:(parseFloat((document.getElementById('f-target-price')||{}).value)||0);
+        var tp=plan.price>0?plan.price:_calcTPFromRR((document.getElementById('f-entry')||{}).value,(document.getElementById('f-sl-price')||{}).value,(document.getElementById('f-trr')||{}).value);
         if(tp>0){exitEl.value=String(tp);_exitAuto.exit=exitEl.value;recalc();}
       }
     } else if(crit==='Partial'){
@@ -22651,9 +22848,27 @@ async function calcLogTrade(){
   var capturedTP=(_calcPartialTPs&&_calcPartialTPs.length)?0:(parseFloat((document.getElementById('calc-tp')||{}).value)||0);
   // Margin settings (only when "Use margin" is ON) — read now, before nav() resets the calculator
   var _cMarginAmt='',_cMarginRate='',_cMarginOn=!!calcUseMargin;
+  var _cMarginType=calcMarginType,_cCollatTyped='',_cCollatLog='',_cAmtRaw='',_cRateRaw='',_cLevVal='';
   if(_cMarginOn){
+    _cLevVal=String(parseInt((document.getElementById('calc-leverage')||{}).value)||'');
     _cMarginAmt=(document.getElementById('calc-margin-amt')||{}).value||'';
     _cMarginRate=(document.getElementById('calc-margin-rate')||{}).value||'';
+    _cAmtRaw=_cMarginAmt;_cRateRaw=_cMarginRate; // as typed — kept for Back-to-calculator even when leverage mode sends none of it to the trade
+    if(_cMarginType==='leverage'){
+      // Own-balance collateral: use what was typed, else the required margin of this position.
+      // No loan and no interest, so the borrowed amount / rate never go to the trade.
+      _cCollatTyped=(document.getElementById('calc-margin-collat')||{}).value||'';
+      var _ccNum=parseFloat(_cCollatTyped);
+      if(_ccNum>0&&_ccNum>balance+0.005){toast('Margin collateral cannot exceed the Balance used','err');return;}
+      var _ccAuto=(calcLastMarginReq>0&&isFinite(calcLastMarginReq))?Math.round(calcLastMarginReq*100)/100:0;
+      var _ccUse=(_ccNum>0)?_ccNum:_ccAuto;
+      if(_ccUse>0)_cCollatLog=String(_ccUse);
+      _cMarginAmt='';_cMarginRate='';
+    } else if(_cMarginType==='borrowed'){
+      // Borrowed: your own funds in the trade stay locked while it is pending (the loan itself is not).
+      var _blUse=(calcLastBorrowLock>0&&isFinite(calcLastBorrowLock))?Math.round(calcLastBorrowLock*100)/100:0;
+      if(_blUse>0)_cCollatLog=String(_blUse);
+    }
   }
   var calcIsSkipped=!!(document.getElementById('calc-skipped')&&document.getElementById('calc-skipped').checked);
   // Capture pending checklist state (set when coming via pre-checklist flow)
@@ -22671,7 +22886,8 @@ async function calcLogTrade(){
     dir: calcDirection,                                      // long / short
     fxRate: (calcAcctCcy()==='CAD') ? calcFxMult() : null,   // USD/CAD rate the trade was sized with
     partials: JSON.parse(JSON.stringify(_calcPartialTPs||[])),
-    marginOn: _cMarginOn, marginAmt: _cMarginAmt, marginRate: _cMarginRate
+    marginOn: _cMarginOn, marginAmt: _cAmtRaw, marginRate: _cRateRaw,
+    marginType: _cMarginType, marginCollat: _cCollatTyped
   };
   flowUpdateStepIndicators();
   // Carry the committed balance across so onSessionChange()/onSkippedChange() can't
@@ -22704,7 +22920,6 @@ async function calcLogTrade(){
   var qtyEl  =document.getElementById('f-qty');       if(qtyEl)   qtyEl.value   = calcLastUnits;
   _plannedPartials=_planSnap;_plannedTP=(capturedTP>0)?{price:capturedTP,r:(Math.abs(entry-sl)>0?Math.round(Math.abs(capturedTP-entry)/Math.abs(entry-sl)*100)/100:null)}:null;renderPlannedPartials();
   var trrEl  =document.getElementById('f-trr');       if(trrEl&&capturedRR) trrEl.value = capturedRR;
-  if(capturedTP>0) _setTargetPrice(capturedTP);
   // Pre-fill entry date from the economic-calendar step's date — time is left as-is since
   // that page only ever collects a date.
   var etimeDateEl=document.getElementById('f-etime-date');
@@ -22736,8 +22951,12 @@ async function calcLogTrade(){
     _pendingChecklistState = null;
   }
   if(_cMarginOn){
+    var _fmtEl=document.getElementById('f-margin-type');if(_fmtEl)_fmtEl.value=_cMarginType;
+    var _fmcEl=document.getElementById('f-margin-collat');if(_fmcEl)_fmcEl.value=_cCollatLog;_fCollatAuto=false;_fCollatPrev='';
+    var _fmlEl=document.getElementById('f-margin-lev');if(_fmlEl)_fmlEl.value=_cLevVal;
     var _fmaEl=document.getElementById('f-margin-amt');if(_fmaEl)_fmaEl.value=_cMarginAmt;
     var _fmrEl=document.getElementById('f-margin-rate');if(_fmrEl)_fmrEl.value=_cMarginRate;
+    onMarginTypeChange();
     _syncFeesMarginOpen();
   }
   recalc();
@@ -22752,10 +22971,10 @@ function captureLogFormSnapshot(){
   [
     // Tab 0 — trade info
     'f-pair','f-asset-type','f-session','f-strategy','f-rating','f-error-val',
-    'f-entry','f-sl-price','f-target-price','f-exit','f-qty','f-acct','f-riskpct','f-trr','f-winloss',
+    'f-entry','f-sl-price','f-exit','f-qty','f-acct','f-riskpct','f-trr','f-winloss',
     'f-etime-date','f-etime-time','f-etime-time-24',
     'f-xtime-date','f-xtime-time','f-xtime-time-24',
-    'partial-tp-desc','f-margin-amt','f-margin-rate',
+    'partial-tp-desc','f-margin-amt','f-margin-rate','f-margin-type','f-margin-collat','f-margin-lev',
     // Hidden opt-pill value fields — tab 0
     'f-type-val','f-model-val','f-ltf-val','f-method-val',
     'tp-exit-a-val','tp-slplace-val','tp-tpplace-val','tp-criteria-val',
@@ -22784,7 +23003,6 @@ function captureLogFormSnapshot(){
   snap._ledChips   = {sel:JSON.parse(JSON.stringify(_ledChipSel)),orphans:JSON.parse(JSON.stringify(_ledChipOrphans))};
   snap._partialTPs = JSON.parse(JSON.stringify(_partialTPs));
   snap._manualFees = _collectManualFees();
-  snap._targetAuto = _targetAuto;
   return snap;
 }
 // Write a captureLogFormSnapshot() object back onto the Log Trade form's fields, opt-pills, and in-memory state
@@ -22795,10 +23013,10 @@ function restoreLogFormSnapshot(snap){
   // Allow empty string restore so cleared fields aren't left with stale values.
   [
     'f-pair','f-session','f-strategy','f-rating','f-error-val',
-    'f-entry','f-sl-price','f-target-price','f-exit','f-qty','f-acct','f-riskpct','f-trr','f-winloss',
+    'f-entry','f-sl-price','f-exit','f-qty','f-acct','f-riskpct','f-trr','f-winloss',
     'f-etime-date','f-etime-time','f-etime-time-24',
     'f-xtime-date','f-xtime-time','f-xtime-time-24',
-    'partial-tp-desc','f-margin-amt','f-margin-rate',
+    'partial-tp-desc','f-margin-amt','f-margin-rate','f-margin-type','f-margin-collat','f-margin-lev',
     'f-type-val','f-model-val','f-ltf-val','f-method-val',
     'tp-exit-a-val','tp-slplace-val','tp-tpplace-val','tp-criteria-val',
     'f-trail-val','f-tpchg-val',
@@ -22813,10 +23031,8 @@ function restoreLogFormSnapshot(snap){
     var el=document.getElementById(id);
     if(el && snap[id] !== undefined) el.value=snap[id];
   });
-  _targetAuto = (snap._targetAuto === false) ? false : true;
-  if(_targetAuto){ var _tpEl = document.getElementById('f-target-price'); if(_tpEl) _tpEl.value = ''; }
-  _syncTargetPrice();
   _pendingManualFees = snap._manualFees || null;
+  onMarginTypeChange();
   _syncFeesMarginOpen();
   _syncManualFeeRows();
   // Checkboxes
@@ -22884,8 +23100,10 @@ function calcReset(){
   calcSetDir('long');
   // Reset margin mode to off
   if(calcUseMargin){calcToggleMarginMode();}
+  calcSetMarginType('leverage',true); // fresh calculator always starts on Leverage
   // Clear the per-trade margin amount (the broker's interest rate is kept — it doesn't change trade to trade)
   var _maReset=document.getElementById('calc-margin-amt');if(_maReset)_maReset.value='';
+  var _mcReset=document.getElementById('calc-margin-collat');if(_mcReset)_mcReset.value='';
   // Clear outputs
   var outSize=document.getElementById('calc-out-size');
   var outSub=document.getElementById('calc-out-sub');
@@ -22938,7 +23156,7 @@ function calcCalc(){
     document.getElementById('calc-out-size').textContent='—';
     document.getElementById('calc-out-sub').textContent='Enter trade details to calculate';
     _calcClearPartialBreakdown();
-    var _bsEarly=document.getElementById('calc-borrow-section');if(_bsEarly)_bsEarly.style.display='none';
+    var _bsEarly=document.getElementById('calc-borrow-section');if(_bsEarly)_bsEarly.style.display='none';var _csEarly=document.getElementById('calc-collat-section');if(_csEarly)_csEarly.style.display='none';
     return;
   }
   var riskDollar=balance*(riskPct/100);
@@ -22954,7 +23172,7 @@ function calcCalc(){
     document.getElementById('calc-out-size').textContent='—';
     document.getElementById('calc-out-sub').textContent='Enter the USD/CAD rate to size in CAD';
     _calcClearPartialBreakdown();
-    var _bsF=document.getElementById('calc-borrow-section');if(_bsF)_bsF.style.display='none';
+    var _bsF=document.getElementById('calc-borrow-section');if(_bsF)_bsF.style.display='none';var _csF=document.getElementById('calc-collat-section');if(_csF)_csF.style.display='none';
     return;
   }
   window._lastCalcFx={ccy:acctCcy,rate:fxm};
@@ -22969,13 +23187,23 @@ function calcCalc(){
   //   margin OFF                         → your balance (1:1)
   //   margin ON + margin amount entered  → balance + margin amount (what the broker will lend)
   //   margin ON, no margin amount        → no ceiling (original leverage-based behaviour)
-  var marginAmt=null;
+  // Margin type decides what the "margin" input means:
+  //   leverage → collateral taken from YOUR balance: ceiling = collateral x leverage, no loan, no interest
+  //   borrowed → money lent by the broker: ceiling = balance + borrowed amount, interest on the borrowed part
+  var marginAmt=null,collatAmt=null;
+  var _levMode=!!calcUseMargin&&calcMarginType==='leverage';
   if(calcUseMargin){
-    var _maEl=document.getElementById('calc-margin-amt');
-    var _ma=_maEl?parseFloat(_maEl.value):NaN;
-    if(!isNaN(_ma))marginAmt=Math.max(0,_ma);
+    if(_levMode){
+      var _mcEl=document.getElementById('calc-margin-collat');
+      var _mc=_mcEl?parseFloat(_mcEl.value):NaN;
+      if(!isNaN(_mc)&&_mc>0)collatAmt=_mc;
+    } else {
+      var _maEl=document.getElementById('calc-margin-amt');
+      var _ma=_maEl?parseFloat(_maEl.value):NaN;
+      if(!isNaN(_ma))marginAmt=Math.max(0,_ma);
+    }
   }
-  var posLimit=!calcUseMargin?balance:(marginAmt!==null?balance+marginAmt:Infinity);
+  var posLimit=!calcUseMargin?balance:(_levMode?(collatAmt!==null?Math.min(collatAmt,balance)*leverage:Infinity):(marginAmt!==null?balance+marginAmt:Infinity));
   var size,posValue,actualRiskUsd,actualRiskPct,marginReq,marginUsedPct,cappedBy1to1=false; // cappedBy1to1 = "a ceiling above reduced the size" (1:1 or margin limit)
   if(bType==='lots'||!bType){
     size=riskDollar/(slTicks*pvp);
@@ -23028,6 +23256,7 @@ function calcCalc(){
     marginReq=posValue/leverage;
     marginUsedPct=(marginReq/balance)*100;
   }
+  calcLastMarginReq=(isFinite(marginReq)&&marginReq>0)?marginReq:0;
   // Outputs
   var sizeDisplay,sizeLabel;
   if(bType==='lots'||!bType){
@@ -23106,7 +23335,8 @@ function calcCalc(){
   var wMar=document.getElementById('calc-warn-margin');
   wCap.style.display=cappedBy1to1?'block':'none';
   if(cappedBy1to1){
-    if(calcUseMargin)wCap.textContent='⚠ Position capped to your margin limit: '+S+calcFmt(balance,2)+' balance + '+S+calcFmt(marginAmt,2)+' margin = '+S+calcFmt(posLimit,2)+' max. Actual risk: '+S+calcFmt(actualRiskUsd,2)+' ('+calcFmt(actualRiskPct,2)+'%).';
+    if(_levMode)wCap.textContent='⚠ Position capped to your margin collateral: '+S+calcFmt(Math.min(collatAmt,balance),2)+' × '+leverage+':1 leverage = '+S+calcFmt(posLimit,2)+' max. Actual risk: '+S+calcFmt(actualRiskUsd,2)+' ('+calcFmt(actualRiskPct,2)+'%).';
+    else if(calcUseMargin)wCap.textContent='⚠ Position capped to your margin limit: '+S+calcFmt(balance,2)+' balance + '+S+calcFmt(marginAmt,2)+' margin = '+S+calcFmt(posLimit,2)+' max. Actual risk: '+S+calcFmt(actualRiskUsd,2)+' ('+calcFmt(actualRiskPct,2)+'%).';
     else wCap.textContent='⚠ Position capped to fit your '+S+calcFmt(balance,2)+' balance at 1:1. Enable "Use margin" above to size using '+leverage+':1 leverage. Actual risk: '+S+calcFmt(actualRiskUsd,2)+' ('+calcFmt(actualRiskPct,2)+'%).';
   }
   if(unitsMode){
@@ -23118,7 +23348,7 @@ function calcCalc(){
   // Rate is annual (%); daily cost uses a 365-day year. Informational — not deducted from the R:R figures above.
   var bSec=document.getElementById('calc-borrow-section');
   if(bSec){
-    var borrowed=calcUseMargin?Math.max(0,posValue-balance):0;
+    var borrowed=(calcUseMargin&&!_levMode)?Math.max(0,posValue-balance):0; // leverage mode = own funds, nothing borrowed
     if(borrowed>0){
       bSec.style.display='block';
       document.getElementById('calc-out-borrowed').textContent=''+S+calcFmt(borrowed,2);
@@ -23136,6 +23366,30 @@ function calcCalc(){
       bSec.style.display='none';
     }
   }
+  // Margin collateral (leverage mode): the part of your balance locked while this trade is open
+  var cSec=document.getElementById('calc-collat-section');
+  var cErr=document.getElementById('calc-collat-err');
+  var _locked=0;
+  var _borrowMode=!!calcUseMargin&&calcMarginType==='borrowed';
+  if(_levMode&&isFinite(posValue)&&posValue>0)_locked=(collatAmt!==null)?collatAmt:marginReq;
+  // Borrowed: the broker lends only the part above your balance, so your own funds in the trade = position value - borrowed. That part is locked too.
+  if(_borrowMode&&isFinite(posValue)&&posValue>0&&isFinite(balance))_locked=Math.min(posValue,balance);
+  _locked=(isFinite(_locked)&&_locked>0)?Math.round(_locked*100)/100:0;
+  calcLastBorrowLock=_borrowMode?_locked:0;
+  if(cSec){
+    if((_levMode||_borrowMode)&&_locked>0){
+      cSec.style.display='block';
+      document.getElementById('calc-out-collat').textContent=''+S+calcFmt(_locked,2)+((collatAmt===null||_borrowMode)?' (auto)':'');
+      var _freeBase=(_calcMaxBalance!=null?_calcMaxBalance:calcGetDefaultCapital());
+      document.getElementById('calc-out-free-after').textContent=''+S+calcFmt(_freeBase-_locked,2);
+    } else {cSec.style.display='none';}
+  }
+  var _collatOver=_levMode&&collatAmt!==null&&collatAmt>balance+0.005;
+  if(cErr){
+    if(_collatOver){cErr.textContent='Margin collateral cannot exceed the Balance used ('+S+calcFmt(balance,2)+').';cErr.style.display='block';}
+    else cErr.style.display='none';
+  }
+  var _cInp=document.getElementById('calc-margin-collat');if(_cInp)_cInp.style.borderColor=_collatOver?'var(--red)':'';
   wMar.style.display=(leverage>1&&marginUsedPct>80)?'block':'none';
   if(leverage>1&&marginUsedPct>80)wMar.textContent='⚠ Margin usage '+calcFmt(marginUsedPct,1)+'% — near limit.';
   // R:R
@@ -23213,6 +23467,8 @@ function calcCalc(){
     var _savedRate=localStorage.getItem('tj_calcMarginRate');
     var _rateEl=document.getElementById('calc-margin-rate');
     if(_savedRate!==null&&_rateEl)_rateEl.value=_savedRate;
+    localStorage.removeItem('tj_calcMarginType'); // margin type is no longer remembered — the calculator always opens on Leverage
+    calcSetMarginType('leverage',true);
   }catch(e){}
   // Sync assets after DB is ready (runs after openDB resolves, but add a small delay safeguard)
   setTimeout(function(){if(typeof getAssets==='function')calcSyncAssets();},500);
