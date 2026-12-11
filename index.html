@@ -8437,6 +8437,22 @@ function _emoBuild(tags,note){
   var s=tags.join(', ');
   return note?(s?s+' — '+note:note):s;
 }
+// Trade detail modal: show each picked emotion as the same colour pill used on the Log Trade form,
+// then the free-text note underneath only if one was written. Legacy free-text entries (no known
+// tags) just show their text, exactly as before.
+function _emoDetailHtml(raw,knownTags){
+  knownTags=knownTags||[];
+  var parsed=_emoParse(raw,knownTags);
+  var pills=parsed.tags.map(function(t){
+    var idx=knownTags.indexOf(t);
+    var cls=EMO_PILL_COLORS[(idx<0?0:idx)%EMO_PILL_COLORS.length];
+    return'<span class="opt-pill '+cls+' selected" style="cursor:default;pointer-events:none">'+escHtml(t)+'</span>';
+  }).join('');
+  var out='';
+  if(pills)out+='<div style="display:flex;flex-wrap:wrap;gap:6px">'+pills+'</div>';
+  if(parsed.note)out+='<div class="js-pre"'+(pills?' style="margin-top:6px"':'')+'>'+escHtml(parsed.note)+'</div>';
+  return out;
+}
 async function populateEmotionPills(){
   var tags=await getEmotionTags();
   ['before','after','complete'].forEach(function(field){
@@ -16071,6 +16087,7 @@ function _dmUpdateNavButtons(){
 async function openDetail(id,opts){
   opts=opts||{};
   var trade=await dbGet('trades',id);if(!trade)return;
+  var _dmEmoTags=[];try{_dmEmoTags=await getEmotionTags();}catch(e){_dmEmoTags=[];}
   var _dC=tradeCcy(trade);
   var _dS=ccySym(_dC); // detail view shows this trade's own currency symbol
   // If the customize drawer is open with unsaved changes (prev/next while customizing), keep that draft instead of re-reading saved prefs.
@@ -16367,9 +16384,9 @@ async function openDetail(id,opts){
     +((trade.postAnalysis&&trade.postAnalysis!='1. ')?'<div class="detail-section-title" data-dms="postJournal">Post-journal</div><div class="js-pre">'+linkifyTradeRefs(escHtml(trade.postAnalysis),_numToId)+'</div>':'')
     +(trade.emoBefore||trade.emoAfter||trade.emoComplete?
       '<div class="detail-section-title" data-dms="emotions">Emotions</div><div class="detail-grid">'
-      +(trade.emoBefore?'<div class="detail-item" data-dmf="emoBefore"><div class="di-label">Before trade</div><div class="di-val js-pre">'+escHtml(trade.emoBefore)+'</div></div>':'')
-      +(trade.emoAfter?'<div class="detail-item" data-dmf="emoAfter"><div class="di-label">After trade</div><div class="di-val js-pre">'+escHtml(trade.emoAfter)+'</div></div>':'')
-      +(trade.emoComplete?'<div class="detail-item" data-dmf="emoComplete"><div class="di-label">Session complete</div><div class="di-val js-pre">'+escHtml(trade.emoComplete)+'</div></div>':'')
+      +(trade.emoBefore?'<div class="detail-item" data-dmf="emoBefore"><div class="di-label">Before trade</div><div class="di-val">'+_emoDetailHtml(trade.emoBefore,_dmEmoTags)+'</div></div>':'')
+      +(trade.emoAfter?'<div class="detail-item" data-dmf="emoAfter"><div class="di-label">After trade</div><div class="di-val">'+_emoDetailHtml(trade.emoAfter,_dmEmoTags)+'</div></div>':'')
+      +(trade.emoComplete?'<div class="detail-item" data-dmf="emoComplete"><div class="di-label">Session complete</div><div class="di-val">'+_emoDetailHtml(trade.emoComplete,_dmEmoTags)+'</div></div>':'')
       +'</div>':'')
     +(_lsn(trade.mistakes)||_lsn(trade.lessons)||_lsn(trade.good)?'<div class="detail-section-title" data-dms="lessons">Lessons</div><div class="detail-grid">'+noteRow('Mistakes',_lsn(trade.mistakes),'lessonMistakes')+noteRow('Lessons learned',_lsn(trade.lessons),'lessonLearned')+noteRow('What went well',_lsn(trade.good),'lessonWell')+'</div>':'')
     +(trade.news&&trade.news!='1. '?'<div class="detail-section-title" data-dms="news">News</div><div class="js-pre">'+linkifyTradeRefs(escHtml(trade.news),_numToId)+'</div>':'')
