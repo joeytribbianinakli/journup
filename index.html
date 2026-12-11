@@ -922,10 +922,10 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
    support simply keep the previous layout. Scoped to .dm-emo-grid only; no other grid is affected. */
 @supports (grid-template-rows:subgrid){
   .detail-grid.dm-emo-grid{row-gap:0;align-items:start}
-  .dm-emo-grid>.detail-item{display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;grid-template-rows:subgrid;row-gap:0}
+  .dm-emo-grid>.detail-item{display:grid;grid-template-columns:1fr;grid-row:span 3;grid-template-rows:subgrid;row-gap:0}
   .dm-emo-grid>.detail-item>.di-label{grid-row:1}
   .dm-emo-grid>.detail-item>.di-val{display:contents}
-  .dm-emo-grid .emo-pills{grid-row:2}
+  .dm-emo-grid .emo-pills{grid-row:2;align-items:flex-start;align-content:flex-start}
   .dm-emo-grid .emo-note{grid-row:3;margin-top:6px}
 }
 .detail-section-title{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin:10px 0 6px;padding-top:8px;border-top:1px solid var(--border)}
