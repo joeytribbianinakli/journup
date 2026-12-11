@@ -916,6 +916,18 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
 .di-label{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:1px}
 .di-val{font-size:12px;font-weight:500}
+/* Emotions (trade detail): keep Before trade / After trade / Session complete in order and lined up row-by-row.
+   Each column shares three common rows (label / pills / note), so a label that wraps to 2 lines in one column
+   pushes the pills + notes down in ALL columns instead of leaving them staggered. Browsers without subgrid
+   support simply keep the previous layout. Scoped to .dm-emo-grid only; no other grid is affected. */
+@supports (grid-template-rows:subgrid){
+  .detail-grid.dm-emo-grid{row-gap:0;align-items:start}
+  .dm-emo-grid>.detail-item{display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;grid-template-rows:subgrid;row-gap:0}
+  .dm-emo-grid>.detail-item>.di-label{grid-row:1}
+  .dm-emo-grid>.detail-item>.di-val{display:contents}
+  .dm-emo-grid .emo-pills{grid-row:2}
+  .dm-emo-grid .emo-note{grid-row:3;margin-top:6px}
+}
 .detail-section-title{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin:10px 0 6px;padding-top:8px;border-top:1px solid var(--border)}
 /* Customize-fields (trade detail modal): hidden items + the drawer */
 .dm-pref-hidden{display:none!important}
@@ -8449,8 +8461,8 @@ function _emoDetailHtml(raw,knownTags){
     return'<span class="opt-pill '+cls+' selected" style="cursor:default;pointer-events:none">'+escHtml(t)+'</span>';
   }).join('');
   var out='';
-  if(pills)out+='<div style="display:flex;flex-wrap:wrap;gap:6px">'+pills+'</div>';
-  if(parsed.note)out+='<div class="js-pre"'+(pills?' style="margin-top:6px"':'')+'>'+escHtml(parsed.note)+'</div>';
+  if(pills)out+='<div class="emo-pills" style="display:flex;flex-wrap:wrap;gap:6px">'+pills+'</div>';
+  if(parsed.note)out+='<div class="js-pre emo-note"'+(pills?' style="margin-top:6px"':'')+'>'+escHtml(parsed.note)+'</div>';
   return out;
 }
 async function populateEmotionPills(){
@@ -16386,7 +16398,7 @@ async function openDetail(id,opts){
     +(trade.issuesNotes&&trade.issuesNotes!='1. '?'<div class="detail-section-title" data-dms="issues">Issues</div><div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+linkifyTradeRefs(escHtml(trade.issuesNotes),_numToId)+'</div>':'')
     +((trade.postAnalysis&&trade.postAnalysis!='1. ')?'<div class="detail-section-title" data-dms="postJournal">Post-journal</div><div class="js-pre">'+linkifyTradeRefs(escHtml(trade.postAnalysis),_numToId)+'</div>':'')
     +(trade.emoBefore||trade.emoAfter||trade.emoComplete?
-      '<div class="detail-section-title" data-dms="emotions">Emotions</div><div class="detail-grid">'
+      '<div class="detail-section-title" data-dms="emotions">Emotions</div><div class="detail-grid dm-emo-grid">'
       +(trade.emoBefore?'<div class="detail-item" data-dmf="emoBefore"><div class="di-label">Before trade</div><div class="di-val">'+_emoDetailHtml(trade.emoBefore,_dmEmoTags)+'</div></div>':'')
       +(trade.emoAfter?'<div class="detail-item" data-dmf="emoAfter"><div class="di-label">After trade</div><div class="di-val">'+_emoDetailHtml(trade.emoAfter,_dmEmoTags)+'</div></div>':'')
       +(trade.emoComplete?'<div class="detail-item" data-dmf="emoComplete"><div class="di-label">Session complete</div><div class="di-val">'+_emoDetailHtml(trade.emoComplete,_dmEmoTags)+'</div></div>':'')
