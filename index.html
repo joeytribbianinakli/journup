@@ -16084,6 +16084,9 @@ function _dmUpdateNavButtons(){
 // click-to-focus zoom/pan viewer. Also feeds _dmImgList/_dmImgLabels so the
 // lightbox and focus view can page through every image regardless of zone.
 // opts.keepNav lets dmNav() call this without resetting the prev/next id list.
+// Display label for the stored exit-criteria value. The stored value stays "Partial" (analytics and
+// saved trades key off it); only what is shown in the detail modal reads "TP - partial".
+function _exitCritLabel(v){return v==='Partial'?'TP - partial':v;}
 async function openDetail(id,opts){
   opts=opts||{};
   var trade=await dbGet('trades',id);if(!trade)return;
@@ -16143,7 +16146,7 @@ async function openDetail(id,opts){
     ltf:(trade.ltf?_dmChip(trade.ltf,'LTF entry','f-ltf-val',trade.ltf):''),
     model:(trade.model?_dmChip(trade.model,'Model','f-model-val',trade.model):''),
     method:(trade.method?_dmChip(trade.method,'Entry method','f-method-val',trade.method):''),
-    exitCriteria:(trade.tpExitA?_dmChip(trade.tpExitA,'Exit criteria','tp-exit-a-val',trade.tpExitA):''),
+    exitCriteria:(trade.tpExitA?_dmChip(_exitCritLabel(trade.tpExitA),'Exit criteria','tp-exit-a-val',trade.tpExitA):''),
     slPlace:(trade.tpSlPlace?_dmChip(trade.tpSlPlace,'SL placed at','tp-slplace-val',trade.tpSlPlace):''),
     tpPlace:(trade.tpTpPlace?_dmChip(trade.tpTpPlace,'TP placed at','tp-tpplace-val',trade.tpTpPlace):''),
     slTrailing:(trade.tpTrail?_dmChip(trade.tpTrail,'SL trailing','f-trail-val',trade.tpTrail):''),
@@ -16342,7 +16345,7 @@ async function openDetail(id,opts){
     +'<div class="detail-item" data-dmf="method"><div class="di-label">Entry method</div><div class="di-val">'+(trade.method||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="slPlace"><div class="di-label">SL placed at</div><div class="di-val">'+(trade.tpSlPlace||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="tpPlace"><div class="di-label">TP placed at</div><div class="di-val">'+(trade.tpTpPlace||'—')+'</div></div>'
-    +'<div class="detail-item" data-dmf="exitCriteria"><div class="di-label">Exit criteria</div><div class="di-val">'+(trade.tpExitA||'—')+'</div></div>'
+    +'<div class="detail-item" data-dmf="exitCriteria"><div class="di-label">Exit criteria</div><div class="di-val">'+(_exitCritLabel(trade.tpExitA)||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="tpCriteria"><div class="di-label">TP criteria</div><div class="di-val">'+(trade.tpCriteria||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="slTrailing"><div class="di-label">SL trailing</div><div class="di-val">'+(trade.tpTrail||'No')+(trade.trailDetail?' ('+trade.trailDetail.trigger+')':'')+'</div></div>'
     +(trade.trailDetail&&trade.trailDetail.notes?'<div class="detail-item" data-dmf="slTrailDesc" style="grid-column:1/-1"><div class="di-label">SL trail description</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(trade.trailDetail.notes),_numToId)+'</div></div>':'')
