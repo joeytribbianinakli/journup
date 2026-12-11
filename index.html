@@ -9611,10 +9611,23 @@ function _parseLtfTriple(v){
 // Auto-fill only ever replaces text that is still the pre-filled / auto-generated template text.
 // Anything the user wrote themselves (or a note that doesn't use the template) is left alone.
 var _TF_TOK='(?:\\d+\\s*[mhdwMHDW]|[dDwWmM])';
-var _RE_AUTO_RANGE=new RegExp('^'+_TF_TOK+'$');
-var _RE_AUTO_TP=new RegExp('^'+_TF_TOK+' (?:high|low)$');
-var _RE_AUTO_IDEA=new RegExp('^'+_TF_TOK+' (?:demand|supply) zone touch with a (?:'+_TF_TOK+' MSS|limit order)\\. Expecting a (?:bullish|bearish) reaction towards the '+_TF_TOK+' (?:high|low)\\.$');
-var _RE_AUTO_THEN=new RegExp('^trade a (?:long|short) towards the '+_TF_TOK+' (?:high|low)$');
+// Line 1 holds just a timeframe; a lone letter (D/W/M) only counts when it isn't the start of a word.
+var _TF_RANGE='(?:\\d+\\s*[mhdwMHDW](?![A-Za-z0-9])|[dDwWmM](?![A-Za-z0-9])(?!\\s+[A-Za-z]))';
+var _RE_AUTO_RANGE=new RegExp('^'+_TF_RANGE);
+var _RE_AUTO_TP=new RegExp('^'+_TF_TOK+' (?:high|low)(?![A-Za-z])');
+var _RE_AUTO_IDEA=new RegExp('\\b'+_TF_TOK+' (?:demand|supply) zone touch with a (?:'+_TF_TOK+' MSS|limit order)\\. Expecting a (?:bullish|bearish) reaction towards the '+_TF_TOK+' (?:high|low)\\.');
+var _RE_AUTO_THEN=new RegExp('\\btrade a (?:long|short) towards the '+_TF_TOK+' (?:high|low)(?![A-Za-z])');
+// Swap ONLY the auto-generated part of `content` (found via `re`) for `repl`, keeping any text the user
+// added before/after it. Blank -> fill with `repl`. No auto-generated part found -> null (leave as is).
+function _swapAuto(content,re,repl){
+  var c=String(content==null?'':content);
+  if(c.trim()==='')return repl;
+  var m=re.exec(c);
+  if(!m)return null;
+  var before=c.slice(0,m.index),after=c.slice(m.index+m[0].length);
+  if(repl==='')return (before.replace(/\s+$/,'')+(before.trim()&&after.trim()?' ':'')+after.replace(/^\s+/,''));
+  return before+repl+after;
+}
 // Returns the new text, or null when the field doesn't use the template (-> leave it untouched).
 function _buildSetupNotes(existing){
   var type=_ledType();
@@ -9638,10 +9651,11 @@ function _buildSetupNotes(existing){
     if(!mm)return null;            // not the pre-filled template -> don't touch it
     cur.push(mm[1].trim());
   }
-  // Per line: regenerate only if it is blank or still the auto-generated text; keep user-written lines.
-  var l1=(cur[0]===''||_RE_AUTO_RANGE.test(cur[0]))?'1. Range: '+range:lines[0];
-  var l2=(cur[1]===''||_RE_AUTO_TP.test(cur[1]))?'2. TP: '+tp:lines[1];
-  var l3=(cur[2]===''||_RE_AUTO_IDEA.test(cur[2]))?'3. Zone Idea: '+idea:lines[2];
+  // Per line: swap only the auto-generated part (any text the user added around it is kept).
+  var n1=_swapAuto(cur[0],_RE_AUTO_RANGE,range),n2=_swapAuto(cur[1],_RE_AUTO_TP,tp),n3=_swapAuto(cur[2],_RE_AUTO_IDEA,idea);
+  var l1=n1===null?lines[0]:'1. Range: '+n1;
+  var l2=n2===null?lines[1]:'2. TP: '+n2;
+  var l3=n3===null?lines[2]:'3. Zone Idea: '+n3;
   // Keep whatever the user typed from line 4 ("Other info") onward.
   var rest=lines.slice(3).join('\n');
   var tail=rest.trim()===''?'4. Other info: ':rest;
@@ -9658,8 +9672,8 @@ function syncAnalysisAutofill(){
   var sn=document.getElementById('setup-notes');
   if(sn){var _nv=_buildSetupNotes(sn.value);if(_nv!==null){sn.value=_nv;sn.dispatchEvent(new Event('input',{bubbles:true}));}}
   var pt=document.getElementById('plan-if-then');
-  // Only overwrite when blank or still the auto-generated sentence; user-written text stays.
-  if(pt){var _pv=String(pt.value||'').trim();if(_pv===''||_RE_AUTO_THEN.test(_pv)){pt.value=_buildPlanThen();pt.dispatchEvent(new Event('input',{bubbles:true}));}}
+  // Swap only the auto-generated sentence; text the user added around it (or a fully custom value) stays.
+  if(pt){var _pn=_swapAuto(pt.value,_RE_AUTO_THEN,_buildPlanThen());if(_pn!==null){pt.value=_pn;pt.dispatchEvent(new Event('input',{bubbles:true}));}}
   renderLedChips();
 }
 // ══ Option pills ══════════════════════════════════
@@ -14147,6 +14161,7 @@ async function saveTrade(){
 }
 function cancelEdit(goBack){
   var wasEditing=!!editingId;
+  var _cancelledId=editingId;
   editingId=null;
   document.getElementById('edit-banner').classList.remove('visible');
   // Only re-lock when edit mode was the thing authorising the form. clearForm() also calls
@@ -14158,6 +14173,11 @@ function cancelEdit(goBack){
   if(goBack&&_currentPage==='log'){
     var histBtn=document.querySelector('.nav-item[onclick*="nav(\'history\'"]');
     nav('history',histBtn);
+    // Same as saving: if Edit was opened from the trade detail modal, reopen it on Cancel edit too.
+    if(wasEditing&&_detailReturnId&&_detailReturnId===_cancelledId){
+      var _rid=_detailReturnId;_detailReturnId=null;
+      try{openDetail(_rid);}catch(e){console.warn('Reopen detail:',e);}
+    }
   }
 }
 // ══ Clear/reset form ══════════════════════════════
