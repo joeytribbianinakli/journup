@@ -9608,6 +9608,14 @@ function _parseLtfTriple(v){
   var p=String(v||'').split(/\s*→\s*/);
   return p.length===3&&p[0]&&p[1]&&p[2]?{htf:p[0],mtf:p[1],ltf:p[2]}:null;
 }
+// Auto-fill only ever replaces text that is still the pre-filled / auto-generated template text.
+// Anything the user wrote themselves (or a note that doesn't use the template) is left alone.
+var _TF_TOK='(?:\\d+\\s*[mhdwMHDW]|[dDwWmM])';
+var _RE_AUTO_RANGE=new RegExp('^'+_TF_TOK+'$');
+var _RE_AUTO_TP=new RegExp('^'+_TF_TOK+' (?:high|low)$');
+var _RE_AUTO_IDEA=new RegExp('^'+_TF_TOK+' (?:demand|supply) zone touch with a (?:'+_TF_TOK+' MSS|limit order)\\. Expecting a (?:bullish|bearish) reaction towards the '+_TF_TOK+' (?:high|low)\\.$');
+var _RE_AUTO_THEN=new RegExp('^trade a (?:long|short) towards the '+_TF_TOK+' (?:high|low)$');
+// Returns the new text, or null when the field doesn't use the template (-> leave it untouched).
 function _buildSetupNotes(existing){
   var type=_ledType();
   var method=(document.getElementById('f-method-val')||{}).value||'';
@@ -9620,10 +9628,24 @@ function _buildSetupNotes(existing){
     var how=method==='Confirmation'?(tf.ltf+' MSS'):'limit order';
     idea=tf.mtf+' '+(isLong?'demand':'supply')+' zone touch with a '+how+'. Expecting a '+(isLong?'bullish':'bearish')+' reaction towards the '+tf.htf+' '+(isLong?'high':'low')+'.';
   }
+  var ex=String(existing||'');
+  if(ex.trim()==='')return '1. Range: '+range+'\n2. TP: '+tp+'\n3. Zone Idea: '+idea+'\n4. Other info: ';
+  var lines=ex.split('\n');
+  var hdr=[/^1\.\s*Range:(.*)$/i,/^2\.\s*TP:(.*)$/i,/^3\.\s*Zone Idea:(.*)$/i];
+  var cur=[];
+  for(var i=0;i<3;i++){
+    var mm=lines[i]!=null?hdr[i].exec(lines[i]):null;
+    if(!mm)return null;            // not the pre-filled template -> don't touch it
+    cur.push(mm[1].trim());
+  }
+  // Per line: regenerate only if it is blank or still the auto-generated text; keep user-written lines.
+  var l1=(cur[0]===''||_RE_AUTO_RANGE.test(cur[0]))?'1. Range: '+range:lines[0];
+  var l2=(cur[1]===''||_RE_AUTO_TP.test(cur[1]))?'2. TP: '+tp:lines[1];
+  var l3=(cur[2]===''||_RE_AUTO_IDEA.test(cur[2]))?'3. Zone Idea: '+idea:lines[2];
   // Keep whatever the user typed from line 4 ("Other info") onward.
-  var m=/(^|\n)(4\.[^\n]*[\s\S]*)$/.exec(existing||'');
-  var tail=m?m[2]:'4. Other info: ';
-  return '1. Range: '+range+'\n2. TP: '+tp+'\n3. Zone Idea: '+idea+'\n'+tail;
+  var rest=lines.slice(3).join('\n');
+  var tail=rest.trim()===''?'4. Other info: ':rest;
+  return l1+'\n'+l2+'\n'+l3+'\n'+tail;
 }
 function _buildPlanThen(){
   var type=_ledType();
@@ -9634,9 +9656,10 @@ function _buildPlanThen(){
 }
 function syncAnalysisAutofill(){
   var sn=document.getElementById('setup-notes');
-  if(sn){sn.value=_buildSetupNotes(sn.value);sn.dispatchEvent(new Event('input',{bubbles:true}));}
+  if(sn){var _nv=_buildSetupNotes(sn.value);if(_nv!==null){sn.value=_nv;sn.dispatchEvent(new Event('input',{bubbles:true}));}}
   var pt=document.getElementById('plan-if-then');
-  if(pt){pt.value=_buildPlanThen();pt.dispatchEvent(new Event('input',{bubbles:true}));}
+  // Only overwrite when blank or still the auto-generated sentence; user-written text stays.
+  if(pt){var _pv=String(pt.value||'').trim();if(_pv===''||_RE_AUTO_THEN.test(_pv)){pt.value=_buildPlanThen();pt.dispatchEvent(new Event('input',{bubbles:true}));}}
   renderLedChips();
 }
 // ══ Option pills ══════════════════════════════════
