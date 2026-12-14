@@ -1380,6 +1380,36 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .js-stat-cell{padding:12px 14px;border-right:1px solid var(--border)}
 .js-val-lg{font-size:20px;font-weight:700;font-family:DM Mono,monospace}
 .js-pre{font-size:12px;color:var(--text2);white-space:pre-wrap}
+.rn{font-size:12px;color:var(--text2);line-height:1.6;white-space:normal;word-break:break-word}
+.rn-row{display:flex;gap:4px;align-items:baseline;margin:0 0 4px}
+.rn-num{flex:0 0 auto;min-width:12px;font-weight:400}
+.rn-dot{flex:0 0 auto;min-width:12px;text-align:center;font-weight:700}
+.rn-body{flex:1 1 auto;min-width:0}
+.rn-hbody{margin-top:2px}
+.rn-hdr{color:var(--text);letter-spacing:.01em}
+.rn-hdrline{color:var(--text);margin:2px 0 6px}
+.rn-p{margin:0 0 4px}
+.rn-cont{margin:0 0 4px;padding-left:16px}
+.rn-gap{height:6px}
+.rn b{color:var(--text);font-weight:700}
+.rn i{font-style:italic}
+.setup-tpl-opts{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px}
+.setup-tpl-opts label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer}
+.setup-tpl-opts select{font-size:12px;padding:4px 26px 4px 8px;width:auto}
+.setup-tpl-prev-lbl{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin:12px 0 5px}
+.setup-tpl-prev{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);padding:10px 12px;max-height:200px;overflow-y:auto}
+.stf{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.stf-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stf-lbl{font-size:12px;font-weight:600;color:var(--text);min-width:58px}
+.stf-size{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.stf-size input{width:64px;font-size:12px;padding:4px 6px}
+.stf-btns{display:inline-flex;gap:4px}
+.stf-b{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text2);font-size:12px;line-height:1;cursor:pointer}
+.stf-b:hover{border-color:var(--accent)}
+.stf-b.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fmt-tb{display:flex;gap:4px;margin:0 0 4px}
+.fmt-tb button{width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--text2);font-size:11.5px;line-height:1;cursor:pointer}
+.fmt-tb button:hover{border-color:var(--accent);color:var(--text)}
 .js-hint{font-size:11px;color:var(--text3)}
 .js-hint-mt{font-size:10px;color:var(--text3);margin-top:2px}
 /* ══════════════════════════════════════
@@ -3601,7 +3631,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
 1. Range: 
 2. TP: 
 3. Zone Idea: 
-4. Other info: </textarea></div>
+4. Other info: </textarea><div style="font-size:10px;color:var(--text3);margin-top:4px;line-height:1.5">Shown formatted in Trade details: <code>**bold**</code> · <code>*italic*</code> · <code>__underline__</code> · <code>~~strike~~</code> · <code>- </code>bullet · or select text and use the B / I / U / S buttons (Ctrl+B / I / U)</div></div>
             <div class="screenshots-group" style="margin-top:10px">
               <div class="screenshots-group-hdr"><span class="screenshots-group-title">Screenshots (optional)</span><span style="font-size:10px;color:var(--text3)"><kbd>Ctrl+V</kbd></span></div>
               <div class="img-grid" id="imgs-setup"></div>
@@ -7561,7 +7591,18 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
     <div class="modal-body">
       <p style="font-size:12.5px;color:var(--text2);line-height:1.55;margin-bottom:10px">This text pre-fills the Setup description for every <b>new</b> trade. Trades you have already logged are never changed.</p>
-      <textarea id="setup-tpl-input" rows="10" style="width:100%;font-size:12.5px" spellcheck="false"></textarea>
+      <textarea id="setup-tpl-input" rows="10" style="width:100%;font-size:12.5px" spellcheck="false" oninput="updateSetupTplPreview()"></textarea>
+      <div class="stf">
+        <div class="stf-row"><span class="stf-lbl">Headers</span>
+          <label class="stf-size">Size <input type="number" id="stf-hdr-size" min="8" max="40" step="1" inputmode="numeric" oninput="updateSetupTplPreview()"></label>
+          <span class="stf-btns"><button type="button" class="stf-b" id="stf-hdr-bold" title="Bold" aria-pressed="false" onclick="_stfToggle(this)"><b>B</b></button><button type="button" class="stf-b" id="stf-hdr-italic" title="Italic" aria-pressed="false" onclick="_stfToggle(this)"><i>I</i></button><button type="button" class="stf-b" id="stf-hdr-underline" title="Underline" aria-pressed="false" onclick="_stfToggle(this)"><u>U</u></button><button type="button" class="stf-b" id="stf-hdr-strike" title="Strikethrough" aria-pressed="false" onclick="_stfToggle(this)"><s>S</s></button></span></div>
+        <div class="stf-row"><span class="stf-lbl">Text</span>
+          <label class="stf-size">Size <input type="number" id="stf-txt-size" min="8" max="40" step="1" inputmode="numeric" oninput="updateSetupTplPreview()"></label>
+          <span class="stf-btns"><button type="button" class="stf-b" id="stf-txt-bold" title="Bold" aria-pressed="false" onclick="_stfToggle(this)"><b>B</b></button><button type="button" class="stf-b" id="stf-txt-italic" title="Italic" aria-pressed="false" onclick="_stfToggle(this)"><i>I</i></button><button type="button" class="stf-b" id="stf-txt-underline" title="Underline" aria-pressed="false" onclick="_stfToggle(this)"><u>U</u></button><button type="button" class="stf-b" id="stf-txt-strike" title="Strikethrough" aria-pressed="false" onclick="_stfToggle(this)"><s>S</s></button></span></div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.5">Headers = the label lines (Range:, TP:, Zone Idea:...). Text = everything you write after them. Size is in px.</div>
+      </div>
+      <div class="setup-tpl-prev-lbl">Preview — how it looks in Trade details</div>
+      <div class="setup-tpl-prev" id="setup-tpl-preview"></div>
       <p style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:8px">Tip: Range / TP / Zone Idea auto-fill from Trade info keeps working as long as the template contains the lines <code>1. Range:</code>, <code>2. TP:</code> and <code>3. Zone Idea:</code> one right after another. Other lines are up to you.</p>
       <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
         <button class="btn btn-primary" onclick="saveSetupTpl()">Save template</button>
@@ -9703,7 +9744,163 @@ function _swapAuto(content,re,repl){
 // Saved trades keep whatever text they were saved with.
 var SETUP_TPL_DEFAULT="What if trade doesn't work out?\n\n1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info: ";
 var _setupTpl=SETUP_TPL_DEFAULT;
+// Style of the pre-filled template headers (Range / TP / Zone Idea / ...) in the Trade details view.
+// Display-only: it never changes what is stored in a trade. Saved in settings key 'setupHdrStyle'.
+// Saved in settings key 'setupHdrStyle' as {hdr:{...},txt:{...}}; an older {bold,size} value is read as the header style.
+function _fmtOne(v,defSize,defBold){
+  if(!v||typeof v!=='object')v={};
+  var size=parseInt(v&&v.size,10);
+  if(!(size>=8&&size<=40))size=defSize;
+  return {size:size,bold:(v&&typeof v.bold==='boolean')?v.bold:defBold,italic:!!(v&&v.italic),underline:!!(v&&v.underline),strike:!!(v&&v.strike)};
+}
+function _normHdrStyle(v){
+  return {hdr:_fmtOne(v&&(v.hdr||v),14,true),txt:_fmtOne(v&&v.txt,12,false)};
+}
+function _fmtCss(f){
+  var td=[];if(f.underline)td.push('underline');if(f.strike)td.push('line-through');
+  return 'font-size:'+f.size+'px;font-weight:'+(f.bold?'700':'400')+';font-style:'+(f.italic?'italic':'normal')+';text-decoration:'+(td.length?td.join(' '):'none');
+}
+var SETUP_HDR_STYLE_DEFAULT=_normHdrStyle(null);
+var _setupHdrStyle=_normHdrStyle(null);
+// ── Rich note rendering (display only) ──
+// Turns the plain text of a note into readable HTML: numbered / bulleted lines get a hanging indent,
+// **bold** and *italic* work, and (Setup only) the pre-filled template headers are bold + larger.
+// The stored text is never modified.
+var _RN_DEFAULT_LABELS=['range','idea','tp','zone idea','other info'];
+function _rnTplSets(tplText){
+  var labels={},lines={};
+  _RN_DEFAULT_LABELS.forEach(function(l){labels[l]=1;});
+  String(tplText==null?'':tplText).split('\n').forEach(function(ln){
+    var t=ln.trim();
+    if(!t)return;
+    var m=/^(?:\d+[.)]\s*)?([^:\n]{1,60}?)\s*:/.exec(t);
+    if(m&&/[A-Za-z]/.test(m[1])){labels[m[1].trim().toLowerCase()]=1;return;}
+    var st=t.replace(/^(?:\d+[.)]\s*|[-*\u2022]\s+)/,'').trim();
+    if(st&&/[A-Za-z]/.test(st))lines[st.toLowerCase()]=1;
+  });
+  return {labels:labels,lines:lines};
+}
+function _rnInline(esc){
+  return esc
+    .replace(/(^|[^\w_])__([^_\s](?:[^_\n]*[^_\s])?)__(?![\w_])/g,'$1<u>$2</u>')
+    .replace(/(^|[^\w~])~~([^~\s](?:[^~\n]*[^~\s])?)~~(?![\w~])/g,'$1<s>$2</s>')
+    .replace(/(^|[^\w*])\*\*([^*\s](?:[^*\n]*[^*\s])?)\*\*(?![\w*])/g,'$1<b>$2</b>')
+    .replace(/(^|[^\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\w*])/g,'$1<i>$2</i>');
+}
+function _richNoteHtml(raw,numToId,opts){
+  opts=opts||{};
+  var txt=String(raw==null?'':raw).replace(/\r\n?/g,'\n');
+  if(txt.trim()==='')return '';
+  var st=_normHdrStyle(opts.hdrStyle||_setupHdrStyle);
+  var sets=opts.hdr?_rnTplSets(opts.tpl!=null?opts.tpl:_setupTpl):{labels:{},lines:{}};
+  var hs=_fmtCss(st.hdr),ts=opts.hdr?_fmtCss(st.txt):'',tsA=ts?' style="'+ts+'"':'';
+  var fmt=function(t){var h=_rnInline(escHtml(t));return numToId?linkifyTradeRefs(h,numToId):h;};
+  var LBL=/^([^:\n]{1,60}?)\s*:\s*(.*)$/;
+  var out=[],prevItem=false,lastGap=false;
+  txt.split('\n').forEach(function(ln){
+    if(ln.trim()===''){
+      if(out.length&&!lastGap)out.push('<div class="rn-gap"></div>');
+      lastGap=true;prevItem=false;return;
+    }
+    lastGap=false;
+    var indent=/^[ \t]*/.exec(ln)[0].replace(/\t/g,'    ').length;
+    var pad=indent>=2?' style="padding-left:'+Math.min(indent,8)*5+'px"':'';
+    var mNum=/^\s*(\d+[.)])\s+(.*)$/.exec(ln);
+    var mBul=mNum?null:/^\s*[-\u2022*]\s+(.*)$/.exec(ln);
+    var numTxt='',body='';
+    if(mNum){numTxt=mNum[1];body=mNum[2];}
+    else if(mBul){body=mBul[1];}
+    else{body=ln.trim();}
+    if(mNum&&body.trim()===''){prevItem=true;return;}   // bare "3. " with nothing after it
+    // Pre-filled template header (Setup only): "Range: ..." / "What if trade doesn't work out?"
+    if(opts.hdr&&!mBul){
+      var ml=LBL.exec(body);
+      if(ml&&sets.labels[ml[1].trim().toLowerCase()]){
+        var rest=ml[2];
+        var hdr='<span class="rn-hdr" style="'+hs+'">'+escHtml(ml[1].trim())+':</span>';
+        var inner=rest.trim()===''?hdr:(rest.trim().length>70?hdr+'<div class="rn-hbody"'+tsA+'>'+fmt(rest)+'</div>':hdr+' <span'+tsA+'>'+fmt(rest)+'</span>');
+        out.push('<div class="rn-row"'+pad+'>'+(numTxt?'<span class="rn-num" style="font-family:inherit;'+ts+'">'+escHtml(numTxt)+'</span>':'')+'<div class="rn-body">'+inner+'</div></div>');
+        prevItem=true;return;
+      }
+      var key=body.trim().toLowerCase();
+      if(sets.lines[key]){
+        out.push('<div class="rn-hdrline" style="'+hs+'">'+(numTxt?'<span style="font-family:inherit;'+ts+'">'+escHtml(numTxt)+'</span> ':'')+fmt(body)+'</div>');
+        prevItem=false;return;
+      }
+    }
+    if(mNum){
+      out.push('<div class="rn-row"'+pad+'><span class="rn-num"'+(ts?' style="font-family:inherit;'+ts+'"':'')+'>'+escHtml(numTxt)+'</span><div class="rn-body"'+tsA+'>'+fmt(body)+'</div></div>');
+      prevItem=true;
+    }else if(mBul){
+      out.push('<div class="rn-row"'+pad+'><span class="rn-dot"'+tsA+'>\u2022</span><div class="rn-body"'+tsA+'>'+fmt(body)+'</div></div>');
+      prevItem=true;
+    }else{
+      out.push('<div class="'+(prevItem?'rn-cont':'rn-p')+'"'+tsA+'>'+fmt(body)+'</div>');
+    }
+  });
+  while(out.length&&out[out.length-1]==='<div class="rn-gap"></div>')out.pop();
+  return out.length?'<div class="rn">'+out.join('')+'</div>':'';
+}
+// Safe wrapper: if anything goes wrong, fall back to the old plain rendering so a trade always opens.
+function _richNoteBlock(raw,numToId,opts){
+  try{var h=_richNoteHtml(raw,numToId,opts);if(h)return h;}catch(e){console.warn('rich note render failed',e);}
+  var esc=escHtml(raw);
+  return '<div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+(numToId?linkifyTradeRefs(esc,numToId):esc)+'</div>';
+}
+// Ctrl+B / Ctrl+I in the long-note textareas wrap the selection in **bold** / *italic* (toggles off again).
+var RICH_FMT_TEXTAREA_IDS=['setup-notes','led-to-trade','why-skipped-notes','issues-notes','post-analysis','f-news','l-mistakes','l-lessons','l-good','partial-tp-desc','trail-notes','tpchg-notes'];
+function _rnWrapSelection(el,mark){
+  var s=el.selectionStart,e=el.selectionEnd,v=el.value,ml=mark.length;
+  var sel=v.slice(s,e),ns,ne,rs=s,re=e,txt;
+  var boldInside=(mark==='*'&&/^\*\*/.test(sel));
+  if(!boldInside&&sel.length>=ml*2&&sel.slice(0,ml)===mark&&sel.slice(-ml)===mark){
+    txt=sel.slice(ml,sel.length-ml);ns=s;ne=s+txt.length;
+  }else if(!boldInside&&s>=ml&&v.slice(s-ml,s)===mark&&v.slice(e,e+ml)===mark&&!(mark==='*'&&(v.charAt(s-2)==='*'||v.charAt(e+1)==='*'))){
+    rs=s-ml;re=e+ml;txt=sel;ns=rs;ne=rs+txt.length;
+  }else{
+    txt=mark+sel+mark;
+    if(sel===''){ns=ne=s+ml;}else{ns=s;ne=s+txt.length;}
+  }
+  el.focus();el.setSelectionRange(rs,re);
+  var ok=false;
+  try{ok=document.execCommand('insertText',false,txt);}catch(x){ok=false;}   // keeps the browser's undo history
+  if(!ok||el.value===v){
+    el.value=v.slice(0,rs)+txt+v.slice(re);
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  el.setSelectionRange(ns,ne);
+}
+if(!window._tjRichFmtListenerRegistered){
+  window._tjRichFmtListenerRegistered=true;
+  document.addEventListener('keydown',function(e){
+    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.isComposing)return;
+    var k=(e.key||'').toLowerCase();
+    if(k!=='b'&&k!=='i'&&k!=='u')return;
+    var el=e.target;
+    if(!el||el.tagName!=='TEXTAREA'||RICH_FMT_TEXTAREA_IDS.indexOf(el.id)===-1)return;
+    e.preventDefault();e.stopPropagation();
+    _rnWrapSelection(el,k==='b'?'**':(k==='i'?'*':'__'));
+  },true);
+}
+// B / I / U / S buttons above each long-note textarea (also works on mobile, where there is no Ctrl key).
+function _initRichFmtToolbars(){
+  RICH_FMT_TEXTAREA_IDS.forEach(function(id){
+    var ta=document.getElementById(id);
+    if(!ta||!ta.parentNode||ta.dataset.fmtTb)return;
+    ta.dataset.fmtTb='1';
+    var tb=document.createElement('div');tb.className='fmt-tb';
+    [['**','<b>B</b>','Bold (Ctrl+B)'],['*','<i>I</i>','Italic (Ctrl+I)'],['__','<u>U</u>','Underline (Ctrl+U)'],['~~','<s>S</s>','Strikethrough']].forEach(function(d){
+      var b=document.createElement('button');b.type='button';b.innerHTML=d[1];b.title=d[2];
+      b.addEventListener('mousedown',function(e){e.preventDefault();});
+      b.addEventListener('click',function(){_rnWrapSelection(ta,d[0]);});
+      tb.appendChild(b);
+    });
+    ta.parentNode.insertBefore(tb,ta);
+  });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_initRichFmtToolbars);else _initRichFmtToolbars();
 async function loadSetupTemplate(){
+  try{_setupHdrStyle=_normHdrStyle(await getSetting('setupHdrStyle',null));}catch(e){_setupHdrStyle=_normHdrStyle(null);}
   var v=await getSetting('setupNotesTemplate',null);
   var next=(typeof v==='string'&&v.trim()!=='')?v:SETUP_TPL_DEFAULT;
   var prev=_setupTpl;
@@ -9770,16 +9967,51 @@ function openSetupTplModal(){
   var m=document.getElementById('setup-tpl-modal'),ta=document.getElementById('setup-tpl-input');
   if(!m||!ta)return;
   ta.value=_setupTpl;
+  _stfWrite('hdr',_setupHdrStyle.hdr);_stfWrite('txt',_setupHdrStyle.txt);
+  updateSetupTplPreview();
   m.classList.add('open');
   setTimeout(function(){try{ta.focus();}catch(e){}},50);
+}
+var _STF_KEYS=['bold','italic','underline','strike'];
+function _stfToggle(btn){
+  var on=btn.getAttribute('aria-pressed')!=='true';
+  btn.setAttribute('aria-pressed',on?'true':'false');btn.classList.toggle('on',on);
+  updateSetupTplPreview();
+}
+function _stfWrite(g,f){
+  var sz=document.getElementById('stf-'+g+'-size');if(sz)sz.value=String(f.size);
+  _STF_KEYS.forEach(function(k){
+    var b=document.getElementById('stf-'+g+'-'+k);if(!b)return;
+    b.setAttribute('aria-pressed',f[k]?'true':'false');b.classList.toggle('on',!!f[k]);
+  });
+}
+function _stfRead(g){
+  var o={},sz=document.getElementById('stf-'+g+'-size');o.size=sz?sz.value:'';
+  _STF_KEYS.forEach(function(k){var b=document.getElementById('stf-'+g+'-'+k);o[k]=!!(b&&b.getAttribute('aria-pressed')==='true');});
+  return o;
+}
+function _readSetupTplStyleInputs(){
+  return _normHdrStyle({hdr:_stfRead('hdr'),txt:_stfRead('txt')});
+}
+function updateSetupTplPreview(){
+  var host=document.getElementById('setup-tpl-preview'),ta=document.getElementById('setup-tpl-input');
+  if(!host||!ta)return;
+  try{
+    var tpl=ta.value.replace(/\r\n?/g,'\n');
+    var demo=tpl.split('\n').map(function(ln){
+      return /^\s*(?:\d+[.)]\s*)?[^:\n]{1,60}?:\s*$/.test(ln)?ln.replace(/\s+$/,'')+' Your own notes go here':ln;
+    }).join('\n');
+    host.innerHTML=_richNoteHtml(demo,null,{hdr:true,hdrStyle:_readSetupTplStyleInputs(),tpl:tpl})||'<span style="font-size:11px;color:var(--text3)">Nothing to preview</span>';
+  }catch(e){host.textContent='';}
 }
 function closeSetupTplModal(){
   var m=document.getElementById('setup-tpl-modal');if(m)m.classList.remove('open');
 }
-async function _applySetupTpl(next,msg){
+async function _applySetupTpl(next,msg,style){
   var prev=_setupTpl;
   _setupTpl=next;
   await setSetting('setupNotesTemplate',next);
+  if(style){_setupHdrStyle=_normHdrStyle(style);await setSetting('setupHdrStyle',_setupHdrStyle);}
   ghAutoSyncConfig();
   // Only a brand-new trade that is still showing the old, untouched template picks it up right away.
   // Anything the person already typed, and every saved trade, is left exactly as it is.
@@ -9798,10 +10030,10 @@ async function saveSetupTpl(){
   var ta=document.getElementById('setup-tpl-input');if(!ta)return;
   var v=ta.value.replace(/\r\n?/g,'\n');
   if(v.trim()===''){toast('Template can\'t be empty — use "Reset to default" instead','err');return;}
-  await _applySetupTpl(v,'Template saved — used for new trades from now on');
+  await _applySetupTpl(v,'Template saved — used for new trades from now on',_readSetupTplStyleInputs());
 }
 async function resetSetupTpl(){
-  await _applySetupTpl(SETUP_TPL_DEFAULT,'Template reset to default');
+  await _applySetupTpl(SETUP_TPL_DEFAULT,'Template reset to default',SETUP_HDR_STYLE_DEFAULT);
 }
 function _buildPlanThen(){
   var type=_ledType();
@@ -16424,7 +16656,7 @@ async function openDetail(id,opts){
   if(trade.biasNarrative){var bArr=[];for(var tf in trade.biasNarrative){var v=trade.biasNarrative[tf];if(v&&v!=='neutral')bArr.push('<span class="badge '+(v==='bull'?'badge-green':'badge-red')+'">'+tf+': '+(v==='bull'?'Bullish':'Bearish')+'</span>');}if(bArr.length)biasHtml='<div class="detail-section-title" data-dms="bias">Narrative bias</div><div class="pill-row">'+bArr.join('')+'</div>';}
   var planHtml='';
   if(trade.planIf||trade.planElseIf){planHtml='<div class="detail-section-title" data-dms="plan">Trade plan</div><div class="plan-block" style="pointer-events:none">'+(trade.planIf?'<div class="plan-line"><span class="plan-kw">→ if</span><span style="color:var(--text2);font-size:12px;padding-left:6px;white-space:pre-wrap">'+linkifyTradeRefs(escHtml(trade.planIf),_numToId)+'</span></div>':'')+(trade.planIfThen?'<div class="plan-line" style="margin-left:18px"><span class="plan-kw then">then</span><span style="color:var(--text2);font-size:12px;padding-left:6px;white-space:pre-wrap">'+linkifyTradeRefs(escHtml(trade.planIfThen),_numToId)+'</span></div>':'')+(trade.planElseIf?'<div class="plan-line" style="margin-top:6px"><span class="plan-kw">→ else if</span><span style="color:var(--text2);font-size:12px;padding-left:6px;white-space:pre-wrap">'+linkifyTradeRefs(escHtml(trade.planElseIf),_numToId)+'</span></div>':'')+(trade.planElseIfThen?'<div class="plan-line" style="margin-left:18px"><span class="plan-kw then">then</span><span style="color:var(--text2);font-size:12px;padding-left:6px;white-space:pre-wrap">'+linkifyTradeRefs(escHtml(trade.planElseIfThen),_numToId)+'</span></div>':'')+'</div>';}
-  var noteRow=function(lbl,val,fkey){return val?'<div class="detail-item"'+(fkey?' data-dmf="'+fkey+'"':'')+'><div class="di-label">'+lbl+'</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(val),_numToId)+'</div></div>':'';};
+  var noteRow=function(lbl,val,fkey){return val?'<div class="detail-item"'+(fkey?' data-dmf="'+fkey+'"':'')+'><div class="di-label">'+lbl+'</div><div class="di-val">'+_richNoteBlock(val,_numToId)+'</div></div>':'';};
   // Build unmet checklist HTML (only items marked 'no', grouped by section)
   var checklistUnmetHtml=(function(){
     var cl=trade.checklist||{};
@@ -16497,10 +16729,10 @@ async function openDetail(id,opts){
     +'<div class="detail-item" data-dmf="exitCriteria"><div class="di-label">Exit criteria</div><div class="di-val">'+(_exitCritLabel(trade.tpExitA)||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="tpCriteria"><div class="di-label">TP criteria</div><div class="di-val">'+(trade.tpCriteria||'—')+'</div></div>'
     +'<div class="detail-item" data-dmf="slTrailing"><div class="di-label">SL trailing</div><div class="di-val">'+(trade.tpTrail||'No')+(trade.trailDetail?' ('+trade.trailDetail.trigger+')':'')+'</div></div>'
-    +(trade.trailDetail&&trade.trailDetail.notes?'<div class="detail-item" data-dmf="slTrailDesc" style="grid-column:1/-1"><div class="di-label">SL trail description</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(trade.trailDetail.notes),_numToId)+'</div></div>':'')
+    +(trade.trailDetail&&trade.trailDetail.notes?'<div class="detail-item" data-dmf="slTrailDesc" style="grid-column:1/-1"><div class="di-label">SL trail description</div><div class="di-val">'+_richNoteBlock(trade.trailDetail.notes,_numToId)+'</div></div>':'')
     +'<div class="detail-item" data-dmf="tpChanged"><div class="di-label">TP changed</div><div class="di-val">'+(trade.tpTpChg||'No')+(trade.tpChangeDetail&&trade.tpChangeDetail.dir?' → '+trade.tpChangeDetail.dir:'')+'</div></div>'
     +(trade.tpChangeDetail&&(trade.tpChangeDetail.orig||trade.tpChangeDetail.newTp)?'<div class="detail-item" data-dmf="tpChgLevels"><div class="di-label">TP change (original → new)</div><div class="di-val mono">'+escHtml(String(trade.tpChangeDetail.orig||'—'))+' → '+escHtml(String(trade.tpChangeDetail.newTp||'—'))+'</div></div>':'')
-    +(trade.tpChangeDetail&&trade.tpChangeDetail.notes?'<div class="detail-item" data-dmf="tpChgNotes" style="grid-column:1/-1"><div class="di-label">TP change description</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(trade.tpChangeDetail.notes),_numToId)+'</div></div>':'')
+    +(trade.tpChangeDetail&&trade.tpChangeDetail.notes?'<div class="detail-item" data-dmf="tpChgNotes" style="grid-column:1/-1"><div class="di-label">TP change description</div><div class="di-val">'+_richNoteBlock(trade.tpChangeDetail.notes,_numToId)+'</div></div>':'')
     +(trade.partialTPs&&trade.partialTPs.length?
       '<div class="detail-item" data-dmf="partialTPs" style="grid-column:1/-1"><div class="di-label">Partial TPs ('+trade.partialTPs.length+')</div>'
       +'<div class="di-val" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:3px">'
@@ -16511,7 +16743,7 @@ async function openDetail(id,opts){
       +'</div></div>'
     :'')
     +(trade.partialTPs&&trade.partialTPs.length&&trade.partialDesc?
-      '<div class="detail-item" data-dmf="partialHow" style="grid-column:1/-1"><div class="di-label">Partial TPs — how taken</div><div class="di-val js-pre">'+linkifyTradeRefs(escHtml(trade.partialDesc),_numToId)+'</div></div>'
+      '<div class="detail-item" data-dmf="partialHow" style="grid-column:1/-1"><div class="di-label">Partial TPs — how taken</div><div class="di-val">'+_richNoteBlock(trade.partialDesc,_numToId)+'</div></div>'
     :'')
     +(trade.plannedPartials&&trade.plannedPartials.tps&&trade.plannedPartials.tps.length?
       '<div class="detail-item" data-dmf="plannedPartials" style="grid-column:1/-1"><div class="di-label">Planned partials (calculator)</div>'
@@ -16527,13 +16759,13 @@ async function openDetail(id,opts){
     +'</div>'
     +biasHtml
     +checklistUnmetHtml
-    +(trade.narrativeNotes?'<div class="detail-section-title" data-dms="narrative">Narrative</div><div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+escHtml(trade.narrativeNotes)+'</div>':'')
-    +(trade.setupNotes?'<div class="detail-section-title" data-dms="setupNotes">Setup</div><div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+linkifyTradeRefs(escHtml(trade.setupNotes),_numToId)+'</div>':'')
+    +(trade.narrativeNotes?'<div class="detail-section-title" data-dms="narrative">Narrative</div>'+_richNoteBlock(trade.narrativeNotes,null):'')
+    +(trade.setupNotes?'<div class="detail-section-title" data-dms="setupNotes">Setup</div>'+_richNoteBlock(trade.setupNotes,_numToId,{hdr:true}):'')
     +planHtml
-    +(((trade.ledChips&&trade.ledChips.length)||_ledTextMeaningful(trade.ledToTrade))?'<div class="detail-section-title" data-dms="led">What led to the trade</div>'+_ledChipsDetailHtml(trade.ledChips)+(_ledTextMeaningful(trade.ledToTrade)?'<div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+linkifyTradeRefs(escHtml(trade.ledToTrade),_numToId)+'</div>':''):'')
-    +(trade.skipped&&trade.whySkipped?'<div class="detail-section-title" data-dms="skipped" style="color:var(--amber)">Why skipped</div><div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+linkifyTradeRefs(escHtml(trade.whySkipped),_numToId)+'</div>':'')
-    +(trade.issuesNotes&&trade.issuesNotes!='1. '?'<div class="detail-section-title" data-dms="issues">Issues</div><div style="font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6">'+linkifyTradeRefs(escHtml(trade.issuesNotes),_numToId)+'</div>':'')
-    +((trade.postAnalysis&&trade.postAnalysis!='1. ')?'<div class="detail-section-title" data-dms="postJournal">Post-journal</div><div class="js-pre">'+linkifyTradeRefs(escHtml(trade.postAnalysis),_numToId)+'</div>':'')
+    +(((trade.ledChips&&trade.ledChips.length)||_ledTextMeaningful(trade.ledToTrade))?'<div class="detail-section-title" data-dms="led">What led to the trade</div>'+_ledChipsDetailHtml(trade.ledChips)+(_ledTextMeaningful(trade.ledToTrade)?_richNoteBlock(trade.ledToTrade,_numToId):''):'')
+    +(trade.skipped&&trade.whySkipped?'<div class="detail-section-title" data-dms="skipped" style="color:var(--amber)">Why skipped</div>'+_richNoteBlock(trade.whySkipped,_numToId):'')
+    +(trade.issuesNotes&&trade.issuesNotes!='1. '?'<div class="detail-section-title" data-dms="issues">Issues</div>'+_richNoteBlock(trade.issuesNotes,_numToId):'')
+    +((trade.postAnalysis&&trade.postAnalysis!='1. ')?'<div class="detail-section-title" data-dms="postJournal">Post-journal</div>'+_richNoteBlock(trade.postAnalysis,_numToId):'')
     +(trade.emoBefore||trade.emoAfter||trade.emoComplete?
       '<div class="detail-section-title" data-dms="emotions">Emotions</div><div class="detail-grid dm-emo-grid">'
       +(trade.emoBefore?'<div class="detail-item" data-dmf="emoBefore"><div class="di-label">Before trade</div><div class="di-val">'+_emoDetailHtml(trade.emoBefore,_dmEmoTags)+'</div></div>':'')
@@ -16541,7 +16773,7 @@ async function openDetail(id,opts){
       +(trade.emoComplete?'<div class="detail-item" data-dmf="emoComplete"><div class="di-label">Session complete</div><div class="di-val">'+_emoDetailHtml(trade.emoComplete,_dmEmoTags)+'</div></div>':'')
       +'</div>':'')
     +(_lsn(trade.mistakes)||_lsn(trade.lessons)||_lsn(trade.good)?'<div class="detail-section-title" data-dms="lessons">Lessons</div><div class="detail-grid">'+noteRow('Mistakes',_lsn(trade.mistakes),'lessonMistakes')+noteRow('Lessons learned',_lsn(trade.lessons),'lessonLearned')+noteRow('What went well',_lsn(trade.good),'lessonWell')+'</div>':'')
-    +(trade.news&&trade.news!='1. '?'<div class="detail-section-title" data-dms="news">News</div><div class="js-pre">'+linkifyTradeRefs(escHtml(trade.news),_numToId)+'</div>':'')
+    +(trade.news&&trade.news!='1. '?'<div class="detail-section-title" data-dms="news">News</div>'+_richNoteBlock(trade.news,_numToId):'')
     +'<div data-dms="_end" style="height:16px"></div>';
   var dmModalEl=document.getElementById('detail-modal');
   if(screenshotsPanelHtml){
