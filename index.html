@@ -727,7 +727,9 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 #tab-0 .fsec-tools .btn{padding:2px 8px;height:auto;font-size:10px;font-weight:600;letter-spacing:.02em;text-transform:none}
 #tab-0 input[type=text],#tab-0 input[type=number],#tab-0 input[type=date],#tab-0 input[type=time],#tab-0 select{padding:5px 8px}
 #tab-0 textarea{padding:6px 9px;min-height:54px;line-height:1.5}
-#tab-0 #setup-notes{min-height:104px}
+#tab-0 #setup-notes{min-height:150px}
+.setup-tpl-btn{background:none;border:none;padding:0;margin:0;font:inherit;font-size:10.5px;font-weight:600;color:var(--accent);cursor:pointer;letter-spacing:0}
+.setup-tpl-btn:hover{text-decoration:underline}
 #tab-0 .frow{gap:3px;margin-bottom:8px}
 #tab-0 .frow:last-child{margin-bottom:0}
 #tab-0 .frow-inline{gap:8px 10px;margin-bottom:8px}
@@ -775,7 +777,10 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 #tab-0 .analysis-cols{display:flex;gap:12px;align-items:flex-start}
 #tab-0 .analysis-col{flex:1 1 0;min-width:0}
 #tab-0 .analysis-col>.analysis-section,#tab-0 #analysis-extras>.analysis-section{margin-bottom:8px}
-@media(max-width:1150px){#tab-0 .analysis-cols{display:block}#tab-0 .analysis-col{display:contents}}
+/* Narrow layout: one column flow in numbered order — 1, 2, 3, 4 (What led to the trade), 5 (Issues), then Post-journal / News,
+   then "Why skipped". Uses flex + order so the DOM (and the wide two-column layout/JS) stays untouched.
+   gap/align reset because the base rule sets them for the wide row; -8px bottom margin keeps the old collapsed spacing. */
+@media(max-width:1150px){#tab-0 .analysis-cols{display:flex;flex-direction:column;align-items:stretch;gap:0;margin-bottom:-8px}#tab-0 .analysis-col{display:contents}#tab-0 #issues-section{order:1}#tab-0 #analysis-extras{order:2}#tab-0 #why-skipped-section{order:3}}
 #tab-0 .analysis-header{padding:7px 12px}
 #tab-0 .analysis-body{padding:10px 12px}
 #tab-0 .screenshots-group{padding:8px 10px;margin-bottom:8px}
@@ -3591,7 +3596,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <svg class="ah-toggle" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
           <div class="analysis-body open">
-            <div class="frow"><label class="flabel">Setup description <span style="color:var(--red);margin-left:2px">*</span></label><textarea id="setup-notes">1. Range: 
+            <div class="frow"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><label class="flabel">Setup description <span style="color:var(--red);margin-left:2px">*</span></label><button type="button" class="setup-tpl-btn" onclick="openSetupTplModal()" title="Change the text that pre-fills this box for new trades">Edit template</button></div><textarea id="setup-notes">What if trade doesn't work out?
+
+1. Range: 
 2. TP: 
 3. Zone Idea: 
 4. Other info: </textarea></div>
@@ -3605,25 +3612,25 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             </div>
           </div>
         </div>
-        <!-- 3. Trade plan if/then -->
-        <div class="analysis-section">
+        <!-- Trade plan: legacy, shown only for trades that already have it -->
+        <div class="analysis-section" id="legacy-plan-section" style="display:none">
           <div class="analysis-header open" onclick="toggleAnalysis(this)">
-            <div class="ah-bar purple"></div><span class="ah-title">3. Trade plan — if / else if / then <span style="color:var(--red);margin-left:2px">*</span></span>
+            <div class="ah-bar purple"></div><span class="ah-title">Trade plan — if / else if / then</span>
             <svg class="ah-toggle" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
           <div class="analysis-body open">
             <div class="plan-block">
-              <div class="plan-line"><span class="plan-kw plan-kw-code">if</span><textarea class="plan-editable" id="plan-if" rows="2">&lt;price provides a confirmation&gt;</textarea></div>
+              <div class="plan-line"><span class="plan-kw plan-kw-code">if</span><textarea class="plan-editable" id="plan-if" rows="2"></textarea></div>
               <div class="plan-line" style="margin-left:18px"><span class="plan-kw then plan-kw-code">then</span><textarea class="plan-editable" id="plan-if-then" rows="2"></textarea></div>
-              <div class="plan-line" style="margin-top:6px"><span class="plan-kw plan-kw-code plan-kw-elseif">else if</span><textarea class="plan-editable" id="plan-elseif" rows="2">&lt;the price breaks the zone&gt;</textarea></div>
+              <div class="plan-line" style="margin-top:6px"><span class="plan-kw plan-kw-code plan-kw-elseif">else if</span><textarea class="plan-editable" id="plan-elseif" rows="2"></textarea></div>
               <div class="plan-line" style="margin-left:18px"><span class="plan-kw then plan-kw-code">then</span><textarea class="plan-editable" id="plan-elseif-then" rows="2"></textarea></div>
             </div>
           </div>
         </div>
         <!-- 5. Issues -->
-        <div class="analysis-section">
+        <div class="analysis-section" id="issues-section">
           <div class="analysis-header open" onclick="toggleAnalysis(this)">
-            <div class="ah-bar red"></div><span class="ah-title">5. Issues</span>
+            <div class="ah-bar red"></div><span class="ah-title">4. Issues</span>
             <svg class="ah-toggle" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
           <div class="analysis-body open">
@@ -3657,13 +3664,13 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             </div>
           </div>
         </div>
-        <div class="analysis-section">
+        <div class="analysis-section" id="legacy-news-section" style="display:none">
           <div class="analysis-header" onclick="toggleAnalysis(this)">
             <div class="ah-bar gray"></div><span class="ah-title">News &amp; macro context</span>
             <svg class="ah-toggle" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
           <div class="analysis-body">
-            <div class="frow"><textarea id="f-news">1. </textarea></div>
+            <div class="frow"><textarea id="f-news"></textarea></div>
           </div>
         </div>
 </div>
@@ -3672,7 +3679,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <!-- 4. What led to trade -->
         <div class="analysis-section">
           <div class="analysis-header open" onclick="toggleAnalysis(this)">
-            <div class="ah-bar green"></div><span class="ah-title">4. What led to the trade <span style="color:var(--red);margin-left:2px">*</span></span>
+            <div class="ah-bar green"></div><span class="ah-title">3. What led to the trade <span style="color:var(--red);margin-left:2px">*</span></span>
             <svg class="ah-toggle" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
           <div class="analysis-body open">
@@ -7545,6 +7552,25 @@ document.addEventListener('DOMContentLoaded',function(){
      trade (has exit details), matching "reward myself after completing and journaling a
      trade" exactly. Three simple views swapped by display:none/block rather than three
      separate modals, so there's only one overlay to manage. -->
+<!-- Setup description template editor (affects NEW trades only; saved trades are never touched) -->
+<div class="modal-overlay" id="setup-tpl-modal" onclick="closeSetupTplModal()">
+  <div class="modal-box" style="max-width:520px" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>Setup description template</h3>
+      <button class="btn btn-ghost btn-icon btn-sm" onclick="closeSetupTplModal()" title="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px;color:var(--text2);line-height:1.55;margin-bottom:10px">This text pre-fills the Setup description for every <b>new</b> trade. Trades you have already logged are never changed.</p>
+      <textarea id="setup-tpl-input" rows="10" style="width:100%;font-size:12.5px" spellcheck="false"></textarea>
+      <p style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:8px">Tip: Range / TP / Zone Idea auto-fill from Trade info keeps working as long as the template contains the lines <code>1. Range:</code>, <code>2. TP:</code> and <code>3. Zone Idea:</code> one right after another. Other lines are up to you.</p>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="saveSetupTpl()">Save template</button>
+        <button class="btn btn-ghost" onclick="resetSetupTpl()">Reset to default</button>
+        <button class="btn btn-ghost" onclick="closeSetupTplModal()" style="margin-left:auto">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="break-modal" onclick="skipBreak()">
   <div class="modal-box" style="max-width:360px;text-align:center" onclick="event.stopPropagation()">
    <div class="modal-body">
@@ -9672,6 +9698,39 @@ function _swapAuto(content,re,repl){
   if(repl==='')return (before.replace(/\s+$/,'')+(before.trim()&&after.trim()?' ':'')+after.replace(/^\s+/,''));
   return before+repl+after;
 }
+// ── Setup description template (user-editable; stored in settings key 'setupNotesTemplate') ──
+// Changing it only affects NEW trades: it is read when the Log Trade form is cleared/opened.
+// Saved trades keep whatever text they were saved with.
+var SETUP_TPL_DEFAULT="What if trade doesn't work out?\n\n1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info: ";
+var _setupTpl=SETUP_TPL_DEFAULT;
+async function loadSetupTemplate(){
+  var v=await getSetting('setupNotesTemplate',null);
+  var next=(typeof v==='string'&&v.trim()!=='')?v:SETUP_TPL_DEFAULT;
+  var prev=_setupTpl;
+  _setupTpl=next;
+  // Fresh, untouched new-trade form still showing the previous template -> show the loaded one.
+  try{
+    var sn=document.getElementById('setup-notes');
+    if(sn&&!editingId&&next!==prev&&sn.value.trim()===prev.trim())sn.value=next;
+  }catch(e){}
+}
+// The three auto-fill lines (Range / TP / Zone Idea) must follow each other, but other lines may come before them.
+var _SETUP_HDR=[/^(\d+\.\s*Range:)(.*)$/i,/^(\d+\.\s*TP:)(.*)$/i,/^(\d+\.\s*Zone Idea:)(.*)$/i];
+function _findSetupBlock(lines){
+  for(var s=0;s+2<lines.length;s++){
+    var m0=_SETUP_HDR[0].exec(lines[s]);
+    if(!m0)continue;
+    var m1=_SETUP_HDR[1].exec(lines[s+1]),m2=_SETUP_HDR[2].exec(lines[s+2]);
+    if(m1&&m2)return {at:s,m:[m0,m1,m2]};
+  }
+  return null;
+}
+// Lines the template has after its Range/TP/Zone Idea block (default: "4. Other info: ").
+function _setupTplTail(){
+  var b=_findSetupBlock(String(_setupTpl).split('\n'));
+  if(!b)return '4. Other info: ';
+  return String(_setupTpl).split('\n').slice(b.at+3).join('\n');
+}
 // Returns the new text, or null when the field doesn't use the template (-> leave it untouched).
 function _buildSetupNotes(existing){
   var type=_ledType();
@@ -9685,25 +9744,64 @@ function _buildSetupNotes(existing){
     var how=method==='Confirmation'?(tf.ltf+' MSS'):'limit order';
     idea=tf.mtf+' '+(isLong?'demand':'supply')+' zone touch with a '+how+'. Expecting a '+(isLong?'bullish':'bearish')+' reaction towards the '+tf.htf+' '+(isLong?'high':'low')+'.';
   }
-  var ex=String(existing||'');
-  if(ex.trim()==='')return '1. Range: '+range+'\n2. TP: '+tp+'\n3. Zone Idea: '+idea+'\n4. Other info: ';
+  var ex=String(existing||''),fromTpl=false;
+  if(ex.trim()===''){ex=String(_setupTpl);fromTpl=true;}   // blank -> start again from the current template
   var lines=ex.split('\n');
-  var hdr=[/^1\.\s*Range:(.*)$/i,/^2\.\s*TP:(.*)$/i,/^3\.\s*Zone Idea:(.*)$/i];
-  var cur=[];
-  for(var i=0;i<3;i++){
-    var mm=lines[i]!=null?hdr[i].exec(lines[i]):null;
-    if(!mm)return null;            // not the pre-filled template -> don't touch it
-    cur.push(mm[1].trim());
-  }
+  var blk=_findSetupBlock(lines);
+  if(!blk)return fromTpl?ex:null;   // not the pre-filled template -> don't touch it
+  var at=blk.at,m=blk.m;
+  var cur=[m[0][2].trim(),m[1][2].trim(),m[2][2].trim()];
   // Per line: swap only the auto-generated part (any text the user added around it is kept).
   var n1=_swapAuto(cur[0],_RE_AUTO_RANGE,range),n2=_swapAuto(cur[1],_RE_AUTO_TP,tp),n3=_swapAuto(cur[2],_RE_AUTO_IDEA,idea);
-  var l1=n1===null?lines[0]:'1. Range: '+n1;
-  var l2=n2===null?lines[1]:'2. TP: '+n2;
-  var l3=n3===null?lines[2]:'3. Zone Idea: '+n3;
-  // Keep whatever the user typed from line 4 ("Other info") onward.
-  var rest=lines.slice(3).join('\n');
-  var tail=rest.trim()===''?'4. Other info: ':rest;
-  return l1+'\n'+l2+'\n'+l3+'\n'+tail;
+  var l1=n1===null?lines[at]:m[0][1]+' '+n1;
+  var l2=n2===null?lines[at+1]:m[1][1]+' '+n2;
+  var l3=n3===null?lines[at+2]:m[2][1]+' '+n3;
+  // Keep whatever came before the block (e.g. the "What if trade doesn't work out?" heading) and
+  // whatever the user typed after it ("Other info" onward).
+  var out=lines.slice(0,at);
+  out.push(l1,l2,l3);
+  var rest=lines.slice(at+3).join('\n');
+  var tail=rest.trim()===''?_setupTplTail():rest;
+  if(tail!=='')out.push(tail);
+  return out.join('\n');
+}
+// ── Setup description template editor ──
+function openSetupTplModal(){
+  var m=document.getElementById('setup-tpl-modal'),ta=document.getElementById('setup-tpl-input');
+  if(!m||!ta)return;
+  ta.value=_setupTpl;
+  m.classList.add('open');
+  setTimeout(function(){try{ta.focus();}catch(e){}},50);
+}
+function closeSetupTplModal(){
+  var m=document.getElementById('setup-tpl-modal');if(m)m.classList.remove('open');
+}
+async function _applySetupTpl(next,msg){
+  var prev=_setupTpl;
+  _setupTpl=next;
+  await setSetting('setupNotesTemplate',next);
+  ghAutoSyncConfig();
+  // Only a brand-new trade that is still showing the old, untouched template picks it up right away.
+  // Anything the person already typed, and every saved trade, is left exactly as it is.
+  try{
+    var sn=document.getElementById('setup-notes');
+    if(sn&&!editingId&&next!==prev&&sn.value.trim()===prev.trim()){
+      sn.value=next;
+      sn.dispatchEvent(new Event('input',{bubbles:true}));
+      syncAnalysisAutofill();
+    }
+  }catch(e){}
+  closeSetupTplModal();
+  toast(msg,'ok');
+}
+async function saveSetupTpl(){
+  var ta=document.getElementById('setup-tpl-input');if(!ta)return;
+  var v=ta.value.replace(/\r\n?/g,'\n');
+  if(v.trim()===''){toast('Template can\'t be empty — use "Reset to default" instead','err');return;}
+  await _applySetupTpl(v,'Template saved — used for new trades from now on');
+}
+async function resetSetupTpl(){
+  await _applySetupTpl(SETUP_TPL_DEFAULT,'Template reset to default');
 }
 function _buildPlanThen(){
   var type=_ledType();
@@ -9717,7 +9815,7 @@ function syncAnalysisAutofill(){
   if(sn){var _nv=_buildSetupNotes(sn.value);if(_nv!==null){sn.value=_nv;sn.dispatchEvent(new Event('input',{bubbles:true}));}}
   var pt=document.getElementById('plan-if-then');
   // Swap only the auto-generated sentence; text the user added around it (or a fully custom value) stays.
-  if(pt){var _pn=_swapAuto(pt.value,_RE_AUTO_THEN,_buildPlanThen());if(_pn!==null){pt.value=_pn;pt.dispatchEvent(new Event('input',{bubbles:true}));}}
+  if(pt&&document.getElementById('legacy-plan-section').style.display!=='none'){var _pn=_swapAuto(pt.value,_RE_AUTO_THEN,_buildPlanThen());if(_pn!==null){pt.value=_pn;pt.dispatchEvent(new Event('input',{bubbles:true}));}}
   renderLedChips();
 }
 // ══ Option pills ══════════════════════════════════
@@ -12680,6 +12778,14 @@ function _autoExpandAnalysisSection(fieldElId){
   var hdr=body.previousElementSibling;
   if(hdr&&hdr.classList.contains('analysis-header'))hdr.classList.add('open');
 }
+// Trade plan and News are retired: show each only when the loaded trade already has content in it.
+function _syncLegacySections(){
+  [['legacy-plan-section',['plan-if','plan-if-then','plan-elseif','plan-elseif-then']],['legacy-news-section',['f-news']]].forEach(function(g){
+    var sec=document.getElementById(g[0]);if(!sec)return;
+    var has=g[1].some(function(id){var el=document.getElementById(id),v=el?el.value.trim():'';return v!==''&&v!=='1.';});
+    sec.style.display=has?'':'none';
+  });
+}
 function analysisExpandAll(){
   document.querySelectorAll('#tab-2 .analysis-header').forEach(function(hdr){
     hdr.classList.add('open');hdr.nextElementSibling.classList.add('open');
@@ -12693,7 +12799,7 @@ function analysisCollapseAll(){
 // ══ Analysis column balancing ═════════════════════
 // Wide layout: column A = 1 Narrative / 2 Setup / 3 Plan / 5 Issues, column B = 4 What led to the trade
 // (with the HTF/MTF/LTF screenshots). Post-journal + News ride along under whichever column is
-// currently shorter. Narrow layout: one flow in the original order (…5, Post-journal, News, 4).
+// currently shorter. Narrow layout: one flow in numbered order (1, 2, 3, 4, 5, Post-journal, News) — ordered by CSS `order`.
 function balanceAnalysisCols(){
   var wrap=document.getElementById('analysis-cols'),a=document.getElementById('analysis-col-a'),
       b=document.getElementById('analysis-col-b'),ex=document.getElementById('analysis-extras');
@@ -14008,15 +14114,11 @@ async function saveTrade(){
     var _xdtCheck=getDT('f-xtime-date','f-xtime-time');
     if(_edtCheck&&_xdtCheck&&_xdtCheck<=_edtCheck){toast('Exit time must be after entry time','err');switchTab(0,null);return;}
   }
-  // Tab 2 (Analysis) — mandatory: setup notes, led-to-trade, plan if/then
+  // Tab 2 (Analysis) — mandatory: setup notes, led-to-trade
   var setupNotes=document.getElementById('setup-notes').value.trim();
   if(!setupNotes){toast('Setup description is required (Analysis section)','err');switchTab(2,null);return;}
   var ledToTrade=document.getElementById('led-to-trade').value.trim();
   if(!_getLedChipsForSave().length&&!_ledTextMeaningful(ledToTrade)){toast('"What led to the trade" is required — pick at least one chip or add details (Analysis section)','err');switchTab(2,null);return;}
-  var planIf=document.getElementById('plan-if').value.trim();
-  if(!planIf){toast('Trade plan "if" is required (Analysis section)','err');switchTab(2,null);return;}
-  var planIfThen=document.getElementById('plan-if-then').value.trim();
-  if(!planIfThen){toast('Trade plan "then" is required (Analysis section)','err');switchTab(2,null);return;}
   var biasIsSet=Object.keys(biasState.narrative||{}).some(function(tf){return biasState.narrative[tf]&&biasState.narrative[tf]!=='neutral';});
   if(!biasIsSet){toast('Narrative bias is required — set at least one TF (Analysis section)','err');switchTab(2,null);return;}
   // Tab 3 (Reflection) — before/after-entry emotions are always required (you already know
@@ -14244,10 +14346,11 @@ async function clearForm(skipCancelEdit){
     'plan-if-then','plan-elseif-then','tp-rr-a'];
   textIds.forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   // Restore pre-filled defaults for analysis/reflection textareas
-  var prefilledDefaults={'setup-notes':'1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info: ','led-to-trade':'1. ','issues-notes':'1. ','post-analysis':'1. ','f-news':'1. ',
+  var prefilledDefaults={'setup-notes':_setupTpl,'led-to-trade':'1. ','issues-notes':'1. ','post-analysis':'1. ','f-news':'',
     'emo-before':'','emo-after':'','emo-complete':'','l-mistakes':'1. ','l-lessons':'1. ','l-good':'1. ',
-    'plan-if':'<price provides a confirmation>','plan-elseif':'<the price breaks the zone>'};
+    'plan-if':'','plan-elseif':''};
   Object.keys(prefilledDefaults).forEach(function(id){var el=document.getElementById(id);if(el)el.value=prefilledDefaults[id];});
+  _syncLegacySections();
   document.getElementById('f-acct').value='5000'; // will be overwritten by onSessionChange after populateSessionSelects
   _setAcctTotalDisplay(5000); // ditto
   document.getElementById('f-riskpct').value='1';
@@ -14421,6 +14524,7 @@ async function editTrade(id){
   if(_hasPostJournalContent)_autoExpandAnalysisSection('post-analysis');
   if(trade.news&&trade.news!=='1. ')_autoExpandAnalysisSection('f-news');
   s('plan-if',trade.planIf);s('plan-if-then',trade.planIfThen);s('plan-elseif',trade.planElseIf);s('plan-elseif-then',trade.planElseIfThen);
+  _syncLegacySections();
   s('emo-before',trade.emoBefore);s('emo-after',trade.emoAfter);s('emo-complete',trade.emoComplete);
   ['before','after','complete'].forEach(renderEmotionGroupFromValue);
   s('l-mistakes',trade.mistakes);s('l-lessons',trade.lessons);s('l-good',trade.good);
@@ -15975,16 +16079,29 @@ function syncHistTopScrollbar(){
   if(!wrap||!top||!inner)return;
   if(!wrap._histScrollWired){
     wrap._histScrollWired=true;
-    var syncing=false;
-    wrap.addEventListener('scroll',function(){if(syncing)return;syncing=true;top.scrollLeft=wrap.scrollLeft;syncing=false;});
-    top.addEventListener('scroll',function(){if(syncing)return;syncing=true;wrap.scrollLeft=top.scrollLeft;syncing=false;});
+    // Scroll events fire asynchronously, so a plain boolean reset right after assigning scrollLeft
+    // never blocks the echo event from the other element. That echo wrote a stale value back into the
+    // table mid-flick (touch momentum) and made it jitter. Instead, whichever strip the user is
+    // actually scrolling "owns" the sync until it goes quiet, and writes only happen if values differ.
+    var owner=null,ownerTimer=0;
+    function drive(src,dst){
+      return function(){
+        if(owner&&owner!==src)return;
+        owner=src;
+        if(Math.abs(dst.scrollLeft-src.scrollLeft)>0.5)dst.scrollLeft=src.scrollLeft;
+        clearTimeout(ownerTimer);
+        ownerTimer=setTimeout(function(){owner=null;},150);
+      };
+    }
+    wrap.addEventListener('scroll',drive(wrap,top),{passive:true});
+    top.addEventListener('scroll',drive(top,wrap),{passive:true});
     window.addEventListener('resize',function(){syncHistTopScrollbar();});
   }
   var table=wrap.querySelector('table');
   if(!table){top.style.display='none';return;}
   inner.style.width=wrap.scrollWidth+'px';
   top.style.display=(wrap.scrollWidth>wrap.clientWidth+1)?'block':'none';
-  top.scrollLeft=wrap.scrollLeft;
+  if(Math.abs(top.scrollLeft-wrap.scrollLeft)>0.5)top.scrollLeft=wrap.scrollLeft;
 }
 // ── History table: manual column resizing ───────────────────────────
 // Widths are keyed by column `key` (stable across reorders/hide-show) and persisted
@@ -19712,7 +19829,7 @@ async function refreshUI(){
   // renderHistory()/renderDashboard() below score every trade's setup rating straight from
   // these in-memory caches (see computeSetupScoreInfo), not from a fresh read.
   await Promise.all([loadSetupRatingsCache(),loadClAllItemsCache()]);
-  await Promise.all([renderDashboard(),updateSidebarStats(),populateSessionSelects(),renderHistory(),populatePairSelect(),populateStrategySelect(),populateErrorTypeSelect(),populateEmotionPills(),loadShortcutsConfig(),loadBreakSettings(),loadLedChips(),loadTrackerSettings().then(renderTracker)]);
+  await Promise.all([renderDashboard(),updateSidebarStats(),populateSessionSelects(),renderHistory(),populatePairSelect(),populateStrategySelect(),populateErrorTypeSelect(),populateEmotionPills(),loadShortcutsConfig(),loadBreakSettings(),loadSetupTemplate(),loadLedChips(),loadTrackerSettings().then(renderTracker)]);
   // Watchlists live in the same generic 'settings' store as everything else refreshUI()
   // covers, so a pull/restore/merge that changed them needs the page re-rendered too if open.
   if(_currentPage==='watchlist'&&typeof wlInit==='function')wlInit();
@@ -20574,7 +20691,7 @@ if(!window._tjKeydownListenerRegistered){
     closeDetail();return;
   }
   if(document.getElementById('retro-view-overlay').classList.contains('open')){closeRetroView();return;}
-  var modalIds=['theme-modal','col-manager-modal','session-modal','strategy-modal','asset-modal','shortcuts-modal','break-modal','tracker-session-modal'];
+  var modalIds=['theme-modal','col-manager-modal','session-modal','strategy-modal','asset-modal','shortcuts-modal','break-modal','tracker-session-modal','setup-tpl-modal'];
   for(var i=0;i<modalIds.length;i++){
     var m=document.getElementById(modalIds[i]);
     if(m&&m.classList.contains('open')){
@@ -20930,6 +21047,7 @@ openDB().then(async function(){
   await populateEmotionPills();
   await loadShortcutsConfig();
   await loadBreakSettings();
+  await loadSetupTemplate();
   await loadTrackerSettings();
   await renderTracker();
   await populateSessionSelects();
@@ -23184,6 +23302,7 @@ function restoreLogFormSnapshot(snap){
   }
   if(snap._partialTPs){ _partialTPs=JSON.parse(JSON.stringify(snap._partialTPs)); renderPartialTPs(); }
   if(snap._ledChips){ _ledChipSel=snap._ledChips.sel||{}; _ledChipOrphans=snap._ledChips.orphans||[]; renderLedChips(); }
+  _syncLegacySections();
   if(typeof recalc==='function')recalc();
 }
 // Fully reset the Position Size Calculator to its default state (called on page nav / after leaving the guided flow)
@@ -27894,8 +28013,9 @@ function aiComputeMetrics(trades,sessions){
   // Plan quality (setup notes + trade plan fields filled)
   var planFields=['setupNotes','ledToTrade','tpCriteria','planIf','planIfThen'];
   var planScores=taken.map(function(t){
-    var filled=planFields.filter(function(f){return t[f]&&t[f].trim()&&t[f].trim()!=='1. '&&t[f].trim()!=='1. Trading within a '&&t[f].trim()!=='1. Range: \n2. Idea: \n3. TP: \n4. Other info:'&&t[f].trim()!=='1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info:';}).length;
-    return filled/planFields.length;
+    var use=(t.planIf||t.planIfThen)?planFields:planFields.slice(0,3);
+    var filled=use.filter(function(f){return t[f]&&t[f].trim()&&t[f].trim()!=='1. '&&t[f].trim()!=='1. Trading within a '&&t[f].trim()!=='1. Range: \n2. Idea: \n3. TP: \n4. Other info:'&&t[f].trim()!=='1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info:'&&t[f].trim()!==SETUP_TPL_DEFAULT.trim()&&t[f].trim()!==String(_setupTpl).trim();}).length;
+    return filled/use.length;
   });
   var avgPlan=planScores.reduce(function(a,v){return a+v;},0)/planScores.length;
   // Best/worst strategy
