@@ -1867,6 +1867,22 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
 @media(prefers-reduced-motion:reduce){
   html.sb-anim .sidebar,.sb-toggle,.sb-toggle svg,.sb-tip{transition:none!important}
 }
+/* ══════════════════════════════════════════════════════════════
+   History table — lighter touch scrolling on phones/tablets.
+   Performance only: no markup, data, layout or behaviour changes.
+   The default History table is ~24 columns x 100 rows (~2,400 cells and ~500 icon buttons) and every
+   cell, row and button carried a colour/transform transition. That is a lot of extra style work while
+   a finger is flicking the page. Hover / press colours still apply on touch devices — just instantly.
+   Mouse/desktop is untouched (the media query only matches phones and coarse-pointer touch screens).
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width:600px),(hover:none) and (pointer:coarse){
+  #history-table-wrap table.data tbody tr,
+  #history-table-wrap table.data td,
+  #history-table-wrap table.data th,
+  #history-table-wrap .btn,
+  #history-table-wrap .star-toggle-btn,
+  #history-table-wrap .reviewed-toggle-btn{transition:none}
+}
 </style>
 <script>/* Collapsible sidebar: apply the saved state before first paint so the page never flashes the wrong width */try{if(localStorage.getItem('tj-sidebar-collapsed')==='1')document.documentElement.classList.add('sb-collapsed');}catch(e){}</script>
 <script>
@@ -14605,7 +14621,11 @@ var HIST_PAGE_SIZE=(function(){
   try{saved=localStorage.getItem('tj-hist-page-size');}catch(e){}
   if(saved==='all')return Infinity;
   var n=parseInt(saved);
-  return(n&&HIST_PAGE_SIZE_OPTIONS.indexOf(n)!==-1)?n:100; // default 100 if unset/invalid
+  if(n&&HIST_PAGE_SIZE_OPTIONS.indexOf(n)!==-1)return n; // a size the user picked is always respected
+  // Nothing saved: ~100 rows x ~24 columns is a lot for a phone to scroll smoothly, so phones start at 50.
+  // Changing the "rows per page" selector in the pager still saves and wins, exactly as before.
+  try{if(window.matchMedia&&window.matchMedia('(max-width:600px)').matches)return 50;}catch(e){}
+  return 100; // default 100 if unset/invalid (desktop / tablets)
 })();
 // ── Remember scroll position when editing a trade from History ──
 // editTrade() records where History was scrolled; when the user returns to History (after
