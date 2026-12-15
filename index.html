@@ -18199,6 +18199,17 @@ async function _trdBuildNetMap(trades){
   }
   _trdNetMap=m;return m;
 }
+// Net-of-fees copies of trades (plDollar = gross - estimated fees) so the per-category charts/tables
+// agree with the Overview tab and the Dashboard's Total P/L. Originals are left untouched.
+async function _trdNetCopies(arr){
+  var out=[];
+  for(var i=0;i<arr.length;i++){
+    var t=arr[i],fee=0;
+    try{var fr=await computeTradeFeesAsync(t);fee=(fr&&fr.total)?fr.total:0;}catch(e){fee=0;}
+    var c=Object.assign({},t);c.plDollar=(parseFloat(t.plDollar)||0)-fee;out.push(c);
+  }
+  return out;
+}
 function _ovMoney(v,signed){
   if(v==null||isNaN(v))return'—';
   return(v<0?'-':(signed&&v>0?'+':''))+_viewSym+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -18473,22 +18484,23 @@ async function _renderTradeAnalyticsImpl(){
   });
   trades=enrichSkippedPL(trades);
   setViewSym(trades);
-  _renderQualityAnalytics(trades);
+  var tradesNet=await _trdNetCopies(trades); // P/L charts & tables below are net of fees (same as Overview)
+  _renderQualityAnalytics(tradesNet);
   _renderVolumeAnalytics(trades);
-  _renderOutcomeAnalytics(trades);
-  _renderRMultipleAnalytics(trades);
-  _renderTargetEfficiencyAnalytics(trades);
-  _renderRiskSizeAnalytics(trades);
-  _renderStreakAnalytics(trades);
-  _renderChecklistAnalytics(trades);
-  _renderChecklistItemBreakdown(trades);
-  _renderDirectionAnalytics(trades);
-  _renderTimeAnalytics(trades);
-  _renderMarketSessionAnalytics(trades);
-  _renderHoldTimeAnalytics(trades);
-  _renderDowAnalytics(trades);
-  _renderCategoryAnalytics(trades,'assetType','Uncategorized','dash-assettype-stats','chart-assettype-wr','chart-assettype-pl','dash-assettype-table','assetTypeWR','assetTypePL','Asset type',false);
-  _renderCategoryAnalytics(trades,'ltf','No LTF logged','dash-ltf-stats','chart-ltf-wr','chart-ltf-pl','dash-ltf-table','ltfWR','ltfPL','LTF entry',false);
+  _renderOutcomeAnalytics(tradesNet);
+  _renderRMultipleAnalytics(tradesNet);
+  _renderTargetEfficiencyAnalytics(tradesNet);
+  _renderRiskSizeAnalytics(tradesNet);
+  _renderStreakAnalytics(tradesNet);
+  _renderChecklistAnalytics(tradesNet);
+  _renderChecklistItemBreakdown(tradesNet);
+  _renderDirectionAnalytics(tradesNet);
+  _renderTimeAnalytics(tradesNet);
+  _renderMarketSessionAnalytics(tradesNet);
+  _renderHoldTimeAnalytics(tradesNet);
+  _renderDowAnalytics(tradesNet);
+  _renderCategoryAnalytics(tradesNet,'assetType','Uncategorized','dash-assettype-stats','chart-assettype-wr','chart-assettype-pl','dash-assettype-table','assetTypeWR','assetTypePL','Asset type',false);
+  _renderCategoryAnalytics(tradesNet,'ltf','No LTF logged','dash-ltf-stats','chart-ltf-wr','chart-ltf-pl','dash-ltf-table','ltfWR','ltfPL','LTF entry',false);
   // Pairs tab compares pairs against each other, so it deliberately re-derives its own
   // trade set from allTrades applying every filter EXCEPT the Asset/Pair one above.
   var tradesAllPairs=allTrades.filter(function(t){
@@ -18506,7 +18518,7 @@ async function _renderTradeAnalyticsImpl(){
     return true;
   });
   tradesAllPairs=enrichSkippedPL(tradesAllPairs);
-  _renderPairAnalytics(tradesAllPairs);
+  _renderPairAnalytics(await _trdNetCopies(tradesAllPairs));
   // Overview / tilt / exit-type tables (net of fees). Isolated so a failure here can never break the sections above.
   try{
     var _nm=await _trdBuildNetMap(trades);
@@ -21602,9 +21614,11 @@ async function runMonteCarlo(){
   if(tfEl)tfEl.textContent=tfLabel;
   // ── Compute max consecutive wins/losses from historical pool ──
   var maxConsecWins=0,maxConsecLosses=0,curW=0,curL=0;
-  pool.forEach(function(t){
+  // Chronological (close-time) order; only closed trades with a result count; breakeven breaks a streak.
+  pool.filter(function(t){return t.winLoss===1||t.winLoss===0||t.winLoss===0.5;}).slice().sort(tradeCloseSort).forEach(function(t){
     if(t.winLoss===1){curW++;curL=0;if(curW>maxConsecWins)maxConsecWins=curW;}
-    else{curL++;curW=0;if(curL>maxConsecLosses)maxConsecLosses=curL;}
+    else if(t.winLoss===0){curL++;curW=0;if(curL>maxConsecLosses)maxConsecLosses=curL;}
+    else{curW=0;curL=0;}
   });
   // ── Median final equity stats ────────────────────────────────
   var medianReturn=(medianFinal-startingEquity)/startingEquity*100;
@@ -28361,7 +28375,7 @@ function aiComputeMetrics(trades,sessions){
   });
   // Consecutive losses (max drawdown streak)
   var maxConsecLoss=0,curConsecLoss=0;
-  taken.forEach(function(t){
+  taken.slice().sort(tradeCloseSort).forEach(function(t){
     if(t.winLoss===0){curConsecLoss++;maxConsecLoss=Math.max(maxConsecLoss,curConsecLoss);}
     else{curConsecLoss=0;}
   });
