@@ -11227,6 +11227,8 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
   var strategies=await getStrategies();
   var checklistTemplate=await getChecklist();
   var userAssets=await getAssets();
+  // Quote-currency -> account-currency conversion, same helper real trades use (USD/JPY, USD/CHF, USD/CAD...)
+  var _demoCtx={ccy:demoCcy==='CAD'?'CAD':'USD',rate:demoCcy==='CAD'?(acctFxRate()||1.4):1};
   // Helper: build a realistic checklist state from the user's checklist template
   // Winning trades check most items; losing trades miss 1-2
   function makeDemoChecklist(isWin){
@@ -11355,11 +11357,11 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
     // Quantity based on user-specified risk %
     var acct=currentEquity;
     var riskDollar=acct*(riskPct/100);
-    var qty=parseFloat((riskDollar/slDist).toFixed(pdata.decimals<3?4:pdata.decimals));
+    var qty=parseFloat((riskDollar*quoteConvFactor(pair,entry,_demoCtx)/slDist).toFixed(pdata.decimals<3?4:pdata.decimals));
     if(qty<=0)qty=0.01;
     // P/L
     var priceDiff=isLong?(exitPrice-entry):(entry-exitPrice);
-    var plDollar=parseFloat((priceDiff*qty).toFixed(2));
+    var plDollar=parseFloat((priceDiff*qty/quoteConvFactor(pair,entry,_demoCtx)).toFixed(2));
     var plPct=parseFloat(((plDollar/acct)*100).toFixed(4));
     // Trade style: 40% multi-day, 60% intraday
     var isMultiDay=Math.random()<0.40;
@@ -11548,7 +11550,7 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
     // Qty based on user-specified risk % (mirrors taken trade logic)
     var sAcct=currentEquity;
     var sRiskDollar=sAcct*(riskPct/100);
-    var sQty=parseFloat((sRiskDollar/sSlDist).toFixed(sPdata.decimals<3?4:sPdata.decimals));
+    var sQty=parseFloat((sRiskDollar*quoteConvFactor(sPair,sEntry,_demoCtx)/sSlDist).toFixed(sPdata.decimals<3?4:sPdata.decimals));
     if(sQty<=0)sQty=0.01;
     // Entry time — spread across the same window as taken trades
     var sDurMode=(durationOpts&&durationOpts.mode)||'days';
@@ -11581,7 +11583,7 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
     var sError=randChoice(errors);
     // Hypothetical P/L — what would have happened if taken
     var sPriceDiff=sIsLong?(sHypExit-sEntry):(sEntry-sHypExit);
-    var sPlDollar=parseFloat((sPriceDiff*sQty).toFixed(2));
+    var sPlDollar=parseFloat((sPriceDiff*sQty/quoteConvFactor(sPair,sEntry,_demoCtx)).toFixed(2));
     var sPlPct=parseFloat(((sPlDollar/sAcct)*100).toFixed(4));
     var sSlDist=Math.abs(sEntry-sSl);
     var sActualRR=sSlDist?parseFloat((sPriceDiff/sSlDist).toFixed(3)):null;
