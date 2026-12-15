@@ -16138,7 +16138,7 @@ function _dashRenderStreaksMini(trades){
       worstEl=document.getElementById('dash-streak-worst');
   if(!curEl||!bestEl||!worstEl)return;
   var seq=trades.filter(function(t){return t.winLoss===1||t.winLoss===0||t.winLoss===0.5;})
-    .slice().sort(function(a,b){return new Date(a.entryTime||a.savedAt)-new Date(b.entryTime||b.savedAt);});
+    .slice().sort(tradeCloseSort); // streaks follow the order trades CLOSED (results are realized at close)
   var winStreaks=[],lossStreaks=[],curType=null,curLen=0;
   seq.forEach(function(t){
     if(t.winLoss===1){ if(curType==='W'){curLen++;}else{if(curType==='L')lossStreaks.push(curLen);curType='W';curLen=1;} }
@@ -18898,7 +18898,7 @@ async function _renderEdgeAnalyzerImpl(){
     return true;
   });
   trades=enrichSkippedPL(trades);
-  trades=trades.slice().sort(function(a,b){return new Date(a.entryTime||a.savedAt||0)-new Date(b.entryTime||b.savedAt||0);});
+  trades=trades.slice().sort(tradeCloseSort); // R curve / rolling expectancy in the order trades closed
   var filterSig=[sesF,pairF,dirF,errF,skipF,demoOn?'demo':'live','lr:'+_loggedRange.from+'~'+_loggedRange.to].join('|');
   _renderEdgeFilterViewNote(_edgeTrackFilterView(filterSig));
   var grossStats=computeEdgeStats(trades);
@@ -19454,7 +19454,7 @@ function _renderStreakAnalytics(trades){
   var c=chartColors(true);
   var seq=trades.filter(function(t){return t.winLoss===1||t.winLoss===0||t.winLoss===0.5;})
     .slice()
-    .sort(function(a,b){return new Date(a.entryTime||a.savedAt)-new Date(b.entryTime||b.savedAt);});
+    .sort(tradeCloseSort); // streaks follow the order trades CLOSED (results are realized at close)
   var winStreaks=[],lossStreaks=[];
   var curType=null,curLen=0;
   seq.forEach(function(t){
@@ -35876,7 +35876,7 @@ function rvStatsHtml(trades,fees,sessMap){
   var best=rated[0],worst=rated[rated.length-1];
   var durT=trades.filter(function(t){return t.durationMin!=null&&t.durationMin>0;}),avgDur=durT.length?rvSum(durT,function(t){return t.durationMin;})/durT.length:null;
   var durTxt='—';if(avgDur!=null)durTxt=avgDur<60?Math.round(avgDur)+'m':avgDur<1440?Math.floor(avgDur/60)+'h '+Math.round(avgDur%60)+'m':Math.floor(avgDur/1440)+'d '+Math.round((avgDur%1440)/60)+'h';
-  var streak=0,maxS=0;trades.slice().sort(function(a,b){return new Date(a.entryTime||0)-new Date(b.entryTime||0);}).forEach(function(t){if(t.winLoss===0){streak++;if(streak>maxS)maxS=streak;}else if(t.winLoss===1)streak=0;});
+  var streak=0,maxS=0;trades.slice().sort(tradeCloseSort).forEach(function(t){if(t.winLoss===0){streak++;if(streak>maxS)maxS=streak;}else if(t.winLoss===1)streak=0;});
   var totalFee=fee.USD+fee.CAD;
   // $ amount with the % of starting equity in brackets, one line per currency
   var plPct=function(o,colour){return ccys.map(function(c){var v=o[c],pc=base[c]>0?v/base[c]*100:0;
