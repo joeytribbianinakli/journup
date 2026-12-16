@@ -26417,7 +26417,9 @@ async function ghFindLatestTradeBackup(cfg){
     var files=(treeData.tree||[])
       .filter(function(f){
         // Only trade snapshots — config_backup.json is restored separately
-        return f.type==='blob'&&f.path.endsWith('.json')&&
+        // Must carry a timestamp in its file name: the single-file backups (watchlist/notes/reviews/fx/alerts/config)
+        // live in bkp/ too and are NOT trade snapshots — picking one as "latest" would wipe your trades on restore.
+        return f.type==='blob'&&f.path.endsWith('.json')&&/\d{4}-\d{2}-\d{2}T\d{2}/.test(f.path.split('/').pop())&&
                (f.path.startsWith('bkp/trades/')||
                 (f.path.startsWith('bkp/')&&!f.path.match(/^bkp\/(config_backup|strategies|checklist|assets)\b/)));
       })
@@ -26454,6 +26456,8 @@ async function ghRestoreLatestBackup(){
         var rawContent=await ghFetchFileContent(cfg,latest.path);
         if(!rawContent){toast('Failed to fetch or decode backup file','err');return;}
         var data=JSON.parse(rawContent);
+        // Safety: only a real trade backup may replace your data (checked BEFORE anything is cleared)
+        if(!(Array.isArray(data)||(data&&Array.isArray(data.trades)))){toast('That file is not a trade backup — nothing was changed','err');return;}
         // Clear existing data first, then import
         await dbClear('trades');await dbClear('images');await dbClear('sessions');
         var importedTrades=Array.isArray(data)?data:(data.trades||[]);
@@ -26565,6 +26569,7 @@ async function ghRestoreSnapshot(downloadUrl,filePath){
         var rawContent=await ghFetchFileContent(cfg,filePath);
         if(!rawContent){toast('Failed to fetch or decode backup file','err');return;}
         var data=JSON.parse(rawContent);
+        if(!(Array.isArray(data)||(data&&Array.isArray(data.trades)))){toast('That file is not a trade backup — nothing was changed','err');return;}
         await dbClear('trades');await dbClear('images');await dbClear('sessions');
         var importedTrades=Array.isArray(data)?data:(data.trades||[]);
         for(var t of importedTrades){recomputeTradeFields(t);await dbPut('trades',t);}
@@ -28579,7 +28584,8 @@ async function runAiAnalysis(){
       return;
     }
     var sessionInfo=sesF?allSessions.find(function(s){return s.id===sesF;}):null;
-    var metrics=aiComputeMetrics(trades,allSessions);
+    // P/L in the AI report is net of fees, like the Dashboard/Analytics (originals untouched)
+    var metrics=aiComputeMetrics(await _trdNetCopies(trades),allSessions);
     if(!metrics){
       container.innerHTML='<div class="ai-error-box">No trades found to analyze with the current filters. Log some trades first.</div>';
       if(btn){btn.disabled=false;btn.style.display='';}
@@ -32780,13 +32786,19 @@ async function paCheckAll() {
         var hit = (a.dir === 'above' && price >= a.target) || (a.dir === 'below' && price <= a.target);
         if (!hit) continue;
         var idx = alerts.findIndex(function(x) { return x.id === a.id; });
+        // Send first, record after. A network error while notifying must neither lose the alert (every configured
+        // channel failed -> leave it unfired and retry on the next poll) nor cause duplicates (one channel already
+        // delivered -> still record it as fired instead of aborting the whole pass and re-sending next time).
+        var tgOn = !!(cfg.telegramToken && cfg.telegramChatId), dcOn = !!cfg.discordWebhook;
+        var tgMsgId = null, tgErr = false, dcErr = false;
+        try { tgMsgId = await sendTelegram(buildMessage(a, price, cfg, result.provider), cfg); } catch (e) { tgErr = true; }
+        try { if (dcOn) await sendDiscord(buildDiscordEmbed(a, price, cfg, result.provider), cfg.discordWebhook); } catch (e) { dcErr = true; }
+        if ((tgOn || dcOn) && (!tgOn || tgErr) && (!dcOn || dcErr)) continue;
         if (idx !== -1) { alerts[idx].fired = true; alerts[idx].firedAt = Date.now(); alerts[idx].firedPrice = price; }
         fireUpdates[a.id] = { fired: true, firedAt: Date.now(), firedPrice: price };
         changed = true;
-        var tgMsgId = await sendTelegram(buildMessage(a, price, cfg, result.provider), cfg);
         if (tgMsgId && idx !== -1) alerts[idx].tgMessageId = tgMsgId;
         if (tgMsgId) fireUpdates[a.id].tgMessageId = tgMsgId;
-        if (cfg.discordWebhook) await sendDiscord(buildDiscordEmbed(a, price, cfg, result.provider), cfg.discordWebhook);
         logEntries.push({ id: a.id, symbol: a.symbol, dir: a.dir, target: a.target, price: price, note: a.note || '', firedAt: Date.now() });
       }
     }));
