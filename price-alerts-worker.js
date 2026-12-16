@@ -302,13 +302,19 @@ async function paCheckAll() {
         var hit = (a.dir === 'above' && price >= a.target) || (a.dir === 'below' && price <= a.target);
         if (!hit) continue;
         var idx = alerts.findIndex(function(x) { return x.id === a.id; });
+        // Send first, record after. A network error while notifying must neither lose the alert (every configured
+        // channel failed -> leave it unfired and retry on the next poll) nor cause duplicates (one channel already
+        // delivered -> still record it as fired instead of aborting the whole pass and re-sending next time).
+        var tgOn = !!(cfg.telegramToken && cfg.telegramChatId), dcOn = !!cfg.discordWebhook;
+        var tgMsgId = null, tgErr = false, dcErr = false;
+        try { tgMsgId = await sendTelegram(buildMessage(a, price, cfg, result.provider), cfg); } catch (e) { tgErr = true; }
+        try { if (dcOn) await sendDiscord(buildDiscordEmbed(a, price, cfg, result.provider), cfg.discordWebhook); } catch (e) { dcErr = true; }
+        if ((tgOn || dcOn) && (!tgOn || tgErr) && (!dcOn || dcErr)) continue;
         if (idx !== -1) { alerts[idx].fired = true; alerts[idx].firedAt = Date.now(); alerts[idx].firedPrice = price; }
         fireUpdates[a.id] = { fired: true, firedAt: Date.now(), firedPrice: price };
         changed = true;
-        var tgMsgId = await sendTelegram(buildMessage(a, price, cfg, result.provider), cfg);
         if (tgMsgId && idx !== -1) alerts[idx].tgMessageId = tgMsgId;
         if (tgMsgId) fireUpdates[a.id].tgMessageId = tgMsgId;
-        if (cfg.discordWebhook) await sendDiscord(buildDiscordEmbed(a, price, cfg, result.provider), cfg.discordWebhook);
         logEntries.push({ id: a.id, symbol: a.symbol, dir: a.dir, target: a.target, price: price, note: a.note || '', firedAt: Date.now() });
       }
     }));
