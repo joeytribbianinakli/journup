@@ -3949,6 +3949,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               Filters
             </button>
             <span id="hist-filter-summary" style="font-size:11px;font-weight:500;color:var(--text3);padding-left:8px;border-left:1px solid var(--border)"></span>
+            <button class="btn btn-ghost btn-sm" id="hist-edit-session-btn" style="display:none" onclick="event.stopPropagation();histEditSelectedSession()" title="Open this session's settings">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              Edit session
+            </button>
           </div>
           <div style="display:flex;gap:6px;align-items:center">
             <input type="text" id="flt-search" placeholder="Search pair, notes, lessons…" oninput="_debouncedRenderHistory()" onclick="event.stopPropagation()" style="font-size:12px;padding:6px 10px;width:180px">
@@ -15217,6 +15221,18 @@ function guardedRender(name, fn) {
     }
   });
 }
+// History -> "Edit session": shown only while a specific session is selected in the History session filter.
+function histEditSelectedSession(){
+  var sel=document.getElementById('flt-session');
+  if(sel&&sel.value)editSessionById(sel.value);
+}
+function updateHistEditSessionBtn(){
+  var sel=document.getElementById('flt-session'),btn=document.getElementById('hist-edit-session-btn');
+  if(!btn)return;
+  var has=!!(sel&&sel.value);
+  btn.style.display=has?'':'none';
+  if(has){var o=sel.options[sel.selectedIndex];btn.title='Open settings for '+(o?o.text:'this session');}
+}
 function renderHistory()       { guardedRender('renderHistory',       _renderHistoryImpl); }
 var _debouncedRenderHistory = debounce(renderHistory, 250);
 // ── History search ──
@@ -16224,6 +16240,7 @@ function updateSidebarStats()  { guardedRender('updateSidebarStats',  _updateSid
 // render-generation token so a slow fill from a stale render can't clobber a
 // newer one. Always call via renderHistory(), never directly — see guardedRender.
 async function _renderHistoryImpl(){
+  updateHistEditSessionBtn(); // keep the "Edit session" button in step with the session filter on every render
   var trades=await dbGetAllCached('trades');
   var sessions=await dbGetAllCached('sessions');
   var sessMap={};sessions.forEach(function(s){sessMap[s.id]=s;});
@@ -21419,6 +21436,16 @@ openDB().then(async function(){
   await loadSetupRatingsCache();
   await loadClAllItemsCache();
   await renderChecklist();
+  // One-time refresh (fee model v2): forex pairs priced below 1.00 (AUD/USD, NZD/USD, USD/CHF) used to get a spread fee 100x
+  // too small. Stored per-trade balance/% and session equity include fees, so recompute them once. Idempotent: rebalanceSession
+  // only rewrites trades whose values actually change, and the marker keeps it from running again.
+  try{
+    if((await getSetting('feeModelVersion'))!==2){
+      var _fmSess=await dbGetAll('sessions');
+      if(_fmSess.length)await rebalanceSession(_fmSess.map(function(x){return x.id;}));
+      await setSetting('feeModelVersion',2);
+    }
+  }catch(e){console.warn('Fee model refresh:',e.message);}
   generateTradeNum().then(function(n){var el=document.getElementById('f-num');if(el)el.value=n;});
   renderDashboard();updateSidebarStats();
   // Add missing hidden IDs for analysis opt groups
@@ -21790,6 +21817,9 @@ function calcTradeFees(assetFees, qty, entry, durationMin, pair, direction, opts
   var fees = assetFees;
   // Detect pip size from entry price
   var pipSize = entry >= 100 ? 0.01 : entry >= 10 ? 0.001 : entry >= 1 ? 0.0001 : 0.000001;
+  // Forex pairs priced below 1.00 (AUD/USD, NZD/USD, USD/CHF ...) still use the standard 0.0001 pip; the price-based
+  // guess above would make their spread fee 100x too small. Only genuine currency pairs are affected.
+  if(entry < 1 && typeof pair === 'string' && /^(USD|EUR|GBP|AUD|NZD|CAD|CHF|SEK|NOK|DKK|SGD|HKD|PLN|CZK|HUF|MXN|ZAR|TRY)\/(USD|EUR|GBP|AUD|NZD|CAD|CHF|SEK|NOK|DKK|SGD|HKD|PLN|CZK|HUF|MXN|ZAR|TRY)$/.test(pair)) pipSize = 0.0001;
   // Price-based fee components (spread in pips/pts/%, commission in % notional) are derived
   // from entry price × qty — same as raw P/L, that comes out denominated in the QUOTE currency
   // for "XXX/YYY" pairs where YYY isn't USD (USD/JPY, USD/CHF, USD/CAD, ...). Divide through by
@@ -22273,6 +22303,9 @@ async function addPair(){
 async function saveAssets(){
   _invalidateAssetFeesCache();
   if(_assetsDraft!==null){
+    // Remember the fee settings as they were stored, to detect a real change below.
+    var _feeSigBefore=null;
+    try{_feeSigBefore=JSON.stringify((await getAssets()).map(function(a){return[a.name,a.fees];}));}catch(e){}
     // Detect real renames (by each type's remembered saved name, NOT by list position, so deleting
     // one type and adding another can never relabel the trades of the types in between).
     var draftAssets=_assetsDraft;
@@ -22288,6 +22321,15 @@ async function saveAssets(){
     }
     draftAssets.forEach(function(a){delete a._origName;});
     await saveAssetsData(draftAssets);
+    // Stored per-trade balance/% and session equity include estimated fees. If the fee settings changed, refresh them now
+    // (same idempotent routine used on every trade save) instead of leaving them stale until a trade is next edited.
+    try{
+      var _feeSigAfter=JSON.stringify(draftAssets.map(function(a){return[a.name,a.fees];}));
+      if(_feeSigBefore!==null&&_feeSigBefore!==_feeSigAfter){
+        var _feeSess=await dbGetAll('sessions');
+        if(_feeSess.length)await rebalanceSession(_feeSess.map(function(x){return x.id;}));
+      }
+    }catch(e){console.warn('Fee refresh after asset save:',e.message);}
     _assetsDraft=null;
   }
   await populatePairSelect();
