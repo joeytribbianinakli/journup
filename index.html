@@ -1920,6 +1920,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
   #history-table-wrap .reviewed-toggle-btn{transition:none}
 }
 .disc-empty{font-size:12px;color:var(--text3);padding:34px 8px;text-align:center;line-height:1.6}
+.trd-tab-panel table.data thead th{cursor:pointer;user-select:none;white-space:nowrap}
+.trd-tab-panel table.data thead th:hover{color:var(--text)}
+.viz-sort-ind{margin-left:5px;font-size:9px;color:var(--accent)}
+.viz-bars-ctl{display:inline-flex;align-items:center;margin-left:auto}
+.viz-bars-ctl input{width:auto;margin:0;cursor:pointer}
 </style>
 <script>/* Collapsible sidebar: apply the saved state before first paint so the page never flashes the wrong width */try{if(localStorage.getItem('tj-sidebar-collapsed')==='1')document.documentElement.classList.add('sb-collapsed');}catch(e){}</script>
 <script>
@@ -15600,6 +15605,109 @@ function _enhanceCatChart(config){
     });
   }
 }
+// ── Analytics tables: click any column header to sort; optional row bars (off by default) ──────────
+var _vizRowBars=false;try{_vizRowBars=localStorage.getItem('tj-row-bars')==='1';}catch(e){}
+function _vizParseNum(t){
+  var s=String(t).replace(/,/g,'').trim(),m=/^([+\-\u2212])?[^\d.+\-\u2212]*(\d+(?:\.\d+)?)/.exec(s);
+  if(!m)return null;var v=parseFloat(m[2]);return(m[1]==='-'||m[1]==='\u2212')?-v:v;
+}
+function setVizRowBars(on){
+  _vizRowBars=!!on;try{localStorage.setItem('tj-row-bars',_vizRowBars?'1':'0');}catch(e){}
+  _vizTableBars();
+}
+function _vizTableBars(){
+  var G='52,199,120',R='224,82,82';
+  Array.prototype.forEach.call(document.querySelectorAll('.trd-tab-panel'),function(panel){
+    var tables=panel.querySelectorAll('table.data');
+    var oldCtl=panel.querySelector(':scope > .viz-bars-ctl');if(oldCtl)oldCtl.parentNode.removeChild(oldCtl);
+    // one small toggle in each table card's header, right next to the table it affects
+    Array.prototype.forEach.call(tables,function(tb){
+      var card=tb.closest('.card'),hd=card&&card.querySelector(':scope > .card-header');
+      if(hd){
+        if(!hd.querySelector('.viz-bars-ctl')){
+          var l=document.createElement('div');l.className='viz-bars-ctl';l.title='Show or hide the coloured bars behind the numbers';
+          l.innerHTML='<div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div>';
+          hd.appendChild(l);
+        }
+      }else{
+        var wrap=tb.parentNode;
+        if(wrap&&wrap.parentNode&&!(wrap.previousElementSibling&&wrap.previousElementSibling.classList.contains('viz-bars-row'))){
+          var r=document.createElement('div');r.className='viz-bars-row';r.style.cssText='display:flex;justify-content:flex-end;margin:0 2px 6px';
+          r.innerHTML='<div class="viz-bars-ctl"><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div></div>';
+          wrap.parentNode.insertBefore(r,wrap);
+        }
+      }
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('.viz-bars-ctl .cal-view-tab'),function(b){b.classList.toggle('active',b.getAttribute('data-v')===(_vizRowBars?'1':'0'));});
+    Array.prototype.forEach.call(tables,function(tb){
+      var kinds={};
+      Array.prototype.forEach.call(tb.querySelectorAll('thead th'),function(th,i){
+        var h=th.textContent.replace(/[\u25B2\u25BC]/g,'').trim().toLowerCase();
+        if(h==='win rate')kinds[i]='wr';else if(h==='avg r'||h==='avg p/l'||h==='total p/l'||h==='net p/l')kinds[i]='pl';
+      });
+      var rows=tb.querySelectorAll('tbody tr');
+      // clear anything we painted before
+      Array.prototype.forEach.call(tb.querySelectorAll('td[data-vb]'),function(td){td.style.background='';td.removeAttribute('data-vb');});
+      if(!_vizRowBars)return;
+      Object.keys(kinds).forEach(function(i){
+        var vals=[],max=1e-9;
+        Array.prototype.forEach.call(rows,function(tr){var td=tr.children[i],v=td?_vizParseNum(td.textContent):null;vals.push(v);if(v!=null)max=Math.max(max,Math.abs(v));});
+        Array.prototype.forEach.call(rows,function(tr,ri){
+          var td=tr.children[i],v=vals[ri];if(!td||v==null)return;
+          var wr=kinds[i]==='wr',pc=wr?Math.max(0,Math.min(100,v)):Math.abs(v)/max*100,col=wr?(v>=50?G:R):(v>=0?G:R);
+          td.style.background='linear-gradient(90deg,rgba('+col+',.2) '+pc.toFixed(1)+'%,transparent '+pc.toFixed(1)+'%)';
+          td.setAttribute('data-vb','1');
+        });
+      });
+    });
+  });
+}
+// sort value of a table cell: numbers (with $, %, R, +/-), month labels like "Sep '25", else text
+function _vizSortVal(text,numericCol){
+  var t=String(text).trim();
+  if(t===''||t==='\u2014'||t==='-')return{k:2,v:0};
+  if(t==='\u221E')return{k:0,v:Infinity};
+  if(numericCol){var n=_vizParseNum(t);if(n!=null)return{k:0,v:n};return{k:2,v:0};}
+  var m=/^([A-Za-z]{3}) '(\d{2})$/.exec(t);
+  if(m){var mi='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m[1].toLowerCase());if(mi>=0)return{k:0,v:parseInt(m[2],10)*12+mi,date:true};}
+  return{k:1,v:t.toLowerCase()};
+}
+function _vizSortTable(th){
+  var tb=th.closest('table'),tbody=tb&&tb.tBodies[0];if(!tbody)return;
+  var ths=Array.prototype.slice.call(tb.querySelectorAll('thead th')),ci=ths.indexOf(th);if(ci<0)return;
+  var rows=Array.prototype.slice.call(tbody.rows);if(rows.length<2)return;
+  var cells=rows.map(function(r){return r.cells[ci]?r.cells[ci].textContent:'';});
+  var strict=/^[+\-\u2212]?\s*[^\d\s]{0,4}\s*\d[\d,]*(\.\d+)?\s*[%R\u00D7x]?$/;
+  var filled=cells.filter(function(t){var s=t.trim();return s!==''&&s!=='\u2014'&&s!=='\u221E';});
+  var numericCol=filled.length>0&&filled.filter(function(t){return strict.test(t.trim());}).length/filled.length>=.8;
+  var cur=th.getAttribute('data-sort'),first=!cur;
+  var vals=cells.map(function(t){return _vizSortVal(t,numericCol);});
+  // first click: numbers/dates high\u2192low (newest/biggest first), text A\u2192Z; click again to flip
+  var isText=vals.some(function(x){return x.k===1;}),isDate=vals.some(function(x){return x.date;});
+  var dir=first?((isText&&!isDate)?'asc':'desc'):(cur==='asc'?'desc':'asc');
+  var idx=rows.map(function(r,i){return i;});
+  idx.sort(function(a,b){
+    var x=vals[a],y=vals[b];
+    if(x.k===2||y.k===2){if(x.k===y.k)return a-b;return x.k===2?1:-1;} // blanks always last
+    var c=x.v<y.v?-1:x.v>y.v?1:0;if(c===0)return a-b;
+    return dir==='asc'?c:-c;
+  });
+  idx.forEach(function(i){tbody.appendChild(rows[i]);});
+  ths.forEach(function(h){h.removeAttribute('data-sort');var s=h.querySelector('.viz-sort-ind');if(s)s.parentNode.removeChild(s);});
+  th.setAttribute('data-sort',dir);
+  var ind=document.createElement('span');ind.className='viz-sort-ind';ind.textContent=dir==='asc'?'\u25B2':'\u25BC';th.appendChild(ind);
+  if(_vizRowBars)_vizTableBars();
+}
+document.addEventListener('click',function(e){
+  var th=e.target&&e.target.closest?e.target.closest('.trd-tab-panel table.data thead th'):null;
+  if(th)try{_vizSortTable(th);}catch(err){console.error('Table sort failed',err);}
+});
+(function(){
+  var sched=false;
+  function go(){if(sched)return;sched=true;requestAnimationFrame(function(){sched=false;try{_vizTableBars();}catch(e){}});}
+  function init(){try{new MutationObserver(go).observe(document.body,{childList:true,subtree:true});go();}catch(e){}}
+  if(document.body)init();else document.addEventListener('DOMContentLoaded',init);
+})();
 var _chartUnavailableWarned = false;
 function safeChart(ctx, config){
   try{if(config&&config.data&&(config.data.datasets||[]).some(function(d){return d._mixed;})){config.options=config.options||{};config.options.plugins=config.options.plugins||{};config.options.plugins.legend={display:true,labels:{boxWidth:10,font:{size:10}}};}}catch(e){}
