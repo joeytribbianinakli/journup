@@ -2715,6 +2715,46 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <span class="meth-toolbar-sep">·</span>
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
+      <!-- Entry activity heatmap (weekday/month × time of day/timeframe) -->
+      <style>
+        .viz-hgrid{display:grid;gap:3px;align-items:stretch}
+        .viz-hc{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:40px;border-radius:5px;font-size:12px;font-weight:700;color:var(--text);line-height:1.15;font-family:'DM Mono',ui-monospace,monospace}
+        .viz-hc small{font-size:9px;font-weight:500;color:var(--text2);font-family:'DM Sans',sans-serif}
+        .viz-hc.viz-empty{color:var(--text3);font-weight:400;background:var(--bg3);opacity:.45}
+        .viz-hc.viz-marg{background:var(--bg3);border:1px solid var(--border)}
+        .viz-hl{display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:10.5px;font-weight:700;color:var(--text2)}
+        .viz-cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+        .viz-cp{border:1px solid var(--border);border-radius:8px;padding:12px 12px 8px}
+        .viz-cpt{font-size:12px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+        .viz-cpt span{font-size:9.5px;font-weight:500;color:var(--text3)}
+        .viz-cbars{display:flex;align-items:flex-end;gap:6px;min-height:150px}
+        .viz-bc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+        .viz-bv{font-size:10px;font-weight:700;color:var(--text);font-family:'DM Mono',ui-monospace,monospace;margin-bottom:3px;white-space:nowrap;min-height:12px}
+        .viz-bb{width:100%;max-width:46px;border-radius:4px 4px 0 0}
+        .viz-bl{font-size:9.5px;color:var(--text3);margin-top:5px;text-align:center;font-weight:600;white-space:nowrap}
+        .viz-colhl{box-shadow:0 0 0 2px var(--viz-hl)}
+        .viz-hh.viz-colhl{background:var(--viz-hl);border-radius:5px;color:var(--text)}
+        .viz-hc.viz-empty.viz-colhl{background:var(--viz-hl);opacity:1}
+        .viz-hh{display:flex;align-items:flex-end;justify-content:center;font-size:10px;font-weight:700;color:var(--text3);padding-bottom:2px;text-align:center}
+      </style>
+      <div class="card" id="viz-heat-card" style="margin:22px 0 4px">
+        <div class="card-header" style="flex-wrap:wrap;gap:8px">
+          <span class="card-title">When you trade</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <div class="dash-mode-toggle" title="View"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('view','charts',this)">Charts</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('view','grid',this)">Detailed grid</button></div>
+            <div id="viz-heat-gridctl" style="display:none;gap:8px;flex-wrap:wrap;align-items:center">
+            <div class="dash-mode-toggle" title="Rows"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('rows','dow',this)">Weekday</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('rows','month',this)">Month trend</button></div>
+            <div class="dash-mode-toggle" title="Columns"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('cols','tod',this)">Time of day</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('cols','ltf',this)">Timeframe</button></div>
+            </div>
+            <div class="dash-mode-toggle" id="viz-heat-metric" title="Colour by"><button type="button" class="dash-mode-btn is-active" data-v="count" onclick="vizHeatSet('metric','count',this)">Entries</button><button type="button" class="dash-mode-btn" data-v="avgR" onclick="vizHeatSet('metric','avgR',this)">Avg R</button><button type="button" class="dash-mode-btn" data-v="wr" onclick="vizHeatSet('metric','wr',this)">Win rate</button><button type="button" class="dash-mode-btn" id="viz-heat-net-btn" data-v="net" onclick="vizHeatSet('metric','net',this)">Net P/L</button></div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="viz-heat-verdict" style="font-size:12px;line-height:1.7;margin-bottom:10px;color:var(--text2)"></div>
+          <div id="viz-heat-grid" style="overflow-x:auto"></div>
+          <div id="viz-heat-legend" style="font-size:10px;color:var(--text3);margin-top:8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap"></div>
+        </div>
+      </div>
       <!-- Entry-time analysis — collapsible, open by default -->
       <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTime()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -10861,15 +10901,16 @@ var _viewSym='$';
 function setViewSym(arr){_viewSym=(arr&&arr.length&&arr.every(function(t){return tradeCcy(t)==='CAD';}))?'$':'$';document.querySelectorAll('.view-ccy').forEach(function(e){e.textContent=_viewSym;});}
 // Dollar bar charts (Avg/Total P/L by category). Single currency: the usual green/red bars.
 // Mixed USD+CAD: two grouped bars per category (one per currency) so nothing is added across currencies.
+function _nOf(arrs){return(arrs||[]).map(function(a){return a&&a.length!=null?a.length:0;});}
 function plDs(label,plData,arrs,c,kind){
   var all=[].concat.apply([],arrs);
-  if(!isMixedCcy(all))return[{label:label+' ('+_viewSym+')',data:plData,backgroundColor:plData.map(function(v){return v>=0?c.green:c.red;}),borderRadius:4}];
+  if(!isMixedCcy(all))return[{label:label+' ('+_viewSym+')',data:plData,backgroundColor:plData.map(function(v){return v>=0?c.green:c.red;}),borderRadius:4,_n:_nOf(arrs)}];
   var f=function(cc){return arrs.map(function(a){
     var x=a.filter(function(t){return tradeCcy(t)===cc;});if(!x.length)return 0;
     var sm=x.reduce(function(q,t){return q+(t.plDollar||0);},0);
     return parseFloat((kind==='total'?sm:sm/x.length).toFixed(2));});};
-  return[{label:label+' (USD $)',data:f('USD'),backgroundColor:c.accent,borderRadius:4,_mixed:true},
-         {label:label+' (CAD $)',data:f('CAD'),backgroundColor:c.amber,borderRadius:4,_mixed:true}];
+  return[{label:label+' (USD $)',data:f('USD'),backgroundColor:c.accent,borderRadius:4,_mixed:true,_n:_nOf(arrs)},
+         {label:label+' (CAD $)',data:f('CAD'),backgroundColor:c.amber,borderRadius:4,_mixed:true,_n:_nOf(arrs)}];
 }
 function avgPLtxt(arr,v){
   if(v==null)return'\u2014';
@@ -15536,6 +15577,24 @@ function chartColors(soft){
 // skipped (with a small "unavailable offline" notice in its place) while the
 // rest of that render function keeps running normally. Use safeChart(ctx,cfg)
 // anywhere the code used to call `new Chart(ctx,cfg)`.
+// ── Readability layer for category bar charts (Trade Analytics) ──────────
+// Applied centrally from safeChart(), purely additive and wrapped in try/catch:
+//  • datasets that carry an `_n` array (trades per bar) get "n=X" printed under each
+//    category label (⚠ when n<3 = too few trades to trust), so sample size is visible
+//    without a tooltip (tooltips don't exist on touch).
+// Skips any chart whose category axis already has a custom tick callback.
+function _enhanceCatChart(config){
+  if(!config||config.type!=='bar'||!config.data)return;
+  var dss=config.data.datasets||[];
+  var ds=dss.filter(function(d){return d&&d._n&&d._n.length;})[0];
+  var opt=config.options=config.options||{};
+  var horiz=opt.indexAxis==='y',sc=opt.scales||{},cat=sc[horiz?'y':'x'];
+  if(ds&&config.data.labels&&config.data.labels.length===ds._n.length&&!(cat&&cat.ticks&&cat.ticks.callback)){
+    config.data.labels=config.data.labels.map(function(l,i){
+      var n=ds._n[i];return[String(l),'n='+n+(n<3?' \u26a0':'')];
+    });
+  }
+}
 var _chartUnavailableWarned = false;
 function safeChart(ctx, config){
   try{if(config&&config.data&&(config.data.datasets||[]).some(function(d){return d._mixed;})){config.options=config.options||{};config.options.plugins=config.options.plugins||{};config.options.plugins.legend={display:true,labels:{boxWidth:10,font:{size:10}}};}}catch(e){}
@@ -15556,6 +15615,7 @@ function safeChart(ctx, config){
     _clearChartSkeleton(canvas);
     return null;
   }
+  try{_enhanceCatChart(config);}catch(e){}
   var chart = new Chart(ctx, config);
   _clearChartSkeleton(ctx && ctx.canvas);
   return chart;
@@ -18094,7 +18154,7 @@ function _renderQualityAnalytics(trades){
   var wrColors=[1,2,3,4,5].map(function(n){return wrGradientColor(winRate(ratingBuckets[n]));});
   if(charts.ratingPerf)charts.ratingPerf.destroy();
   var _cvRP=document.getElementById('chart-rating-perf');
-  if(_cvRP)charts.ratingPerf=safeChart(_cvRP.getContext('2d'),{type:'bar',data:{labels:ratingLabels,datasets:[{label:'Win rate %',data:wrByRating,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex+1;return ctx.parsed.y+'% win rate ('+ratingBuckets[n].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11408')]});
+  if(_cvRP)charts.ratingPerf=safeChart(_cvRP.getContext('2d'),{type:'bar',data:{labels:ratingLabels,datasets:[{label:'Win rate %',_n:[1,2,3,4,5].map(function(n){return (ratingBuckets[n]||[]).length;}),data:wrByRating,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex+1;return ctx.parsed.y+'% win rate ('+ratingBuckets[n].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11408')]});
   // ── Setup rating distribution / win rate (bar) — tiers come from Setup rating
   // criteria (Checklist settings), best → worst, colored per-tier same as their
   // badges elsewhere in the app. A trade whose checklist state doesn't clear any
@@ -18121,7 +18181,7 @@ function _renderQualityAnalytics(trades){
   var srWRColors=srBuckets.map(function(arr){return wrGradientColor(winRate(arr));});
   if(charts.setupRatingPerf)charts.setupRatingPerf.destroy();
   var _cvSRP=document.getElementById('chart-setuprating-perf');
-  if(_cvSRP)charts.setupRatingPerf=safeChart(_cvSRP.getContext('2d'),{type:'bar',data:{labels:srLabels,datasets:[{label:'Win rate %',data:srWR,backgroundColor:srWRColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+srBuckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11435')]});
+  if(_cvSRP)charts.setupRatingPerf=safeChart(_cvSRP.getContext('2d'),{type:'bar',data:{labels:srLabels,datasets:[{label:'Win rate %',_n:srBuckets.map(function(a){return a.length;}),data:srWR,backgroundColor:srWRColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+srBuckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11435')]});
   // ── Avg P/L by error type (bar, Clean shown first as baseline) ──
   var errPLLabels=['Clean'].concat(errKeys);
   var errPLArrs=[cleanTrades].concat(errKeys.map(function(k){return errorBuckets[k];}));
@@ -18986,6 +19046,7 @@ async function _renderTradeAnalyticsImpl(){
   _renderMarketSessionAnalytics(tradesNet);
   _renderHoldTimeAnalytics(tradesNet);
   _renderDowAnalytics(tradesNet);
+  try{_vizTimingHeatmap(tradesNet);}catch(e){console.error('Entry heatmap failed',e);}
   _renderCategoryAnalytics(tradesNet,'assetType','Uncategorized','dash-assettype-stats','chart-assettype-wr','chart-assettype-pl','dash-assettype-table','assetTypeWR','assetTypePL','Asset type',false);
   _renderCategoryAnalytics(tradesNet,'ltf','No LTF logged','dash-ltf-stats','chart-ltf-wr','chart-ltf-pl','dash-ltf-table','ltfWR','ltfPL','LTF entry',false);
   // Pairs tab compares pairs against each other, so it deliberately re-derives its own
@@ -19571,7 +19632,7 @@ function _renderCategoryAnalytics(trades,field,emptyLabel,statsElId,wrChartId,pl
   var catLabels=horizontal?keys:keys.map(function(k){return k.length>14?k.slice(0,14)+'…':k;});
   if(charts[wrChartKey])charts[wrChartKey].destroy();
   var _cvWR=document.getElementById(wrChartId);
-  if(_cvWR)charts[wrChartKey]=safeChart(_cvWR.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:horizontal?{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}}:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12201')]});
+  if(_cvWR)charts[wrChartKey]=safeChart(_cvWR.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:horizontal?{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}}:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12201')]});
   // ── Avg P/L by category (bar) ──
   var plData=keys.map(function(k){var v=avgPLof(buckets[k]);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts[plChartKey])charts[plChartKey].destroy();
@@ -19645,7 +19706,7 @@ function _renderPairAnalytics(trades){
   var wrColors=keys.map(function(k){var wr=winRate(buckets[k].trades);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.pairsWR)charts.pairsWR.destroy();
   var _cvPW=document.getElementById('chart-pairs-wr');
-  if(_cvPW)charts.pairsWR=safeChart(_cvPW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].trades.length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVLpairsWR')]});
+  if(_cvPW)charts.pairsWR=safeChart(_cvPW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].trades.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].trades.length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVLpairsWR')]});
   // ── Total P/L by pair (bar) ──
   var plData=keys.map(function(k){return parseFloat(totalPLof(buckets[k].trades).toFixed(2));});
   if(charts.pairsPL)charts.pairsPL.destroy();
@@ -19925,7 +19986,7 @@ function _renderRiskSizeAnalytics(trades){
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.riskWR)charts.riskWR.destroy();
   var _cvRW=document.getElementById('chart-risk-wr');
-  if(_cvRW)charts.riskWR=safeChart(_cvRW.getContext('2d'),{type:'bar',data:{labels:riskLabels,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12437')]});
+  if(_cvRW)charts.riskWR=safeChart(_cvRW.getContext('2d'),{type:'bar',data:{labels:riskLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12437')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.riskPL)charts.riskPL.destroy();
   var _cvRPl=document.getElementById('chart-risk-pl');
@@ -20109,7 +20170,7 @@ function _renderChecklistAnalytics(trades){
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.checklistWR)charts.checklistWR.destroy();
   var _cvCW=document.getElementById('chart-checklist-wr');
-  if(_cvCW)charts.checklistWR=safeChart(_cvCW.getContext('2d'),{type:'bar',data:{labels:clLabels,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12590')]});
+  if(_cvCW)charts.checklistWR=safeChart(_cvCW.getContext('2d'),{type:'bar',data:{labels:clLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12590')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.checklistPL)charts.checklistPL.destroy();
   var _cvCP=document.getElementById('chart-checklist-pl');
@@ -20375,13 +20436,264 @@ function _renderDirectionAnalytics(trades){
   }
   if(charts.dirWR)charts.dirWR.destroy();
   var _cvDW=document.getElementById('chart-direction-wr');
-  if(_cvDW)charts.dirWR=safeChart(_cvDW.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:[{label:'Win rate %',data:[lWR!=null?parseFloat(lWR.toFixed(1)):0,sWR!=null?parseFloat(sWR.toFixed(1)):0],backgroundColor:[c.green,c.red],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex===0?longs.length:shorts.length;return ctx.parsed.y+'% win rate ('+n+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12855')]});
+  if(_cvDW)charts.dirWR=safeChart(_cvDW.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:[{label:'Win rate %',_n:[longs.length,shorts.length],data:[lWR!=null?parseFloat(lWR.toFixed(1)):0,sWR!=null?parseFloat(sWR.toFixed(1)):0],backgroundColor:[c.green,c.red],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex===0?longs.length:shorts.length;return ctx.parsed.y+'% win rate ('+n+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12855')]});
   if(charts.dirPL)charts.dirPL.destroy();
   var _cvDP=document.getElementById('chart-direction-pl');
   var dPLData=[lPL!=null?parseFloat(lPL.toFixed(2)):0,sPL!=null?parseFloat(sPL.toFixed(2)):0];
   if(_cvDP)charts.dirPL=safeChart(_cvDP.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:plDs('Avg P/L',dPLData,[longs,shorts],c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12859')]});
 }
 // ── Entry-time-of-day breakdown (4-hour local-time blocks) ──────────
+// ══ Entry activity heatmap (Trade Analytics → Timing tab) ═══════════════════
+// Rows: weekday or month (month = trend over time). Columns: time of day (2h blocks)
+// or chart timeframe (LTF entry). Metric: entry count (default), avg R, win rate, net P/L.
+// Purely additive: own state, own DOM (#viz-heat-*), called from a try/catch hook.
+var _vizHeat={view:'charts',rows:'dow',cols:'tod',metric:'count',trades:[]};
+function vizHeatSet(g,v,btn){
+  _vizHeat[g]=v;
+  if(btn&&btn.parentNode)Array.prototype.forEach.call(btn.parentNode.children,function(b){b.classList.toggle('is-active',b===btn);});
+  try{_vizHeatRender();}catch(e){console.error('Entry heatmap failed',e);}
+}
+function _vizTfMin(s){
+  var m=String(s||'').toLowerCase().match(/(\d+(?:\.\d+)?)\s*(mo|m|min|h|hr|d|w)/);
+  if(!m)return 1e9;var n=parseFloat(m[1]),u=m[2];
+  return u==='h'||u==='hr'?n*60:u==='d'?n*1440:u==='w'?n*10080:u==='mo'?n*43200:n;
+}
+function _vizHrLbl(h){var e=h+2,f=function(x){return(x%12)||12;};return f(h)+'\u2013'+f(e)+(((e>12&&e<24)||e===12)?'p':'a');}
+// Shared auto-scaling colour logic (same rules for every metric and both views):
+// colours stretch to the range actually present in the data, so even 1-vs-2 is clearly visible.
+function _vizScaleOf(M,vals){
+  vals=vals.filter(function(v){return v!=null&&!isNaN(v);});
+  var o={min:0,max:1,abs:1};if(!vals.length)return o;
+  if(M==='count'){o.min=Math.min.apply(null,vals);o.max=Math.max.apply(null,vals);return o;}
+  var ab=vals.map(function(v){return Math.abs(M==='wr'?v-50:v);}).sort(function(a,b){return a-b;});
+  var p90=ab[Math.min(ab.length-1,Math.ceil(ab.length*.9)-1)];
+  o.abs=Math.max(p90,ab[ab.length-1]*.5,1e-6);return o;
+}
+function _vizEase(t){t=Math.max(0,Math.min(1,t));var sm=t*t*(3-2*t);return .5*Math.pow(t,.8)+.5*sm;}
+function _vizMix(a,b,k){
+  var pa=/^#([0-9a-f]{6})$/i.exec(String(a).trim()),pb=/^#([0-9a-f]{6})$/i.exec(String(b).trim());
+  if(!pa||!pb)return a;
+  var x=parseInt(pa[1],16),y=parseInt(pb[1],16),o=0;
+  [16,8,0].forEach(function(sh){var u=(x>>sh)&255,v=(y>>sh)&255;o=(o<<8)|Math.round(u+(v-u)*k);});
+  return'#'+('000000'+o.toString(16)).slice(-6);
+}
+// Smooth ramp: eased intensity + the strongest end drifts toward a lighter tint, so colours flow
+// from subtle -> rich -> bright instead of stepping in opacity.
+function _vizPaint(M,v,sc,G,R,A,f){
+  var raw,base;
+  if(M==='count'){raw=sc.max>sc.min?(v-sc.min)/(sc.max-sc.min):.6;base=A;}
+  else{var s=Math.max(-1,Math.min(1,(M==='wr'?v-50:v)/sc.abs));raw=Math.abs(s);base=s>=0?G:R;}
+  var t=_vizEase(raw);if(f!=null)t=t*f;
+  return{c:_vizMix(base,'#ffffff',Math.max(0,t-.55)*.55),a:.10+.88*t,t:t};
+}
+// ── Chart view: 4 compact column charts (time of day, weekday, month, timeframe) ──
+function _vizHeatCharts(all,host,lEl){
+  var M=_vizHeat.metric,isClosed=function(t){return t.winLoss!=null;};
+  var cs=getComputedStyle(document.documentElement);
+  var G=cs.getPropertyValue('--green').trim()||'#34c97a',R=cs.getPropertyValue('--red').trim()||'#e85555',A=cs.getPropertyValue('--accent').trim()||'#4d7fff';
+  function val(arr){
+    if(!arr||!arr.length)return null;
+    var cl=arr.filter(isClosed);if(!cl.length)return null;
+    return M==='wr'?winRate(cl):M==='avgR'?avgRRof(cl):totalPLof(cl);
+  }
+  function fmt(v){
+    if(v==null)return'\u2013';
+    if(M==='count')return String(v);
+    if(M==='wr')return Math.round(v)+'%';
+    var sg=v>=0?'+':'\u2212',a=Math.abs(v);
+    return M==='avgR'?sg+a.toFixed(1)+'R':sg+_viewSym+Math.round(a);
+  }
+  var DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var BL=['12\u20134a','4\u20138a','8a\u201312p','12\u20134p','4\u20138p','8p\u201312a'];
+  var tod=BL.map(function(l){return{l:l,arr:[]};});
+  all.forEach(function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);if(!isNaN(h))tod[Math.floor(h/4)].arr.push(t);});
+  while(tod.length&&!tod[0].arr.length)tod.shift();while(tod.length&&!tod[tod.length-1].arr.length)tod.pop();
+  var dw=[1,2,3,4,5,6,0].map(function(d){return{l:DN[d],arr:[],d:d};});
+  all.forEach(function(t){var d=new Date(t.entryTime).getDay();dw.forEach(function(x){if(x.d===d)x.arr.push(t);});});
+  dw=dw.filter(function(x){return x.arr.length||(x.d>=1&&x.d<=5);});
+  var mm={};all.forEach(function(t){var k=String(t.entryTime).slice(0,7);(mm[k]=mm[k]||[]).push(t);});
+  var mo=Object.keys(mm).sort().slice(-12).map(function(k){return{l:MN[parseInt(k.slice(5,7),10)-1]+" '"+k.slice(2,4),arr:mm[k]};});
+  var lm={};all.forEach(function(t){var k=String(t.ltf||'').trim();if(k)(lm[k]=lm[k]||[]).push(t);});
+  var lk=Object.keys(lm).sort(function(a,b){return lm[b].length-lm[a].length;}).slice(0,8).sort(function(a,b){return(_vizTfMin(a)-_vizTfMin(b))||a.localeCompare(b);});
+  var tf=lk.map(function(k){return{l:k,arr:lm[k]};});
+  var sub={count:'height = entries',avgR:'height = entries \u00b7 colour = avg R',wr:'height = entries \u00b7 colour = win rate',net:'height = entries \u00b7 colour = net P/L'}[M];
+  function panel(title,bs){
+    if(bs.length<2)return'';
+    function sv(arr){var v=val(arr);if(v==null)return null;var n=arr.filter(isClosed).length,P=M==='wr'?50:0;return P+(v-P)*(n/(n+3));}
+    var max=1,pv=[];
+    bs.forEach(function(b){var n0=b.arr.length;max=Math.max(max,n0);pv.push(M==='count'?(n0||null):sv(b.arr));});
+    var SC=_vizScaleOf(M,pv);
+    var h='<div class="viz-cp"><div class="viz-cpt">'+title+'<span>'+sub+'</span></div><div class="viz-cbars">';
+    bs.forEach(function(b){
+      var n=b.arr.length,v=val(b.arr),cn=b.arr.filter(isClosed).length,col,op=1;
+      if(M==='count'){var pc=n?_vizPaint('count',n,SC,G,R,A):null;col=pc?pc.c:A;op=pc?.3+.7*pc.t:1;}
+      else if(v==null){col='var(--text3)';op=.25;}
+      else{var pp=_vizPaint(M,sv(b.arr),SC,G,R,A);col=pp.c;op=.3+.7*pp.t;}
+      var bh=n?Math.max(5,Math.round(n/max*104)):0,cl=b.arr.filter(isClosed),w=winRate(cl),r=avgRRof(cl);
+      var tip=b.l+': '+n+' entr'+(n===1?'y':'ies')+(cl.length?' \u00b7 '+(w!=null?Math.round(w)+'% win':'')+(r!=null?' \u00b7 '+(r>=0?'+':'\u2212')+Math.abs(r).toFixed(2)+'R avg':''):'');
+      h+='<div class="viz-bc" title="'+escHtml(tip)+'"><div class="viz-bv">'+(n?fmt(M==='count'?n:v):'')+'</div><div class="viz-bb" style="height:'+bh+'px;background:'+col+';opacity:'+op+'"></div><div class="viz-bl">'+escHtml(b.l)+'</div></div>';
+    });
+    return h+'</div></div>';
+  }
+  var out=panel('By time of day',tod)+panel('By weekday',dw)+panel('By month (trend)',mo)+panel('By chart timeframe',tf);
+  host.innerHTML=out?'<div class="viz-cgrid">'+out+'</div>':'<div class="empty-state"><p>Not enough data to chart yet</p></div>';
+  lEl.innerHTML=M==='count'?'Tallest, brightest bar in each chart = where you take the most entries':'Green = better, red = worse (brighter = stronger vs your own range) \u00b7 slightly dimmer = fewer than 3 closed trades \u00b7 hover a bar for details';
+}
+function _vizHeatRender(){
+  var host=document.getElementById('viz-heat-grid');if(!host)return;
+  var vEl=document.getElementById('viz-heat-verdict'),lEl=document.getElementById('viz-heat-legend');
+  var S=_vizHeat;
+  var all=(S.trades||[]).filter(function(t){return t&&t.entryTime&&String(t.entryTime).length>=13&&!isNaN(new Date(t.entryTime).getTime());});
+  if(!all.length){host.innerHTML='<div class="empty-state"><p>No trades with an entry time in the current filter</p></div>';vEl.innerHTML='';lEl.innerHTML='';return;}
+  var isClosed=function(t){return t.winLoss!=null;};
+  var mixed=isMixedCcy(all.filter(isClosed));
+  var nb=document.getElementById('viz-heat-net-btn');if(nb)nb.style.display=mixed?'none':'';
+  if(mixed&&S.metric==='net'){S.metric='count';Array.prototype.forEach.call(document.querySelectorAll('#viz-heat-metric button'),function(b){b.classList.toggle('is-active',b.getAttribute('data-v')==='count');});}
+  var gc=document.getElementById('viz-heat-gridctl');if(gc)gc.style.display=S.view==='grid'?'flex':'none';
+  if(S.view!=='grid'){vEl.innerHTML='';_vizHeatCharts(all,host,lEl);return;}
+  var DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  // rows
+  var rows=[],rowOf;
+  if(S.rows==='month'){
+    var ms={};all.forEach(function(t){ms[String(t.entryTime).slice(0,7)]=1;});
+    rows=Object.keys(ms).sort().slice(-12).map(function(k){return{k:k,l:MN[parseInt(k.slice(5,7),10)-1]+" '"+k.slice(2,4)};});
+    rowOf=function(t){return String(t.entryTime).slice(0,7);};
+  }else{
+    var hw={};all.forEach(function(t){hw[new Date(t.entryTime).getDay()]=1;});
+    rows=[1,2,3,4,5,6,0].filter(function(d){return(d>=1&&d<=5)||hw[d];}).map(function(d){return{k:String(d),l:DN[d]};});
+    rowOf=function(t){return String(new Date(t.entryTime).getDay());};
+  }
+  // columns
+  var cols=[],colOf;
+  if(S.cols==='ltf'){
+    var cn={};all.forEach(function(t){var k=String(t.ltf||'').trim()||'\u2014';cn[k]=(cn[k]||0)+1;});
+    var ck=Object.keys(cn).sort(function(a,b){return cn[b]-cn[a];}).slice(0,10);
+    ck.sort(function(a,b){if(a==='\u2014')return 1;if(b==='\u2014')return-1;return(_vizTfMin(a)-_vizTfMin(b))||a.localeCompare(b);});
+    cols=ck.map(function(k){return{k:k,l:k==='\u2014'?'none':k};});
+    colOf=function(t){return String(t.ltf||'').trim()||'\u2014';};
+  }else{
+    var hs=[];all.forEach(function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);if(!isNaN(h))hs.push(Math.floor(h/2));});
+    if(!hs.length){host.innerHTML='<div class="empty-state"><p>No trades with an entry time in the current filter</p></div>';vEl.innerHTML='';lEl.innerHTML='';return;}
+    var lo=Math.min.apply(null,hs),hi=Math.max.apply(null,hs);
+    for(var b=lo;b<=hi;b++)cols.push({k:String(b),l:_vizHrLbl(b*2)});
+    colOf=function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);return isNaN(h)?'x':String(Math.floor(h/2));};
+  }
+  var rowKeys={},colKeys={};rows.forEach(function(r){rowKeys[r.k]=1;});cols.forEach(function(c){colKeys[c.k]=1;});
+  var B={},RA={},CA={},GA=[];
+  all.forEach(function(t){
+    var r=rowOf(t),c=colOf(t);if(!rowKeys[r]||!colKeys[c])return;
+    (B[r+'|'+c]=B[r+'|'+c]||[]).push(t);(RA[r]=RA[r]||[]).push(t);(CA[c]=CA[c]||[]).push(t);GA.push(t);
+  });
+  if(!GA.length){host.innerHTML='<div class="empty-state"><p>Nothing to plot for this combination</p></div>';vEl.innerHTML='';lEl.innerHTML='';return;}
+  var M=S.metric;
+  function val(arr){
+    if(!arr||!arr.length)return null;
+    if(M==='count')return arr.length;
+    var cl=arr.filter(isClosed);if(!cl.length)return null;
+    return M==='wr'?winRate(cl):M==='avgR'?avgRRof(cl):totalPLof(cl);
+  }
+  function nOf(arr){return!arr?0:(M==='count'?arr.length:arr.filter(isClosed).length);}
+  function fmt(v){
+    if(v==null)return'\u00b7';
+    if(M==='count')return String(v);
+    if(M==='wr')return Math.round(v)+'%';
+    var sg=v>=0?'+':'\u2212',a=Math.abs(v);
+    return M==='avgR'?sg+a.toFixed(1)+'R':sg+_viewSym+Math.round(a);
+  }
+  var cs=getComputedStyle(document.documentElement);
+  var G=cs.getPropertyValue('--green').trim()||'#34c97a',R=cs.getPropertyValue('--red').trim()||'#e85555',A=cs.getPropertyValue('--accent').trim()||'#4d7fff';
+  // Colours are scaled within each ROW (each weekday / month) AND weighted by number of trades:
+  //  • perf metrics: each cell's value is shrunk toward neutral by n/(n+3), so 1 trade barely colours, 10 trades do
+  //  • entries: busier rows are brighter than quiet ones
+  var PRIOR=M==='wr'?50:0;
+  function cv(arr){
+    var v=val(arr);if(v==null)return null;
+    if(M==='count')return v;
+    var n=nOf(arr);return PRIOR+(v-PRIOR)*(n/(n+3));
+  }
+  var RSC={},rowTot={},maxRT=1,gv=[];
+  rows.forEach(function(r){
+    rowTot[r.k]=(RA[r.k]||[]).length;maxRT=Math.max(maxRT,rowTot[r.k]);
+    var vs=cols.map(function(c){return cv(B[r.k+'|'+c.k]);});vs.forEach(function(x){gv.push(x);});
+    RSC[r.k]=_vizScaleOf(M,vs);
+  });
+  if(M!=='count'){var GSC=_vizScaleOf(M,gv);rows.forEach(function(r){RSC[r.k].abs=Math.max(RSC[r.k].abs,GSC.abs*.5);});}
+  function bg(arr,n,rk){
+    var v=cv(arr);if(v==null)return'transparent';
+    var f=M==='count'?.5+.5*Math.sqrt(rowTot[rk]/maxRT):null;
+    var p=_vizPaint(M,v,RSC[rk],G,R,A,f);
+    return _hexA(p.c,p.a.toFixed(2));
+  }
+  var tot=GA.length;
+  function tip(l,arr){
+    var cl=arr.filter(isClosed),w=winRate(cl),r=avgRRof(cl);
+    return l+': '+arr.length+' entr'+(arr.length===1?'y':'ies')+' ('+Math.round(arr.length/tot*100)+'% of all)'+(cl.length?' \u00b7 '+(w!=null?Math.round(w)+'% win':'')+(r!=null?' \u00b7 '+(r>=0?'+':'\u2212')+Math.abs(r).toFixed(2)+'R avg':'')+(isMixedCcy(cl)?'':' \u00b7 net '+(totalPLof(cl)>=0?'+':'\u2212')+_viewSym+Math.abs(Math.round(totalPLof(cl)))):'');
+  }
+  // most-used column = column with the most trades overall; tinted top to bottom, stronger when it dominates
+  var cMax=0;cols.forEach(function(c){cMax=Math.max(cMax,(CA[c.k]||[]).length);});
+  var hlCols={},nHl=0;
+  cols.forEach(function(c){if(cMax>0&&(CA[c.k]||[]).length===cMax){hlCols[c.k]=1;nHl++;}});
+  if(nHl===cols.length||cols.length<2){hlCols={};nHl=0;}
+  var HLC=_hexA(A,Math.min(.34,.08+(cMax/tot)*1.1).toFixed(2));
+  function cell(arr,l,marg,rk,ck){
+    var v=val(arr),n=nOf(arr),hl=(ck!=null&&hlCols[ck])?' viz-colhl':'';
+    if(v==null)return'<div class="viz-hc viz-empty'+(marg?' viz-marg':'')+hl+'">\u00b7</div>';
+    var sub=M==='count'?Math.round(arr.length/tot*100)+'%':'n='+n+(n<3?' \u26a0':'');
+    var st=marg?'':'background:'+bg(arr,n,rk)+';';
+    return'<div class="viz-hc'+(marg?' viz-marg':'')+hl+'" style="'+st+'" title="'+escHtml(tip(l,arr))+'">'+fmt(v)+'<small>'+sub+'</small></div>';
+  }
+  var h='<div style="min-width:'+(110+cols.length*46)+'px"><div class="viz-hgrid" style="--viz-hl:'+HLC+';grid-template-columns:54px repeat('+cols.length+',minmax(42px,1fr)) 58px">';
+  h+='<div></div>'+cols.map(function(c){return'<div class="viz-hh'+(hlCols[c.k]?' viz-colhl':'')+'">'+escHtml(c.l)+'</div>';}).join('')+'<div class="viz-hh">All</div>';
+  rows.forEach(function(r){
+    h+='<div class="viz-hl">'+escHtml(r.l)+'</div>';
+    cols.forEach(function(c){h+=cell(B[r.k+'|'+c.k],r.l+' \u00b7 '+c.l,false,r.k,c.k);});
+    h+=cell(RA[r.k],r.l+' (all)',true);
+  });
+  h+='<div class="viz-hl">All</div>'+cols.map(function(c){return cell(CA[c.k],c.l+' (all)',true,null,c.k);}).join('')+cell(GA,'Everything',true);
+  h+='</div></div>';
+  host.innerHTML=h;
+  // ── verdict ──
+  var cells=[];rows.forEach(function(r){cols.forEach(function(c){var a=B[r.k+'|'+c.k];if(a&&a.length)cells.push({l:r.l+' '+c.l,arr:a});});});
+  var rowWord=S.rows==='month'?'month':'weekday',colWord=S.cols==='ltf'?'timeframe':'time of day',lines=[];
+  function top(list,f,hi){var best=null;list.forEach(function(x){var v=f(x);if(v==null)return;if(!best||(hi?v>best.v:v<best.v))best={x:x,v:v};});return best;}
+  if(M==='count'){
+    var bc=top(cells,function(x){return x.arr.length;},true);
+    var br=top(rows,function(r){return RA[r.k]?RA[r.k].length:0;},true),bk=top(cols,function(c){return CA[c.k]?CA[c.k].length:0;},true);
+    if(bc)lines.push('<b>Busiest slot:</b> '+escHtml(bc.x.l)+' \u2014 '+bc.v+' entries ('+Math.round(bc.v/tot*100)+'% of all).');
+    if(bk&&br)lines.push('<b>Most active '+colWord+':</b> '+escHtml(bk.x.l)+' ('+(CA[bk.x.k]||[]).length+' entries, '+Math.round(bk.v/tot*100)+'%). <b>Most active '+rowWord+':</b> '+escHtml(br.x.l)+' ('+br.v+').');
+    if(S.rows==='month'&&rows.length>=4){
+      var half=Math.floor(rows.length/2),early={},late={},ne=0,nl=0;
+      rows.forEach(function(r,i){(RA[r.k]||[]).forEach(function(t){var c=colOf(t);if(i<half){early[c]=(early[c]||0)+1;ne++;}else{late[c]=(late[c]||0)+1;nl++;}});});
+      if(ne>=5&&nl>=5){
+        var up=null,dn=null;
+        cols.forEach(function(c){var d=((late[c.k]||0)/nl-(early[c.k]||0)/ne)*100;if(!up||d>up.d)up={c:c,d:d};if(!dn||d<dn.d)dn={c:c,d:d};});
+        if(up.d>=5||dn.d<=-5){
+          var p=[];if(up.d>=5)p.push('toward <b>'+escHtml(up.c.l)+'</b> (+'+Math.round(up.d)+' pts of your entries)');if(dn.d<=-5)p.push('away from <b>'+escHtml(dn.c.l)+'</b> ('+'\u2212'+Math.abs(Math.round(dn.d))+' pts)');
+          lines.push('<b>Trend:</b> comparing '+(rows.length-half)+' recent '+rowWord+'s with the '+half+' before, your entries are shifting '+p.join(' and ')+'.');
+        }else lines.push('<b>Trend:</b> your '+colWord+' pattern has stayed steady across these '+rowWord+'s.');
+      }
+    }
+  }else{
+    var ok=cells.filter(function(x){return nOf(x.arr)>=3;});
+    var bs=top(ok,function(x){return val(x.arr);},true),ws=top(ok,function(x){return val(x.arr);},false);
+    var unit=M==='avgR'?'avg R':M==='wr'?'win rate':'net P/L';
+    if(bs&&ws&&bs.x!==ws.x){
+      lines.push('<b style="color:var(--green)">Strongest slot</b> ('+unit+'): '+escHtml(bs.x.l)+' \u2014 '+fmt(bs.v)+' over '+nOf(bs.x.arr)+' trades.');
+      lines.push('<b style="color:var(--red)">Weakest slot</b> ('+unit+'): '+escHtml(ws.x.l)+' \u2014 '+fmt(ws.v)+' over '+nOf(ws.x.arr)+' trades.');
+    }else lines.push('<span style="color:var(--text3)">Needs at least two slots with 3+ closed trades to rank them.</span>');
+  }
+  vEl.innerHTML=lines.join('<br>');
+  var chip=function(c){return'<span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:'+c+'"></span>';};
+  var chip=function(c){return'<span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:'+c+'"></span>';};
+  var rw=S.rows==='month'?'month':'day';
+  var hlNote=nHl?' \u00b7 tinted column = your most-used '+(S.cols==='ltf'?'timeframe':'time slot')+' (most trades)':'';
+  if(M==='count'){
+    lEl.innerHTML='fewer '+[0,.17,.33,.5,.67,.83,1].map(function(t){var p=_vizPaint('count',t,{min:0,max:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+' more entries \u00b7 colours are scaled <b>within each '+rw+'</b> (row), busier rows are brighter \u00b7 % = share of all entries'+hlNote;
+  }else{
+    lEl.innerHTML='worse '+[-1,-.75,-.5,-.25].map(function(v){var p=_vizPaint('avgR',v,{abs:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+chip('var(--bg3)')+[.25,.5,.75,1].map(function(v){var p=_vizPaint('avgR',v,{abs:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+' better \u00b7 colours are scaled <b>within each '+rw+'</b> (row), weighted by trade count so small samples stay muted \u00b7 \u26a0 = fewer than 3 closed trades'+hlNote;
+  }
+}
+function _vizTimingHeatmap(trades){_vizHeat.trades=trades||[];_vizHeatRender();}
 function _renderTimeAnalytics(trades){
   trades=trades||[];
   var c=chartColors(true);
@@ -20409,7 +20721,7 @@ function _renderTimeAnalytics(trades){
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.timeWR)charts.timeWR.destroy();
   var _cvTW=document.getElementById('chart-time-wr');
-  if(_cvTW)charts.timeWR=safeChart(_cvTW.getContext('2d'),{type:'bar',data:{labels:blockLabels,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12889')]});
+  if(_cvTW)charts.timeWR=safeChart(_cvTW.getContext('2d'),{type:'bar',data:{labels:blockLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12889')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.timePL)charts.timePL.destroy();
   var _cvTP=document.getElementById('chart-time-pl');
@@ -20453,7 +20765,7 @@ function _renderMarketSessionAnalytics(trades){
   var wrColors=keys.map(function(k){var wr=winRate(buckets[k]);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.marketSessionWR)charts.marketSessionWR.destroy();
   var _cvMSW=document.getElementById('chart-marketsession-wr');
-  if(_cvMSW)charts.marketSessionWR=safeChart(_cvMSW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12933')]});
+  if(_cvMSW)charts.marketSessionWR=safeChart(_cvMSW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12933')]});
   var plData=keys.map(function(k){var v=avgPLof(buckets[k]);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.marketSessionPL)charts.marketSessionPL.destroy();
   var _cvMSP=document.getElementById('chart-marketsession-pl');
@@ -20503,7 +20815,7 @@ function _renderHoldTimeAnalytics(trades){
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.holdWR)charts.holdWR.destroy();
   var _cvHW=document.getElementById('chart-hold-wr');
-  if(_cvHW)charts.holdWR=safeChart(_cvHW.getContext('2d'),{type:'bar',data:{labels:holdLabels,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL13039')]});
+  if(_cvHW)charts.holdWR=safeChart(_cvHW.getContext('2d'),{type:'bar',data:{labels:holdLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL13039')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.holdPL)charts.holdPL.destroy();
   var _cvHP=document.getElementById('chart-hold-pl');
@@ -20537,7 +20849,7 @@ function _renderDowAnalytics(trades){
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.dowWR)charts.dowWR.destroy();
   var _cvDoW=document.getElementById('chart-dow-wr');
-  if(_cvDoW)charts.dowWR=safeChart(_cvDoW.getContext('2d'),{type:'bar',data:{labels:dowLabels,datasets:[{label:'Win rate %',data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL13017')]});
+  if(_cvDoW)charts.dowWR=safeChart(_cvDoW.getContext('2d'),{type:'bar',data:{labels:dowLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL13017')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.dowPL)charts.dowPL.destroy();
   var _cvDoP=document.getElementById('chart-dow-pl');
