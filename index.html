@@ -1919,6 +1919,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
   #history-table-wrap .star-toggle-btn,
   #history-table-wrap .reviewed-toggle-btn{transition:none}
 }
+.disc-empty{font-size:12px;color:var(--text3);padding:34px 8px;text-align:center;line-height:1.6}
 </style>
 <script>/* Collapsible sidebar: apply the saved state before first paint so the page never flashes the wrong width */try{if(localStorage.getItem('tj-sidebar-collapsed')==='1')document.documentElement.classList.add('sb-collapsed');}catch(e){}</script>
 <script>
@@ -2424,58 +2425,74 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <div style="font-size:11px;color:var(--text3);padding:8px 16px 10px">Sorted by "Edge lost" — total R this mistake has cost you vs. your clean-trade baseline, worst first. "Win rate"/"Avg RR" count a trade toward every tag it carries (so they can add up to more than your total trades); "Solo WR (n)" isolates trades where this was the <em>only</em> tagged error, to check whether the mistake is bad on its own or only in combination — watch the n, small samples aren't conclusive.</div>
         <div class="table-wrap" id="dash-error-table"></div>
       </div>
+      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleCollapsible('trd-issues-body','trd-issues-chevron');setTimeout(trdResizeAllCharts,0)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Issues Over Time</span>
+        <svg id="trd-issues-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-issues-body" class="trd-acc-body" style="display:block">
+      <!-- Issues noted over time — placed directly above Issue evolution over time -->
+      <div class="card" style="margin-bottom:22px">
+        <div class="card-header"><span class="card-title">Issues noted over time</span>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
+        </div>
+        <div id="pt-issue-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.5"></div>
+        <div class="chart-wrap" style="height:210px;padding:0 16px 16px"><canvas id="chart-pt-issue"></canvas></div>
+        <div style="font-size:10px;color:var(--text3);padding:0 16px 12px">% of trades with at least one issue tagged (the same tags as Error type frequency and Issue evolution). Lower is better. Per-issue trends are in &ldquo;Issue evolution&rdquo; below. Dashed trend is weighted by trades per period; grey bars and &ldquo;n=&rdquo; show how many trades are behind each point.</div>
+      </div>
       <div class="card" style="margin-bottom:22px">
         <div class="card-header">
           <span class="card-title">Issue evolution over time</span>
-          <div class="cal-view-tabs" id="error-evo-tabs">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="cal-view-tabs" id="error-evo-mode"><button class="cal-view-tab active" data-mode="grid" onclick="setErrorEvoMode('grid')">Trends</button><button class="cal-view-tab" data-mode="lines" onclick="setErrorEvoMode('lines')">Combined</button></div><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label>
+<div class="cal-view-tabs" id="error-evo-tabs">
             <button class="cal-view-tab active" data-view="month" onclick="setErrorEvoView('month',this)">Monthly</button>
             <button class="cal-view-tab" data-view="year" onclick="setErrorEvoView('year',this)">Yearly</button>
-          </div>
+          </div></div>
         </div>
-        <div style="font-size:11px;color:var(--text3);padding:8px 16px 10px">The top chart plots the % of that period's trades each error type was tagged on, so you can see which mistakes you're growing out of and which are creeping back in; the bottom chart shows the same trend in raw trade counts. Dashed green is your clean-trade rate for comparison. Click a name in the legend to isolate that line in both charts (hide the rest); click it again to bring everyone back.</div>
+        <div id="error-evo-desc-grid" style="font-size:11px;color:var(--text3);padding:8px 16px 10px">One small chart per issue so you can read each trend on its own. Solid line = % of that period's trades the issue was tagged on; dashed line = the trend, weighted by trades per period so a 1-trade period barely counts. Grey bars and &ldquo;n=&rdquo; show trades per period (tick &ldquo;Trade bars&rdquo; to hide the bars). The arrow shows how far the trend line moved across the whole range: for issues, down is good; for Clean, up is good.</div>
+        <div id="error-evo-desc-lines" style="display:none;font-size:11px;color:var(--text3);padding:8px 16px 10px">The top chart plots the % of that period's trades each error type was tagged on, so you can see which mistakes you're growing out of and which are creeping back in; the bottom chart shows the same trend in raw trade counts. Dashed green is your clean-trade rate for comparison. Click a name in the legend to isolate that line in both charts (hide the rest); click it again to bring everyone back. Grey bars and &ldquo;n=&rdquo; under each label show how many trades are in each period; untick &ldquo;Trade bars&rdquo; to hide the bars.</div>
+        <div id="error-evo-grid" style="padding:0 16px 16px"></div>
+        <div id="error-evo-lines" style="display:none">
         <div class="chart-wrap" style="height:220px;padding:0 16px 16px"><canvas id="chart-error-evo"></canvas></div>
         <div style="padding:0 16px 4px;font-size:10px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase">By trade count</div>
         <div class="chart-wrap" style="height:220px;padding:0 16px 16px"><canvas id="chart-error-evo-count"></canvas></div>
+        </div>
       </div>
-      <!-- Process trends: checklist score, issues noted and emotions across time (added) -->
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:26px 2px 10px;flex-wrap:wrap">
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleCollapsible('trd-emotions-body','trd-emotions-chevron');setTimeout(trdResizeAllCharts,0)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Emotions Over Time</span>
+        <svg id="trd-emotions-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-emotions-body" class="trd-acc-body" style="display:block">
+      <!-- Emotions over time: per-emotion trends + calm vs unsettled (moved in from the plots file) -->
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:0 2px 12px;flex-wrap:wrap">
         <div>
-          <div style="font-size:14px;font-weight:700;color:var(--text)">Process trends over time</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px;max-width:640px">Are you getting more disciplined? Checklist score, how often you flag issues, and which emotions you trade in, tracked across the filtered trades. Each verdict compares your most recent trades with the ones before them, so it isn't thrown off by a single good or bad month.</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:2px;max-width:640px">Which emotions you trade in and whether you are getting calmer. The emotion stage picked here drives both: the overall Calm vs unsettled chart first, then one chart per emotion. Verdicts compare your most recent trades with the ones before them, so they aren't thrown off by a single good or bad month.</div>
         </div>
-        <div class="cal-view-tabs" id="pt-view-tabs">
-          <button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button>
-          <button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button>
-          <button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button>
-        </div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><select id="pt-emo-stage" style="width:auto;min-width:140px;font-size:11px;padding:5px 28px 5px 8px" onchange="_ptEmoChange()">
+            <option value="emoBefore">Before the trade</option>
+            <option value="emoAfter">After entry</option>
+            <option value="emoComplete">At completion</option>
+          </select><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-        <div class="card">
-          <div class="card-header"><span class="card-title">Checklist score over time</span></div>
-          <div id="pt-ck-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.5"></div>
-          <div class="chart-wrap" style="height:210px;padding:0 16px 16px"><canvas id="chart-pt-ck"></canvas></div>
-          <div style="font-size:10px;color:var(--text3);padding:0 16px 12px">Score = weight of checked items &divide; total possible weight (your current checklist). Dashed line is the straight-line trend.</div>
+      <div class="card" id="disc-card-emo" style="margin-bottom:22px">
+        <div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Calm vs unsettled over time<span class="th-info" tabindex="0">i<span class="th-info-tip">Share of each period&#39;s trades where Calm was tagged, versus trades tagged Impatient, Fear, FOMO, Anxious or Procrastination. Only trades with an emotion logged for the stage picked above are included. Tags you add yourself are tracked in the Emotion trends table but are not counted as calm or unsettled. Dashed lines are trends weighted by trades per period.</span></span></span>
         </div>
-        <div class="card">
-          <div class="card-header"><span class="card-title">Issues noted over time</span></div>
-          <div id="pt-issue-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.5"></div>
-          <div class="chart-wrap" style="height:210px;padding:0 16px 16px"><canvas id="chart-pt-issue"></canvas></div>
-          <div style="font-size:10px;color:var(--text3);padding:0 16px 12px">% of trades where you wrote something in the Issues box. Lower is better. Specific mistake types are tracked in &ldquo;Issue evolution&rdquo; above.</div>
-        </div>
+        <div class="card-body"><div id="disc-emo-verdict" style="font-size:12px;line-height:1.6;margin-bottom:8px"></div><div class="chart-wrap" style="height:210px"><canvas id="chart-disc-emo"></canvas></div><div class="disc-empty" style="display:none"></div><div id="disc-emo-outcome" style="font-size:12px;line-height:1.6;margin-top:10px"></div>
+        <div style="font-size:10px;color:var(--text3);margin-top:8px">Every trade with an emotion logged is included (no rolling window). Grey bars and &ldquo;n=&rdquo; under each label show how many trades are in each period. Trades can carry several tags, so the lines can overlap.</div></div>
       </div>
       <div class="card" style="margin-bottom:22px">
         <div class="card-header">
           <span class="card-title">Emotion trends</span>
-          <select id="pt-emo-stage" style="width:auto;min-width:140px;font-size:11px;padding:5px 28px 5px 8px" onchange="_ptEmoChange()">
-            <option value="emoBefore">Before the trade</option>
-            <option value="emoAfter">After entry</option>
-            <option value="emoComplete">At completion</option>
-          </select>
+          <div class="cal-view-tabs" id="pt-emo-mode"><button class="cal-view-tab active" data-mode="grid" onclick="setPtEmoMode('grid')">Trends</button><button class="cal-view-tab" data-mode="lines" onclick="setPtEmoMode('lines')">Combined</button></div>
         </div>
         <div id="pt-emo-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.6"></div>
-        <div class="chart-wrap" style="height:210px;padding:0 16px 12px"><canvas id="chart-pt-emo"></canvas></div>
-        <div style="font-size:10px;color:var(--text3);padding:0 16px 8px">Chart: % of each period's trades carrying the emotion (top 5). Table: share in the earlier half of your trades vs the recent half, with the average R you got in that state, so you can see whether a rising emotion is helping or costing you. Faded rows have fewer than 3 trades.</div>
+        <div id="pt-emo-grid" style="padding:0 16px 12px"></div>
+        <div id="pt-emo-combined" style="display:none"><div class="chart-wrap" style="height:210px;padding:0 16px 12px"><canvas id="chart-pt-emo"></canvas></div></div>
+        <div style="font-size:10px;color:var(--text3);padding:0 16px 8px">Charts: % of each period's trades carrying the emotion (Trends shows the top 8 with 3+ trades, one chart each with its own weighted trend; Combined overlays the top 5). Grey bars and &ldquo;n=&rdquo; under each label show how many trades with emotions logged are in that period. Table: share in the earlier half of your trades vs the recent half, with the average R you got in that state, so you can see whether a rising emotion is helping or costing you. Faded rows have fewer than 3 trades.</div>
         <div class="table-wrap" id="pt-emo-table"></div>
+      </div>
       </div>
       <!-- Checklist item breakdown by setup rating — which specific items get skipped most,
            and whether skipping them actually costs performance — collapsible, collapsed by default -->
@@ -2643,6 +2660,15 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
           <div class="card"><div class="card-header"><span class="card-title">Win rate by checklist adherence</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-checklist-wr"></canvas></div></div></div>
           <div class="card"><div class="card-header"><span class="card-title">Avg P/L by checklist adherence</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-checklist-pl"></canvas></div></div></div>
+        </div>
+        <!-- Checklist score over time — moved here next to the other checklist graphs -->
+        <div class="card" style="margin-bottom:22px">
+          <div class="card-header"><span class="card-title">Checklist score over time</span>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
+          </div>
+          <div id="pt-ck-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.5"></div>
+          <div class="chart-wrap" style="height:210px;padding:0 16px 16px"><canvas id="chart-pt-ck"></canvas></div>
+          <div style="font-size:10px;color:var(--text3);padding:0 16px 12px">Score = weight of checked items &divide; total possible weight (your current checklist). Dashed line is the straight-line trend, weighted by trades per period (a 1-trade period counts far less than a 12-trade one). Grey bars and the &ldquo;n=&rdquo; under each label show how many trades are behind each point.</div>
         </div>
       </div>
       <!-- Direction (Long/Short) analysis — collapsible, collapsed by default -->
@@ -18197,11 +18223,12 @@ function setErrorEvoView(view,btnEl){
 function isolateLegendClick(e,legendItem,legend){
   var idx=legendItem.datasetIndex;
   var chart=legend.chart;
-  var onlyThisVisible=chart.data.datasets.every(function(ds,i){return i===idx?chart.isDatasetVisible(i):!chart.isDatasetVisible(i);});
+  if(chart.data.datasets[idx].type==='bar'){chart.setDatasetVisibility(idx,!chart.isDatasetVisible(idx));chart.update();return;} // trade bars: plain show/hide
+  var onlyThisVisible=chart.data.datasets.every(function(ds,i){return ds.type==='bar'||(i===idx?chart.isDatasetVisible(i):!chart.isDatasetVisible(i));});
   var showAll=onlyThisVisible;
   [charts.errorEvo,charts.errorEvoCount].forEach(function(ch){
     if(!ch||!ch.data||!ch.data.datasets||ch.data.datasets.length<=idx)return;
-    ch.data.datasets.forEach(function(ds,i){ch.setDatasetVisibility(i,showAll?true:i===idx);});
+    ch.data.datasets.forEach(function(ds,i){if(ds.type==='bar')return;ch.setDatasetVisibility(i,showAll?true:i===idx);});
     ch.update();
   });
 }
@@ -18210,9 +18237,84 @@ function isolateLegendClick(e,legendItem,legend){
 // legend label is interactive unless we tell it.
 function legendHoverCursor(e,legendItem,legend){legend.chart.canvas.style.cursor='pointer';}
 function legendLeaveCursor(e,legendItem,legend){legend.chart.canvas.style.cursor='default';}
+// ── Issue evolution: "Trends" view (default) — one small chart per issue with its own weighted trend line; "Combined" keeps the original two charts ──
+var _errorEvoMode='grid';try{_errorEvoMode=localStorage.getItem('tj-evo-mode')==='lines'?'lines':'grid';}catch(e){}
+var _errMiniKeys=[];
+function _errorEvoApplyMode(){
+  var grid=_errorEvoMode==='grid';
+  function show(id,on){var e=document.getElementById(id);if(e)e.style.display=on?'':'none';}
+  show('error-evo-grid',grid);show('error-evo-desc-grid',grid);show('error-evo-lines',!grid);show('error-evo-desc-lines',!grid);
+  var m=document.getElementById('error-evo-mode');
+  if(m)Array.prototype.forEach.call(m.querySelectorAll('.cal-view-tab'),function(b){b.classList.toggle('active',b.getAttribute('data-mode')===_errorEvoMode);});
+}
+function setErrorEvoMode(mode){
+  _errorEvoMode=mode==='lines'?'lines':'grid';
+  try{localStorage.setItem('tj-evo-mode',_errorEvoMode);}catch(e){}
+  _errorEvoApplyMode();
+  setTimeout(trdResizeAllCharts,0);
+}
+// Generic small-multiples grid: one mini line chart per def, each with a trade-weighted trend line, verdict and trade bars.
+// def: {name,color,cnt:[count per period],pol:'down'|'up'|null (which direction is good),wide,dash}
+var _miniKeys={};
+function _ptMiniGrid(el,prefix,defs,periodKeys,labels,ns,c){
+  (_miniKeys[prefix]||[]).forEach(function(k){if(charts[k]){try{charts[k].destroy();}catch(e){}charts[k]=null;}});_miniKeys[prefix]=[];
+  if(!el)return;
+  if(!defs.length){el.innerHTML='';return;}
+  if(!periodKeys.length){el.innerHTML='<div class="empty-state"><p>No dated trades yet</p></div>';return;}
+  var totN=ns.reduce(function(a,b){return a+b;},0);
+  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px">'+defs.map(function(d,i){
+    return'<div style="'+(d.wide?'grid-column:1/-1;':'')+'border:1px solid var(--border);border-radius:8px;padding:10px 12px 6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-weight:700;font-size:12px;color:var(--text)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+d.color+';margin-right:6px"></span>'+escHtml(d.name)+'</span><span id="'+prefix+'-v'+i+'" style="font-size:11px"></span></div><div id="'+prefix+'-s'+i+'" style="font-size:10px;color:var(--text3);margin-bottom:4px"></div><div style="position:relative;height:'+(d.wide?175:150)+'px"><canvas id="'+prefix+'-c'+i+'"></canvas></div></div>';
+  }).join('')+'</div>';
+  defs.forEach(function(d,i){
+    var tot=d.cnt.reduce(function(a,b){return a+b;},0);
+    var vals=d.cnt.map(function(n,j){return ns[j]?parseFloat((n/ns[j]*100).toFixed(1)):0;});
+    var tl=_ptTrendLine(vals,ns),verdict='<span style="color:var(--text3)">needs 3+ periods</span>';
+    if(tl){
+      var dlt=tl[tl.length-1]-tl[0],arrow=(dlt>0?'\u25B2 +':'\u25BC \u2212')+Math.abs(dlt).toFixed(0)+' pts';
+      if(Math.abs(dlt)<5)verdict='<span style="color:var(--amber);font-weight:700">\u25AC steady</span>';
+      else if(!d.pol)verdict='<span style="color:var(--text2);font-weight:700">'+arrow+'</span>';
+      else{var good=d.pol==='up'?dlt>0:dlt<0;verdict='<span style="color:var('+(good?'--green':'--red')+');font-weight:700">'+arrow+'</span> <span style="color:var(--text3)">'+(good?'improving':'getting worse')+'</span>';}
+    }
+    var vEl=document.getElementById(prefix+'-v'+i),sEl=document.getElementById(prefix+'-s'+i),cv=document.getElementById(prefix+'-c'+i);
+    if(vEl)vEl.innerHTML=verdict;
+    if(sEl)sEl.textContent=tot+' of '+totN+' trades ('+Math.round(totN?tot/totN*100:0)+'%)';
+    if(!cv)return;
+    var ds=[{label:d.name,data:vals,borderColor:d.color,backgroundColor:d.color,fill:false,tension:0,pointRadius:2.5,pointHoverRadius:5,borderWidth:2,borderDash:d.dash||[]}];
+    if(tl)ds.push({label:'Trend',data:tl,borderColor:c.tick,backgroundColor:c.tick,fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[5,4]});
+    var sc={x:{ticks:{color:c.tick,font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:d.wide?10:6},grid:{display:false}},y:{min:0,suggestedMax:100,ticks:{color:c.tick,font:{size:9},stepSize:50,callback:function(v){return v+'%';}},grid:{color:c.grid}}};
+    var lb=_ptBarDecor(labels,ns,ds,sc,c);
+    var key=prefix+'Mini'+i;_miniKeys[prefix].push(key);
+    charts[key]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:lb,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:function(it){var l=it[0].label;return Array.isArray(l)?l[0]:l;},label:function(ctx){return ctx.dataset.type==='bar'?(ctx.dataset.label+': '+ctx.parsed.y):(ctx.dataset.label+': '+ctx.parsed.y+'%');},afterBody:function(it){var j=it&&it[0]?it[0].dataIndex:-1;return j>=0?(d.cnt[j]+' of '+ns[j]+' trade'+(ns[j]===1?'':'s')):'';}}}},
+      scales:sc}});
+  });
+}
+function _renderErrorMini(byPeriod,periodKeys,labels,errKeys,palette,c){
+  var ns=periodKeys.map(function(k){return byPeriod[k].length;});
+  function cnt(f){return periodKeys.map(function(k){return byPeriod[k].filter(f).length;});}
+  var defs=[];
+  errKeys.forEach(function(k,i){defs.push({name:k,color:palette[i%palette.length],cnt:cnt(function(t){return tradeActiveErrors(t).indexOf(k)!==-1;}),pol:'down'});});
+  defs.push({name:'Clean',color:c.green,cnt:cnt(function(t){return tradeActiveErrors(t).length===0;}),pol:'up',dash:[5,3]});
+  _ptMiniGrid(document.getElementById('error-evo-grid'),'err',defs,periodKeys,labels,ns,c);
+}
+// Emotion trends: Trends (one chart per emotion) vs Combined (original overlay)
+var _ptEmoMode='grid';try{_ptEmoMode=localStorage.getItem('tj-pt-emo-mode')==='lines'?'lines':'grid';}catch(e){}
+function _ptEmoApplyMode(){
+  var g=_ptEmoMode==='grid';
+  var a=document.getElementById('pt-emo-grid'),b=document.getElementById('pt-emo-combined');
+  if(a)a.style.display=g?'':'none';if(b)b.style.display=g?'none':'';
+  var m=document.getElementById('pt-emo-mode');
+  if(m)Array.prototype.forEach.call(m.querySelectorAll('.cal-view-tab'),function(x){x.classList.toggle('active',x.getAttribute('data-mode')===_ptEmoMode);});
+}
+function setPtEmoMode(mode){
+  _ptEmoMode=mode==='lines'?'lines':'grid';
+  try{localStorage.setItem('tj-pt-emo-mode',_ptEmoMode);}catch(e){}
+  _ptEmoApplyMode();setTimeout(trdResizeAllCharts,0);
+}
 function _renderErrorEvo(trades){
   trades=trades||[];
   _errorEvoTrades=trades;
+  _ptSyncBarsUI();_errorEvoApplyMode();
   var c=chartColors(true);
   var errTypePalette=[c.red,c.amber,c.purple,c.accent,'#9ae3fd','#ffb395','#dc9deb','#ebd983','#95e4c1'];
   var dated=trades.filter(function(t){return !!t.entryTime;});
@@ -18251,14 +18353,22 @@ function _renderErrorEvo(trades){
     ds.push({label:'Clean',data:cleanData,borderColor:c.green,backgroundColor:c.green,fill:false,tension:0,pointRadius:2,pointHoverRadius:5,borderWidth:1.75,borderDash:[5,3]});
     return ds;
   }
+  try{_renderErrorMini(byPeriod,periodKeys,evoLabels,evoErrKeys,errTypePalette,c);}catch(e){console.error('Issue trends failed',e);}
+  var evoNs=periodKeys.map(function(pk){return byPeriod[pk].length;});
+  var tick=function(extra){var t={color:c.tick,font:{size:10}};for(var k in extra)t[k]=extra[k];return t;};
+  function evoTitle(items){var l=items[0].label;return Array.isArray(l)?l[0]:l;}
   // ── % of period's trades (top chart) ──
   if(charts.errorEvo)charts.errorEvo.destroy();
   var _cvEE=document.getElementById('chart-error-evo');
-  if(_cvEE)charts.errorEvo=safeChart(_cvEE.getContext('2d'),{type:'line',data:{labels:evoLabels,datasets:buildDatasets('pct')},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',onClick:isolateLegendClick,onHover:legendHoverCursor,onLeave:legendLeaveCursor,labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},tooltip:{callbacks:{label:function(ctx){return ctx.dataset.label+': '+ctx.parsed.y+'% of trades that '+(isMonth?'month':'year');}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},min:0,suggestedMax:100}}}});
+  var dsPct=buildDatasets('pct'),scPct={x:{ticks:tick(),grid:{display:false}},y:{ticks:tick({callback:function(v){return v+'%';}}),grid:{color:c.grid},min:0,suggestedMax:100}};
+  var lblPct=_ptBarDecor(evoLabels,evoNs,dsPct,scPct,c);
+  if(_cvEE)charts.errorEvo=safeChart(_cvEE.getContext('2d'),{type:'line',data:{labels:lblPct,datasets:dsPct},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',onClick:isolateLegendClick,onHover:legendHoverCursor,onLeave:legendLeaveCursor,labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},tooltip:{callbacks:{title:evoTitle,label:function(ctx){if(ctx.dataset.type==='bar')return ctx.dataset.label+': '+ctx.parsed.y;return ctx.dataset.label+': '+ctx.parsed.y+'% of trades that '+(isMonth?'month':'year');}}}},scales:scPct}});
   // ── Raw trade count (bottom chart) ──
   if(charts.errorEvoCount)charts.errorEvoCount.destroy();
   var _cvEC=document.getElementById('chart-error-evo-count');
-  if(_cvEC)charts.errorEvoCount=safeChart(_cvEC.getContext('2d'),{type:'line',data:{labels:evoLabels,datasets:buildDatasets('count')},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',onClick:isolateLegendClick,onHover:legendHoverCursor,onLeave:legendLeaveCursor,labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},tooltip:{callbacks:{label:function(ctx){return ctx.dataset.label+': '+ctx.parsed.y+' trade'+(ctx.parsed.y===1?'':'s');}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},stepSize:1,precision:0},grid:{color:c.grid}}}}});
+  var dsCnt=buildDatasets('count'),scCnt={x:{ticks:tick(),grid:{display:false}},y:{ticks:tick({stepSize:1,precision:0}),grid:{color:c.grid}}};
+  var lblCnt=_ptBarDecor(evoLabels,evoNs,dsCnt,scCnt,c);
+  if(_cvEC)charts.errorEvoCount=safeChart(_cvEC.getContext('2d'),{type:'line',data:{labels:lblCnt,datasets:dsCnt},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',onClick:isolateLegendClick,onHover:legendHoverCursor,onLeave:legendLeaveCursor,labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},tooltip:{callbacks:{title:evoTitle,label:function(ctx){return ctx.dataset.label+': '+ctx.parsed.y+' trade'+(ctx.parsed.y===1?'':'s');}}}},scales:scCnt}});
 }
 // ══ Trade Analytics additions: Overview, strengths/leaks, overtrading & tilt, exit-type performance ══
 // All figures here are NET of fees (same fee engine as the Dashboard's Total P/L card).
@@ -18524,8 +18634,9 @@ async function _renderTradeInfoAnalytics(trades,nm){
 var _ptView='month',_ptTrades=[];
 function setProcessTrendView(view,btnEl){
   _ptView=view;
-  var tabs=document.getElementById('pt-view-tabs');
-  if(tabs)Array.prototype.forEach.call(tabs.querySelectorAll('.cal-view-tab'),function(b){b.classList.toggle('active',b===btnEl);});
+  Array.prototype.forEach.call(document.querySelectorAll('.pt-view-tabs'),function(tabs){
+    Array.prototype.forEach.call(tabs.querySelectorAll('.cal-view-tab'),function(b){b.classList.toggle('active',b.getAttribute('data-view')===view);});
+  });
   _renderProcessTrends(_ptTrades).catch(function(e){console.error('Process trends failed',e);});
 }
 function _ptEmoChange(){_renderProcessTrends(_ptTrades).catch(function(e){console.error('Process trends failed',e);});}
@@ -18550,22 +18661,46 @@ function _ptPeriods(rows){
   var keys=Object.keys(by).sort();
   return{keys:keys,by:by,ns:keys.map(function(k){return by[k].length;})};
 }
-function _ptTrendLine(vals){
+// Weighted least squares: each period counts in proportion to its number of trades (ns), so a 1-trade period barely moves the line.
+function _ptTrendLine(vals,ns){
   var n=vals.length;if(n<3)return null;
-  var sx=0,sy=0,sxy=0,sxx=0;vals.forEach(function(y,x){sx+=x;sy+=y;sxy+=x*y;sxx+=x*x;});
-  var den=n*sxx-sx*sx;if(!den)return null;
-  var b=(n*sxy-sx*sy)/den,a=(sy-b*sx)/n;
+  var sw=0,sx=0,sy=0,sxy=0,sxx=0;
+  vals.forEach(function(y,x){var w=ns&&ns[x]>0?ns[x]:1;sw+=w;sx+=w*x;sy+=w*y;sxy+=w*x*y;sxx+=w*x*x;});
+  var den=sw*sxx-sx*sx;if(!den)return null;
+  var b=(sw*sxy-sx*sy)/den,a=(sy-b*sx)/sw;
   return vals.map(function(_,x){return parseFloat(Math.max(0,Math.min(100,a+b*x)).toFixed(1));});
+}
+// Trade-bar option: faint bars (right axis) showing trades per period. Shared by the process-trend charts and Issue evolution.
+var _ptBars=true;try{_ptBars=localStorage.getItem('tj-pt-bars')!=='0';}catch(e){}
+function _ptSyncBarsUI(){Array.prototype.forEach.call(document.querySelectorAll('.pt-bars-toggle'),function(i){i.checked=_ptBars;});}
+function setPtBars(on){
+  _ptBars=!!on;try{localStorage.setItem('tj-pt-bars',_ptBars?'1':'0');}catch(e){}
+  _ptSyncBarsUI();
+  _renderProcessTrends(_ptTrades).catch(function(e){console.error('Process trends failed',e);});
+  try{_renderErrorEvo(_errorEvoTrades);}catch(e){console.error('Issue evolution failed',e);}
+}
+// Adds the bar dataset + right axis (when enabled) and returns labels with "n=" under each. datasets/scales are mutated.
+function _ptBarDecor(labels,ns,datasets,scales,c){
+  if(!ns||ns.length!==labels.length||!ns.length)return labels;
+  var maxN=Math.max.apply(null,ns);
+  if(_ptBars){
+    datasets.push({type:'bar',label:'Trades in period',data:ns,yAxisID:'y2',backgroundColor:'rgba(128,128,128,.22)',borderWidth:0,barPercentage:.6,categoryPercentage:.9,order:5});
+    scales.y2={position:'right',min:0,max:Math.max(4,maxN*3),grid:{drawOnChartArea:false},ticks:{color:c.tick,font:{size:9},precision:0,maxTicksLimit:4,callback:function(v){return v<=maxN?v:'';}},title:{display:true,text:'trades',color:c.tick,font:{size:9}}};
+  }
+  return labels.map(function(l,i){return[l,'n='+ns[i]];});
 }
 function _ptDrawLine(chartKey,canvasId,labels,datasets,ns,unitWord){
   if(charts[chartKey]){charts[chartKey].destroy();charts[chartKey]=null;}
   var cv=document.getElementById(canvasId);if(!cv)return;
   var c=chartColors(true);
   cv.style.display='';
-  charts[chartKey]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-    plugins:{legend:{display:datasets.length>1,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},
-      tooltip:{callbacks:{label:function(ctx){return ctx.dataset.label+': '+ctx.parsed.y+'%';},afterBody:function(items){var i=items&&items[0]?items[0].dataIndex:-1;return i>=0&&ns?(ns[i]+' '+unitWord+(ns[i]===1?'':'s')+' in this period'):'';}}}},
-    scales:{x:{ticks:{color:c.tick,font:{size:10},maxRotation:0,autoSkip:true},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},min:0,suggestedMax:100}}}});
+  var ds=datasets.map(function(d){return d;});
+  var scales={x:{ticks:{color:c.tick,font:{size:10},maxRotation:0,autoSkip:true},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},min:0,suggestedMax:100}};
+  var lbls=_ptBarDecor(labels,ns,ds,scales,c);
+  charts[chartKey]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:lbls,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:ds.length>1,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},
+      tooltip:{callbacks:{title:function(items){var l=items[0].label;return Array.isArray(l)?l[0]:l;},label:function(ctx){return ctx.dataset.type==='bar'?(ctx.dataset.label+': '+ctx.parsed.y):(ctx.dataset.label+': '+ctx.parsed.y+'%');},afterBody:function(items){var i=items&&items[0]?items[0].dataIndex:-1;return i>=0&&ns?(ns[i]+' '+unitWord+(ns[i]===1?'':'s')+' in this period'):'';}}}},
+    scales:scales}});
 }
 function _ptHideChart(chartKey,canvasId){
   if(charts[chartKey]){charts[chartKey].destroy();charts[chartKey]=null;}
@@ -18584,8 +18719,110 @@ function _ptVerdictHtml(cmp,total,avg,higherIsBetter,subject){
   var word=flat?'Holding steady':(good?'Improving':'Slipping'),col=flat?'var(--amber)':(good?'var(--green)':'var(--red)');
   return'<b style="color:'+col+'">'+word+'</b> \u2014 your last '+cmp.n+' trades average '+cmp.recent.toFixed(0)+'% vs '+cmp.prior.toFixed(0)+'% in the '+cmp.n+' before ('+(d>=0?'+':'\u2212')+Math.abs(d).toFixed(0)+' pts). Overall: '+avg.toFixed(0)+'% across '+total+' trades.';
 }
+// ══ Calm vs unsettled (moved from the plots file; no rolling window — uses every trade) ══
+var _DISC_UNSETTLED=['Impatient','Fear','FOMO','Anxious','Procrastination']; // default non-calm tags; user-added tags stay neutral
+function _discMean(a){return a.length?a.reduce(function(s,v){return s+v;},0)/a.length:null;}
+function _discSigned(x,d){return(x>=0?'+':'\u2212')+Math.abs(x).toFixed(d==null?1:d);}
+function _discPfmt(p){return p<0.001?'<0.001':p.toFixed(3);}
+// Ordinary least squares of y on trade index 0..n-1, with a two-sided p-value for the slope.
+function _discOLS(y){
+  var n=y.length;if(n<3)return null;
+  var mx=(n-1)/2,my=_discMean(y),sxx=0,sxy=0,syy=0;
+  for(var i=0;i<n;i++){var dx=i-mx,dy=y[i]-my;sxx+=dx*dx;sxy+=dx*dy;syy+=dy*dy;}
+  var slope=sxy/sxx,icpt=my-slope*mx,sse=Math.max(0,syy-slope*sxy),df=n-2,se=Math.sqrt(sse/df/sxx);
+  var p=se===0?(slope===0?1:0):_edgeTTwoTailP(slope/se,df);
+  return{n:n,slope:slope,icpt:icpt,p:p,mean:my};
+}
+function _discHalves(y){var h=Math.floor(y.length/2);return{earlier:_discMean(y.slice(0,h)),recent:_discMean(y.slice(h))};}
+// Plain-language verdict. goodUp: true when a rising line is good news (adherence, clean rate, calm share).
+function _discVerdict(o){
+  if(o.n<o.minN)return'<span style="color:var(--text3)">Need at least '+o.minN+' '+o.noun+' to judge a trend \u2014 you have '+o.n+'.</span>';
+  if(o.y.every(function(v){return v===o.y[0];}))return'<span style="color:var(--text2);font-weight:700">\u25AC Flat</span>: all '+o.n+' '+o.noun+' sit at '+o.y[0].toFixed(0)+'% \u2014 there is nothing to trend yet.';
+  var per10=o.ols.slope*10,p=o.ols.p,up=per10>0,good=(up===o.goodUp),arrow=up?'\u25B2':'\u25BC',halves=_discHalves(o.y);
+  var tail=' <span style="color:var(--text3)">Earlier half '+halves.earlier.toFixed(0)+'% \u2192 recent half '+halves.recent.toFixed(0)+'%.</span>';
+  if(p<0.05)return'<span style="color:var('+(good?'--green':'--red')+');font-weight:700">'+arrow+' '+(good?'Improving':'Getting worse')+'</span>: '+_discSigned(per10)+' pts per 10 trades (p='+_discPfmt(p)+', very unlikely to be chance).'+tail;
+  if(p<0.2)return'<span style="color:var(--amber);font-weight:700">'+arrow+' Leaning '+(good?'better':'worse')+'</span>: '+_discSigned(per10)+' pts per 10 trades, but not conclusive yet (p='+_discPfmt(p)+').'+tail;
+  return'<span style="color:var(--text2);font-weight:700">\u25AC No clear trend</span>: drift of '+_discSigned(per10)+' pts per 10 trades is within normal noise (p='+_discPfmt(p)+').'+tail;
+}
+function _discNetR(t,nm){
+  var r=parseFloat(t.actualRR);if(isNaN(r))return null;
+  var m=nm&&nm[t.id];if(m&&parseFloat(t.riskDollar)>0)r-=(m.gross-m.net)/parseFloat(t.riskDollar);
+  return r;
+}
+function _discGroup(arr,nm){
+  var cl=arr.filter(function(t){return t.winLoss!=null&&_discNetR(t,nm)!=null;});
+  if(!cl.length)return null;
+  return{n:cl.length,avgR:_discMean(cl.map(function(t){return _discNetR(t,nm);})),wr:cl.filter(function(t){return t.winLoss===1;}).length/cl.length*100};
+}
+function _discOutcome(loA,hiA,hiLbl,loLbl,nm){
+  var a=_discGroup(hiA,nm),b=_discGroup(loA,nm);
+  if(!a||!b||a.n<5||b.n<5)return'';
+  function f(g){return'<b style="color:var('+(g.avgR>=0?'--green':'--red')+')">'+_discSigned(g.avgR,2)+'R</b> avg, '+g.wr.toFixed(0)+'% wins (n='+g.n+')';}
+  var small=Math.min(a.n,b.n)<10?' <span style="color:var(--text3)">\u2014 small sample, treat with caution.</span>':'';
+  return'<b>Does it pay off?</b> '+hiLbl+': '+f(a)+' &nbsp;vs&nbsp; '+loLbl+': '+f(b)+' (net of fees).'+small;
+}
+function _discChart(key,canvasId,labels,datasets,yMin,tip,c){
+  if(charts[key]){try{charts[key].destroy();}catch(e){}charts[key]=null;}
+  var cv=document.getElementById(canvasId);if(!cv)return;
+  charts[key]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:true,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},
+      tooltip:{callbacks:{title:function(items){return tip?tip(items[0].dataIndex):items[0].label;},label:function(ctx){var v=ctx.parsed.y;return v==null?null:ctx.dataset.label+': '+v.toFixed(1)+'%';}}}},
+    scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:8},grid:{display:false}},y:{min:yMin,max:100,ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid}}}}});
+}
+function _discYMin(vals){var lo=Math.min.apply(null,vals.filter(function(v){return v!=null;}));if(!isFinite(lo))return 0;return Math.max(0,Math.floor((lo-10)/10)*10);}
+function _discShow(cardId,hasData,msg){
+  var card=document.getElementById(cardId);if(!card)return;
+  var cv=card.querySelector('.chart-wrap'),m=card.querySelector('.disc-empty');
+  if(cv)cv.style.display=hasData?'':'none';
+  if(m){m.style.display=hasData?'none':'';m.textContent=msg||'';}
+}
+// Running average over ALL trades so far (starts at trade 5 so the first few 0/100 values don't swing the line).
+function _discCumulative(y,minP){
+  var out=[],sum=0;
+  for(var i=0;i<y.length;i++){sum+=y[i];out.push(i+1>=minP?sum/(i+1):null);}
+  return out;
+}
+async function _renderEmoCalm(trades){
+  var c=chartColors(true);
+  var stage=(document.getElementById('pt-emo-stage')||{}).value||'emoBefore';
+  var field=['emoBefore','emoAfter','emoComplete'].indexOf(stage)>=0?stage:'emoBefore';
+  var momentName={emoBefore:'before the trade',emoAfter:'after entry',emoComplete:'at completion'}[field];
+  var knownTags=[];try{knownTags=await getEmotionTags();}catch(e){}
+  var nm={};try{nm=await _trdBuildNetMap(trades);}catch(e){}
+  function setHtml(id,h){var e=document.getElementById(id);if(e)e.innerHTML=h;}
+  var all=(trades||[]).filter(function(t){return _ptDate(t);});
+  var emoAll=all.filter(function(t){return _emoParse(t[field],knownTags).tags.length>0;});
+  var eTags={};emoAll.forEach(function(t){eTags[t.id]=_emoParse(t[field],knownTags).tags;});
+  if(emoAll.length<5){
+    _discShow('disc-card-emo',false,'Needs at least 5 trades with emotion tags '+momentName+' (found '+emoAll.length+' of '+all.length+' trades).');
+    setHtml('disc-emo-verdict','');setHtml('disc-emo-outcome','');
+    if(charts.discEmo){try{charts.discEmo.destroy();}catch(e){}charts.discEmo=null;}
+    return;
+  }
+  _discShow('disc-card-emo',true);
+  var isCalm=function(t){return eTags[t.id].indexOf('Calm')!==-1;};
+  var isUns=function(t){return eTags[t.id].some(function(x){return _DISC_UNSETTLED.indexOf(x)!==-1;});};
+  var rows=emoAll.map(function(t){return{d:_ptDate(t),calm:isCalm(t)?100:0,uns:isUns(t)?100:0};}).sort(function(a,b){return a.d-b.d;});
+  var pk=_ptPeriods(rows);
+  function series(k){return pk.keys.map(function(p){return parseFloat(_ptMean(pk.by[p].map(function(r){return r[k];})).toFixed(1));});}
+  var cv=series('calm'),uv=series('uns');
+  var ds=[
+    {label:'Calm',data:cv,borderColor:c.green,backgroundColor:c.green,fill:false,tension:0,pointRadius:3,pointHoverRadius:5,borderWidth:2},
+    {label:'Unsettled ('+_DISC_UNSETTLED.slice(0,3).join(', ')+'\u2026)',data:uv,borderColor:c.red,backgroundColor:c.red,fill:false,tension:0,pointRadius:3,pointHoverRadius:5,borderWidth:2}
+  ];
+  var ct=_ptTrendLine(cv,pk.ns),ut=_ptTrendLine(uv,pk.ns);
+  if(ct)ds.push({label:'Calm trend',data:ct,borderColor:c.green,backgroundColor:c.green,fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[5,4]});
+  if(ut)ds.push({label:'Unsettled trend',data:ut,borderColor:c.red,backgroundColor:c.red,fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[5,4]});
+  _ptDrawLine('discEmo','chart-disc-emo',pk.keys.map(_ptLabel),ds,pk.ns,'trade');
+  var cAll=rows.map(function(r){return r.calm;}),uAll=rows.map(function(r){return r.uns;});
+  setHtml('disc-emo-verdict','<div><b>Calm:</b> '+_ptVerdictHtml(_ptRecentVsPrior(cAll),rows.length,_ptMean(cAll),true,'emotions')+'</div>'+
+    '<div style="margin-top:5px"><b>Unsettled:</b> '+_ptVerdictHtml(_ptRecentVsPrior(uAll),rows.length,_ptMean(uAll),false,'emotions')+'</div>');
+  setHtml('disc-emo-outcome',_discOutcome(emoAll.filter(function(t){return!isCalm(t);}),emoAll.filter(isCalm),'Calm '+momentName,'not Calm',nm)+
+    '<div style="margin-top:4px;color:var(--text3)">Based on '+emoAll.length+' of '+all.length+' trades that have an emotion logged '+momentName+'.</div>');
+}
 async function _renderProcessTrends(trades){
-  trades=trades||[];_ptTrades=trades;
+  trades=trades||[];_ptTrades=trades;_ptSyncBarsUI();_ptEmoApplyMode();
+  try{await _renderEmoCalm(trades);}catch(e){console.error('Calm vs unsettled failed',e);}
   var c=chartColors(true);
   var dated=trades.map(function(t){return{t:t,d:_ptDate(t)};}).filter(function(r){return r.d;}).sort(function(a,b){return a.d-b.d;});
   var unitWord=_ptView==='week'?'trade':'trade';
@@ -18605,7 +18842,7 @@ async function _renderProcessTrends(trades){
   }else{
     var pk=_ptPeriods(ckRows),vals=pk.keys.map(function(k){return parseFloat(_ptMean(pk.by[k].map(function(r){return r.v;})).toFixed(1));});
     var ds=[{label:'Avg checklist score',data:vals,borderColor:c.accent,backgroundColor:c.accent,fill:false,tension:0,pointRadius:3,pointHoverRadius:5,borderWidth:2}];
-    var tl=_ptTrendLine(vals);
+    var tl=_ptTrendLine(vals,pk.ns);
     if(tl)ds.push({label:'Trend',data:tl,borderColor:c.amber,backgroundColor:c.amber,fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[5,4]});
     _ptDrawLine('ptCk','chart-pt-ck',pk.keys.map(_ptLabel),ds,pk.ns,unitWord);
     var allV=ckRows.map(function(r){return r.v;});
@@ -18613,8 +18850,7 @@ async function _renderProcessTrends(trades){
   }
   // ── 2. Issues noted rate ──
   var isRows=dated.map(function(r){
-    var txt=String(r.t.issuesNotes||'').replace(/^\s*\d+\.\s*/gm,'').trim();
-    return{d:r.d,v:txt?100:0};
+    return{d:r.d,v:tradeActiveErrors(r.t).length>0?100:0}; // any issue TAG on the trade (not the free-text Issues box)
   });
   var isEl=document.getElementById('pt-issue-verdict');
   if(isRows.length<2){
@@ -18622,8 +18858,8 @@ async function _renderProcessTrends(trades){
     if(isEl)isEl.innerHTML='<span style="color:var(--text3)">Not enough trades yet.</span>';
   }else{
     var pi=_ptPeriods(isRows),ivals=pi.keys.map(function(k){return parseFloat(_ptMean(pi.by[k].map(function(r){return r.v;})).toFixed(1));});
-    var ids=[{label:'Trades with issues noted',data:ivals,borderColor:c.red,backgroundColor:c.red,fill:false,tension:0,pointRadius:3,pointHoverRadius:5,borderWidth:2}];
-    var itl=_ptTrendLine(ivals);
+    var ids=[{label:'Trades with an issue tagged',data:ivals,borderColor:c.red,backgroundColor:c.red,fill:false,tension:0,pointRadius:3,pointHoverRadius:5,borderWidth:2}];
+    var itl=_ptTrendLine(ivals,pi.ns);
     if(itl)ids.push({label:'Trend',data:itl,borderColor:c.amber,backgroundColor:c.amber,fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[5,4]});
     _ptDrawLine('ptIssue','chart-pt-issue',pi.keys.map(_ptLabel),ids,pi.ns,unitWord);
     var iv=isRows.map(function(r){return r.v;});
@@ -18640,6 +18876,7 @@ async function _renderProcessTrends(trades){
   var emV=document.getElementById('pt-emo-verdict'),emT=document.getElementById('pt-emo-table');
   if(emRows.length<2){
     _ptHideChart('ptEmo','chart-pt-emo');
+    try{_ptMiniGrid(document.getElementById('pt-emo-grid'),'emo',[],[],[],[],c);}catch(e){}
     if(emV)emV.innerHTML='<span style="color:var(--text3)">Needs trades with emotion tags picked for this stage (found '+emRows.length+').</span>';
     if(emT)emT.innerHTML='';
     return;
@@ -18652,6 +18889,15 @@ async function _renderProcessTrends(trades){
     return{label:g,data:pe.keys.map(function(k){var arr=pe.by[k];return parseFloat((arr.filter(function(r){return r.tags.indexOf(g)!==-1;}).length/arr.length*100).toFixed(1));}),borderColor:palette[i%palette.length],backgroundColor:palette[i%palette.length],fill:false,tension:0,pointRadius:2,pointHoverRadius:5,borderWidth:1.75};
   });
   _ptDrawLine('ptEmo','chart-pt-emo',pe.keys.map(_ptLabel),eds,pe.ns,unitWord);
+  try{
+    var mpal=[c.accent,c.amber,c.purple,'#9ae3fd','#ffb395','#dc9deb','#ebd983','#95e4c1'];
+    var mdefs=ranked.filter(function(g){return tot[g]>=3;}).slice(0,8).map(function(g,i){
+      var uns=_DISC_UNSETTLED.indexOf(g)!==-1;
+      return{name:g,color:g==='Calm'?c.green:(uns?c.red:mpal[i%mpal.length]),pol:g==='Calm'?'up':(uns?'down':null),
+        cnt:pe.keys.map(function(k){return pe.by[k].filter(function(r){return r.tags.indexOf(g)!==-1;}).length;})};
+    });
+    _ptMiniGrid(document.getElementById('pt-emo-grid'),'emo',mdefs,pe.keys,pe.keys.map(_ptLabel),pe.ns,c);
+  }catch(e){console.error('Emotion trend grid failed',e);}
   // earlier half vs recent half of the trades that have this stage's emotions logged
   var half=Math.floor(emRows.length/2),early=emRows.slice(0,half),late=emRows.slice(half);
   var enough=emRows.length>=8;
