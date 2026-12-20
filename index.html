@@ -2732,24 +2732,29 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         .viz-bv{font-size:10px;font-weight:700;color:var(--text);font-family:'DM Mono',ui-monospace,monospace;margin-bottom:3px;white-space:nowrap;min-height:12px}
         .viz-bb{width:100%;max-width:46px;border-radius:4px 4px 0 0}
         .viz-bl{font-size:9.5px;color:var(--text3);margin-top:5px;text-align:center;font-weight:600;white-space:nowrap}
-        .viz-colhl{box-shadow:0 0 0 2px var(--viz-hl)}
-        .viz-hh.viz-colhl{background:var(--viz-hl);border-radius:5px;color:var(--text)}
-        .viz-hc.viz-empty.viz-colhl{background:var(--viz-hl);opacity:1}
+        .viz-hgrid{position:relative;isolation:isolate}
+        .viz-coltint{position:absolute;inset:0;margin:-4px -3px;border-radius:9px;pointer-events:none;z-index:1;mix-blend-mode:screen;background:var(--viz-hl)}
+        .viz-hh.viz-hhl{color:var(--accent);font-weight:800}
+        .viz-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin-bottom:14px}
+        .viz-cg{display:flex;align-items:center;gap:8px}
+        .viz-cl{font-size:11.5px;font-weight:600;color:var(--text3);white-space:nowrap}
+        #viz-heat-card .dash-mode-btn{font-size:12px;padding:5px 12px}
+        .viz-cps .viz-bl{white-space:normal;line-height:1.15;word-break:break-word}
         .viz-hh{display:flex;align-items:flex-end;justify-content:center;font-size:10px;font-weight:700;color:var(--text3);padding-bottom:2px;text-align:center}
       </style>
       <div class="card" id="viz-heat-card" style="margin:22px 0 4px">
         <div class="card-header" style="flex-wrap:wrap;gap:8px">
           <span class="card-title">When you trade</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <div class="dash-mode-toggle" title="View"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('view','charts',this)">Charts</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('view','grid',this)">Detailed grid</button></div>
-            <div id="viz-heat-gridctl" style="display:none;gap:8px;flex-wrap:wrap;align-items:center">
-            <div class="dash-mode-toggle" title="Rows"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('rows','dow',this)">Weekday</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('rows','month',this)">Month trend</button></div>
-            <div class="dash-mode-toggle" title="Columns"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('cols','tod',this)">Time of day</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('cols','ltf',this)">Timeframe</button></div>
-            </div>
-            <div class="dash-mode-toggle" id="viz-heat-metric" title="Colour by"><button type="button" class="dash-mode-btn is-active" data-v="count" onclick="vizHeatSet('metric','count',this)">Entries</button><button type="button" class="dash-mode-btn" data-v="avgR" onclick="vizHeatSet('metric','avgR',this)">Avg R</button><button type="button" class="dash-mode-btn" data-v="wr" onclick="vizHeatSet('metric','wr',this)">Win rate</button><button type="button" class="dash-mode-btn" id="viz-heat-net-btn" data-v="net" onclick="vizHeatSet('metric','net',this)">Net P/L</button></div>
-          </div>
+          <div class="dash-mode-toggle" title="View"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('view','charts',this)">Charts</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('view','grid',this)">Detailed grid</button></div>
         </div>
         <div class="card-body">
+          <div class="viz-ctl">
+            <div class="viz-cg"><span class="viz-cl">Show</span><div class="dash-mode-toggle" id="viz-heat-metric" title="What each bar or cell shows"><button type="button" class="dash-mode-btn is-active" data-v="count" title="Number of trades entered" onclick="vizHeatSet('metric','count',this)">Entries</button><button type="button" class="dash-mode-btn" data-v="avgR" title="Average R per closed trade" onclick="vizHeatSet('metric','avgR',this)">Avg R</button><button type="button" class="dash-mode-btn" data-v="wr" title="Share of closed trades that won" onclick="vizHeatSet('metric','wr',this)">Win rate</button><button type="button" class="dash-mode-btn" id="viz-heat-net-btn" data-v="net" title="Total net profit or loss of closed trades" onclick="vizHeatSet('metric','net',this)">Net P/L</button></div></div>
+            <div id="viz-heat-gridctl" style="display:none;gap:10px 24px;flex-wrap:wrap;align-items:center">
+              <div class="viz-cg"><span class="viz-cl">Rows</span><div class="dash-mode-toggle" title="Rows"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('rows','dow',this)">Weekday</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('rows','month',this)">Month</button></div></div>
+              <div class="viz-cg"><span class="viz-cl">Columns</span><div class="dash-mode-toggle" title="Columns"><button type="button" class="dash-mode-btn is-active" onclick="vizHeatSet('cols','tod',this)">Time of day</button><button type="button" class="dash-mode-btn" onclick="vizHeatSet('cols','ltf',this)">Timeframe</button><button type="button" class="dash-mode-btn" title="Asian, London, New York… (New York time, same as the Market Session section)" onclick="vizHeatSet('cols','session',this)">Session</button></div></div>
+            </div>
+          </div>
           <div id="viz-heat-verdict" style="font-size:12px;line-height:1.7;margin-bottom:10px;color:var(--text2)"></div>
           <div id="viz-heat-grid" style="overflow-x:auto"></div>
           <div id="viz-heat-legend" style="font-size:10px;color:var(--text3);margin-top:8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap"></div>
@@ -20444,7 +20449,7 @@ function _renderDirectionAnalytics(trades){
 }
 // ── Entry-time-of-day breakdown (4-hour local-time blocks) ──────────
 // ══ Entry activity heatmap (Trade Analytics → Timing tab) ═══════════════════
-// Rows: weekday or month (month = trend over time). Columns: time of day (2h blocks)
+// Rows: weekday or month (month = trend over time). Columns: time of day (4h blocks, same as the bar charts)
 // or chart timeframe (LTF entry). Metric: entry count (default), avg R, win rate, net P/L.
 // Purely additive: own state, own DOM (#viz-heat-*), called from a try/catch hook.
 var _vizHeat={view:'charts',rows:'dow',cols:'tod',metric:'count',trades:[]};
@@ -20516,14 +20521,16 @@ function _vizHeatCharts(all,host,lEl){
   var lm={};all.forEach(function(t){var k=String(t.ltf||'').trim();if(k)(lm[k]=lm[k]||[]).push(t);});
   var lk=Object.keys(lm).sort(function(a,b){return lm[b].length-lm[a].length;}).slice(0,8).sort(function(a,b){return(_vizTfMin(a)-_vizTfMin(b))||a.localeCompare(b);});
   var tf=lk.map(function(k){return{l:k,arr:lm[k]};});
+  var sx={};all.forEach(function(t){var ms=getMarketSession(t.entryTime,t.assetType);if(ms)(sx[ms.label]=sx[ms.label]||[]).push(t);});
+  var ss=Object.keys(sx).sort(function(a,b){return(SESSION_ORDER_MAP[a]||0)-(SESSION_ORDER_MAP[b]||0);}).map(function(k){return{l:k,arr:sx[k]};});
   var sub={count:'height = entries',avgR:'height = entries \u00b7 colour = avg R',wr:'height = entries \u00b7 colour = win rate',net:'height = entries \u00b7 colour = net P/L'}[M];
-  function panel(title,bs){
+  function panel(title,bs,xc){
     if(bs.length<2)return'';
     function sv(arr){var v=val(arr);if(v==null)return null;var n=arr.filter(isClosed).length,P=M==='wr'?50:0;return P+(v-P)*(n/(n+3));}
     var max=1,pv=[];
     bs.forEach(function(b){var n0=b.arr.length;max=Math.max(max,n0);pv.push(M==='count'?(n0||null):sv(b.arr));});
     var SC=_vizScaleOf(M,pv);
-    var h='<div class="viz-cp"><div class="viz-cpt">'+title+'<span>'+sub+'</span></div><div class="viz-cbars">';
+    var h='<div class="viz-cp'+(xc||'')+'"><div class="viz-cpt">'+title+'<span>'+sub+'</span></div><div class="viz-cbars">';
     bs.forEach(function(b){
       var n=b.arr.length,v=val(b.arr),cn=b.arr.filter(isClosed).length,col,op=1;
       if(M==='count'){var pc=n?_vizPaint('count',n,SC,G,R,A):null;col=pc?pc.c:A;op=pc?.3+.7*pc.t:1;}
@@ -20535,7 +20542,7 @@ function _vizHeatCharts(all,host,lEl){
     });
     return h+'</div></div>';
   }
-  var out=panel('By time of day',tod)+panel('By weekday',dw)+panel('By month (trend)',mo)+panel('By chart timeframe',tf);
+  var out=panel('By time of day',tod)+panel('By weekday',dw)+panel('By month (trend)',mo)+panel('By chart timeframe',tf)+panel('By market session',ss,' viz-cps');
   host.innerHTML=out?'<div class="viz-cgrid">'+out+'</div>':'<div class="empty-state"><p>Not enough data to chart yet</p></div>';
   lEl.innerHTML=M==='count'?'Tallest, brightest bar in each chart = where you take the most entries':'Green = better, red = worse (brighter = stronger vs your own range) \u00b7 slightly dimmer = fewer than 3 closed trades \u00b7 hover a bar for details';
 }
@@ -20565,18 +20572,23 @@ function _vizHeatRender(){
   }
   // columns
   var cols=[],colOf;
-  if(S.cols==='ltf'){
+  if(S.cols==='session'){
+    var sm={};all.forEach(function(t){var ms=getMarketSession(t.entryTime,t.assetType);if(ms)sm[ms.label]=1;});
+    cols=Object.keys(sm).sort(function(a,b){return(SESSION_ORDER_MAP[a]||0)-(SESSION_ORDER_MAP[b]||0);}).map(function(k){return{k:k,l:k};});
+    if(!cols.length){host.innerHTML='<div class="empty-state"><p>No trades with a market session in the current filter</p></div>';vEl.innerHTML='';lEl.innerHTML='';return;}
+    colOf=function(t){var ms=getMarketSession(t.entryTime,t.assetType);return ms?ms.label:'x';};
+  }else if(S.cols==='ltf'){
     var cn={};all.forEach(function(t){var k=String(t.ltf||'').trim()||'\u2014';cn[k]=(cn[k]||0)+1;});
     var ck=Object.keys(cn).sort(function(a,b){return cn[b]-cn[a];}).slice(0,10);
     ck.sort(function(a,b){if(a==='\u2014')return 1;if(b==='\u2014')return-1;return(_vizTfMin(a)-_vizTfMin(b))||a.localeCompare(b);});
     cols=ck.map(function(k){return{k:k,l:k==='\u2014'?'none':k};});
     colOf=function(t){return String(t.ltf||'').trim()||'\u2014';};
   }else{
-    var hs=[];all.forEach(function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);if(!isNaN(h))hs.push(Math.floor(h/2));});
+    var hs=[];all.forEach(function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);if(!isNaN(h))hs.push(Math.floor(h/4));});
     if(!hs.length){host.innerHTML='<div class="empty-state"><p>No trades with an entry time in the current filter</p></div>';vEl.innerHTML='';lEl.innerHTML='';return;}
     var lo=Math.min.apply(null,hs),hi=Math.max.apply(null,hs);
-    for(var b=lo;b<=hi;b++)cols.push({k:String(b),l:_vizHrLbl(b*2)});
-    colOf=function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);return isNaN(h)?'x':String(Math.floor(h/2));};
+    for(var b=lo;b<=hi;b++)cols.push({k:String(b),l:['12\u20134a','4\u20138a','8a\u201312p','12\u20134p','4\u20138p','8p\u201312a'][b]});
+    colOf=function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);return isNaN(h)?'x':String(Math.floor(h/4));};
   }
   var rowKeys={},colKeys={};rows.forEach(function(r){rowKeys[r.k]=1;});cols.forEach(function(c){colKeys[c.k]=1;});
   var B={},RA={},CA={},GA=[];
@@ -20633,28 +20645,30 @@ function _vizHeatRender(){
   var cMax=0;cols.forEach(function(c){cMax=Math.max(cMax,(CA[c.k]||[]).length);});
   var hlCols={},nHl=0;
   cols.forEach(function(c){if(cMax>0&&(CA[c.k]||[]).length===cMax){hlCols[c.k]=1;nHl++;}});
-  if(nHl===cols.length||cols.length<2){hlCols={};nHl=0;}
-  var HLC=_hexA(A,Math.min(.34,.08+(cMax/tot)*1.1).toFixed(2));
+  if(M!=='count'||nHl===cols.length||cols.length<2){hlCols={};nHl=0;}
+  var HLC=_hexA(A,'0.15'),HLR='';
   function cell(arr,l,marg,rk,ck){
-    var v=val(arr),n=nOf(arr),hl=(ck!=null&&hlCols[ck])?' viz-colhl':'';
-    if(v==null)return'<div class="viz-hc viz-empty'+(marg?' viz-marg':'')+hl+'">\u00b7</div>';
+    var v=val(arr),n=nOf(arr);
+    if(v==null)return'<div class="viz-hc viz-empty'+(marg?' viz-marg':'')+'">\u00b7</div>';
     var sub=M==='count'?Math.round(arr.length/tot*100)+'%':'n='+n+(n<3?' \u26a0':'');
     var st=marg?'':'background:'+bg(arr,n,rk)+';';
-    return'<div class="viz-hc'+(marg?' viz-marg':'')+hl+'" style="'+st+'" title="'+escHtml(tip(l,arr))+'">'+fmt(v)+'<small>'+sub+'</small></div>';
+    return'<div class="viz-hc'+(marg?' viz-marg':'')+'" style="'+st+'" title="'+escHtml(tip(l,arr))+'">'+fmt(v)+'<small>'+sub+'</small></div>';
   }
-  var h='<div style="min-width:'+(110+cols.length*46)+'px"><div class="viz-hgrid" style="--viz-hl:'+HLC+';grid-template-columns:54px repeat('+cols.length+',minmax(42px,1fr)) 58px">';
-  h+='<div></div>'+cols.map(function(c){return'<div class="viz-hh'+(hlCols[c.k]?' viz-colhl':'')+'">'+escHtml(c.l)+'</div>';}).join('')+'<div class="viz-hh">All</div>';
+  var cw=S.cols==='session'?84:42;
+  var h='<div style="min-width:'+(110+cols.length*(cw+4))+'px"><div class="viz-hgrid" style="--viz-hl:'+HLC+';--viz-hl-ring:'+HLR+';grid-template-columns:54px repeat('+cols.length+',minmax('+cw+'px,1fr)) 58px;grid-template-rows:repeat('+(rows.length+2)+',auto)">';
+  h+='<div></div>'+cols.map(function(c){return'<div class="viz-hh'+(hlCols[c.k]?' viz-hhl':'')+'">'+escHtml(c.l)+'</div>';}).join('')+'<div class="viz-hh">All</div>';
   rows.forEach(function(r){
     h+='<div class="viz-hl">'+escHtml(r.l)+'</div>';
     cols.forEach(function(c){h+=cell(B[r.k+'|'+c.k],r.l+' \u00b7 '+c.l,false,r.k,c.k);});
     h+=cell(RA[r.k],r.l+' (all)',true);
   });
   h+='<div class="viz-hl">All</div>'+cols.map(function(c){return cell(CA[c.k],c.l+' (all)',true,null,c.k);}).join('')+cell(GA,'Everything',true);
+  cols.forEach(function(c,i){if(hlCols[c.k])h+='<div class="viz-coltint" aria-hidden="true" style="grid-column:'+(i+2)+'/'+(i+3)+';grid-row:1/-1"></div>';});
   h+='</div></div>';
   host.innerHTML=h;
   // ── verdict ──
   var cells=[];rows.forEach(function(r){cols.forEach(function(c){var a=B[r.k+'|'+c.k];if(a&&a.length)cells.push({l:r.l+' '+c.l,arr:a});});});
-  var rowWord=S.rows==='month'?'month':'weekday',colWord=S.cols==='ltf'?'timeframe':'time of day',lines=[];
+  var rowWord=S.rows==='month'?'month':'weekday',colWord=S.cols==='session'?'session':S.cols==='ltf'?'timeframe':'time of day',lines=[];
   function top(list,f,hi){var best=null;list.forEach(function(x){var v=f(x);if(v==null)return;if(!best||(hi?v>best.v:v<best.v))best={x:x,v:v};});return best;}
   if(M==='count'){
     var bc=top(cells,function(x){return x.arr.length;},true);
@@ -20686,11 +20700,12 @@ function _vizHeatRender(){
   var chip=function(c){return'<span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:'+c+'"></span>';};
   var chip=function(c){return'<span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:'+c+'"></span>';};
   var rw=S.rows==='month'?'month':'day';
-  var hlNote=nHl?' \u00b7 tinted column = your most-used '+(S.cols==='ltf'?'timeframe':'time slot')+' (most trades)':'';
+  var hlNote=nHl?' \u00b7 tinted column = your most-used '+(S.cols==='session'?'session':S.cols==='ltf'?'timeframe':'time slot')+' (most trades)':'';
+  var sessNote=S.cols==='session'?' \u00b7 sessions use New York time':'';
   if(M==='count'){
-    lEl.innerHTML='fewer '+[0,.17,.33,.5,.67,.83,1].map(function(t){var p=_vizPaint('count',t,{min:0,max:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+' more entries \u00b7 colours are scaled <b>within each '+rw+'</b> (row), busier rows are brighter \u00b7 % = share of all entries'+hlNote;
+    lEl.innerHTML='fewer '+[0,.17,.33,.5,.67,.83,1].map(function(t){var p=_vizPaint('count',t,{min:0,max:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+' more entries \u00b7 colours are scaled <b>within each '+rw+'</b> (row), busier rows are brighter \u00b7 % = share of all entries'+hlNote+sessNote;
   }else{
-    lEl.innerHTML='worse '+[-1,-.75,-.5,-.25].map(function(v){var p=_vizPaint('avgR',v,{abs:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+chip('var(--bg3)')+[.25,.5,.75,1].map(function(v){var p=_vizPaint('avgR',v,{abs:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+' better \u00b7 colours are scaled <b>within each '+rw+'</b> (row), weighted by trade count so small samples stay muted \u00b7 \u26a0 = fewer than 3 closed trades'+hlNote;
+    lEl.innerHTML='worse '+[-1,-.75,-.5,-.25].map(function(v){var p=_vizPaint('avgR',v,{abs:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+chip('var(--bg3)')+[.25,.5,.75,1].map(function(v){var p=_vizPaint('avgR',v,{abs:1},G,R,A);return chip(_hexA(p.c,p.a.toFixed(2)));}).join('')+' better \u00b7 colours are scaled <b>within each '+rw+'</b> (row), weighted by trade count so small samples stay muted \u00b7 \u26a0 = fewer than 3 closed trades'+hlNote+sessNote;
   }
 }
 function _vizTimingHeatmap(trades){_vizHeat.trades=trades||[];_vizHeatRender();}
