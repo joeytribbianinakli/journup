@@ -1141,6 +1141,36 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .trd-tab-panel{display:none}
 .trd-tab-panel.active{display:block}
 .trd-tab-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:-6px 2px 10px}
+/* ── Trade Analytics: grouped sections, jump chips, tab summary ── */
+.trd-sec-head{scroll-margin-top:70px}
+.trd-grp-body .trd-sec-head{margin:10px 2px 10px!important;padding-left:12px;border-left:2px solid var(--border)}
+/* spacing: same gap under every tab title; Expand/Collapse all sits on the title row instead of adding an empty row */
+.trd-tab-panel{position:relative}
+.trd-tab-panel>.analytics-group-label.first{margin-bottom:16px}
+.trd-tab-panel>.trd-tab-toolbar{position:absolute;top:2px;right:2px;margin:0}
+.trd-tab-head+.trd-sec-head{margin-top:0}
+.trd-tab-head{margin:0 2px 16px;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.trd-tab-summary{margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.trd-tab-summary:empty{display:none}
+.trd-sum-row{display:grid;grid-template-columns:140px minmax(0,1fr) minmax(0,1fr);gap:6px 18px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
+.trd-sum-row:last-child{border-bottom:none}
+.trd-sum-lbl{font-size:10px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase}
+.trd-sum-cell{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:12.5px;color:var(--text)}
+.trd-sum-wide{grid-column:2/-1;color:var(--text2)}
+.trd-sum-tag{flex:0 0 auto;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px}
+.trd-sum-tag.best{background:rgba(52,201,122,.14);color:var(--green)}
+.trd-sum-tag.weak{background:rgba(232,85,85,.14);color:var(--red)}
+.trd-sum-name{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.trd-sum-val{font-family:'DM Mono',ui-monospace,monospace;font-size:11.5px;flex:0 0 auto}
+.trd-sum-val.pos{color:var(--green)}
+.trd-sum-val.neg{color:var(--red)}
+@media(max-width:760px){.trd-sum-row{grid-template-columns:1fr}.trd-sum-wide{grid-column:auto}}
+.trd-tab-summary:empty{display:none}
+.trd-jump{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.trd-jump-lbl{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-right:2px}
+.trd-jump-chip{padding:3px 10px;border-radius:999px;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s}
+.trd-jump-chip:hover{background:var(--bg3);color:var(--accent);border-color:var(--accent)}
+
 /* ── Dashboard filter panel: collapsible global filter used on the dashboard ── */
 .dash-filter-bar{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:16px;overflow:hidden}
 .dash-filter-header{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;cursor:pointer;transition:background .1s;user-select:none}
@@ -2291,6 +2321,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <span id="trd-filter-summary" style="font-size:11px;font-weight:500;color:var(--text3);padding-left:8px;border-left:1px solid var(--border)"></span>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
+            <div class="viz-bars-ctl" id="trd-bars-ctl" title="Show or hide the coloured bars behind the numbers in every analytics table" style="margin:0 6px 0 0;gap:8px" onclick="event.stopPropagation()"><span class="trd-jump-lbl">Table bars</span><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div></div>
             <button class="filter-lock-btn" id="trd-filter-lock-btn" onclick="toggleFilterLock(event)" title="Lock filter bar to top while scrolling">
               <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
             </button>
@@ -2413,24 +2444,38 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
       <div class="stats-grid" id="dash-quality-stats"></div>
+      <div class="trd-sec-head" data-trd-jump="Ratings" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-ratings')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Ratings</span>
+        <svg id="trd-sec-ratings-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-ratings-body" class="trd-acc-body trd-grp-body" style="display:block">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
         <div class="card"><div class="card-header"><span class="card-title">User rating distribution</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-rating-dist"></canvas></div></div></div>
         <div class="card"><div class="card-header"><span class="card-title">Win rate by user rating</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-rating-perf"></canvas></div></div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
-        <div class="card"><div class="card-header"><span class="card-title">Error type frequency</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-error-dist"></canvas></div></div></div>
-        <div class="card"><div class="card-header"><span class="card-title">Avg P/L by error type</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-error-pl"></canvas></div></div></div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
         <div class="card"><div class="card-header"><span class="card-title">Setup rating distribution</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-setuprating-dist"></canvas></div></div></div>
         <div class="card"><div class="card-header"><span class="card-title">Win rate by setup rating</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-setuprating-perf"></canvas></div></div></div>
+      </div>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="Mistakes" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-mistakes')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Mistakes</span>
+        <svg id="trd-sec-mistakes-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-mistakes-body" class="trd-acc-body trd-grp-body" style="display:block">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+        <div class="card"><div class="card-header"><span class="card-title">Error type frequency</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-error-dist"></canvas></div></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Avg P/L by error type</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-error-pl"></canvas></div></div></div>
       </div>
       <div class="card" style="margin-bottom:22px">
         <div class="card-header"><span class="card-title">Error type impact</span></div>
         <div style="font-size:11px;color:var(--text3);padding:8px 16px 10px">Sorted by "Edge lost" — total R this mistake has cost you vs. your clean-trade baseline, worst first. "Win rate"/"Avg RR" count a trade toward every tag it carries (so they can add up to more than your total trades); "Solo WR (n)" isolates trades where this was the <em>only</em> tagged error, to check whether the mistake is bad on its own or only in combination — watch the n, small samples aren't conclusive.</div>
         <div class="table-wrap" id="dash-error-table"></div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleCollapsible('trd-issues-body','trd-issues-chevron');setTimeout(trdResizeAllCharts,0)">
+      </div>
+      <div class="trd-sec-head" data-trd-jump="Issues" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleCollapsible('trd-issues-body','trd-issues-chevron');setTimeout(trdResizeAllCharts,0)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Issues Over Time</span>
         <svg id="trd-issues-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2464,7 +2509,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleCollapsible('trd-emotions-body','trd-emotions-chevron');setTimeout(trdResizeAllCharts,0)">
+      <div class="trd-sec-head" data-trd-jump="Emotions" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleCollapsible('trd-emotions-body','trd-emotions-chevron');setTimeout(trdResizeAllCharts,0)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Emotions Over Time</span>
         <svg id="trd-emotions-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2501,7 +2546,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       </div>
       <!-- Checklist item breakdown by setup rating — which specific items get skipped most,
            and whether skipping them actually costs performance — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdItemBreakdown()">
+      <div class="trd-sec-head" data-trd-jump="Checklist" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdItemBreakdown()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/><line x1="7" y1="16" x2="10.5" y2="16"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Checklist Item Breakdown by Setup Rating</span>
         <svg id="trd-itembd-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2543,7 +2588,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
       <!-- Trade volume over time (monthly / yearly) — collapsible, open by default (tab already scopes this to just 2 sections) -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdVolume()">
+      <div class="trd-sec-head" data-trd-jump="Trade volume" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdVolume()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Trade Volume Over Time</span>
         <svg id="trd-volume-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2562,7 +2607,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       <!-- Exit & outcome breakdown (win / loss / breakeven, TP / SL / TSL / partial / manual) — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdOutcome()">
+      <div class="trd-sec-head" data-trd-jump="Exits &amp; outcomes" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdOutcome()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Exit &amp; Outcome Breakdown</span>
         <svg id="trd-outcome-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2582,8 +2627,27 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <span class="meth-toolbar-sep">·</span>
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
+      <!-- Risk-size analysis — collapsible, collapsed by default -->
+      <div class="trd-sec-head" data-trd-jump="Risk size" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdRisk()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Risk Size</span>
+        <svg id="trd-risk-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-risk-body" class="trd-acc-body" style="display:block">
+        <div class="stats-grid" id="dash-risk-stats"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+          <div class="card"><div class="card-header"><span class="card-title">Win rate by risk size</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-risk-wr"></canvas></div></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">Avg P/L by risk size</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-risk-pl"></canvas></div></div></div>
+        </div>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="R-multiples" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-rplan')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">R-multiples &amp; plan outcomes</span>
+        <svg id="trd-sec-rplan-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-rplan-body" class="trd-acc-body trd-grp-body" style="display:block">
       <!-- R-multiple distribution & payoff ratio — collapsible, open by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdRMulti()">
+      <div class="trd-sec-head" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdRMulti()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">R-Multiple Distribution &amp; Payoff Ratio</span>
         <svg id="trd-rmulti-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2596,7 +2660,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       <!-- Target vs Actual R (trade management efficiency) — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTargetEff()">
+      <div class="trd-sec-head" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTargetEff()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Target vs Actual R (Trade Management)</span>
         <svg id="trd-targeteff-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2608,21 +2672,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="card"><div class="card-header"><span class="card-title">Avg R by outcome vs plan</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-targeteff-r"></canvas></div></div></div>
         </div>
       </div>
-      <!-- Risk-size analysis — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdRisk()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-        <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Risk Size</span>
-        <svg id="trd-risk-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
-      </div>
-      <div id="trd-risk-body" class="trd-acc-body" style="display:block">
-        <div class="stats-grid" id="dash-risk-stats"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
-          <div class="card"><div class="card-header"><span class="card-title">Win rate by risk size</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-risk-wr"></canvas></div></div></div>
-          <div class="card"><div class="card-header"><span class="card-title">Avg P/L by risk size</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-risk-pl"></canvas></div></div></div>
-        </div>
       </div>
       <!-- Streak analysis — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdStreak()">
+      <div class="trd-sec-head" data-trd-jump="Streaks" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdStreak()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Win/Loss Streaks</span>
         <svg id="trd-streak-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2655,7 +2707,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
       <!-- Checklist adherence analysis — collapsible, open by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdChecklist()">
+      <div class="trd-sec-head" data-trd-jump="Checklist" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdChecklist()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Checklist Adherence vs. Performance</span>
         <svg id="trd-checklist-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2677,7 +2729,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       <!-- Direction (Long/Short) analysis — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdDirection()">
+      <div class="trd-sec-head" data-trd-jump="Long vs Short" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdDirection()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Long vs Short Performance</span>
         <svg id="trd-direction-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2689,7 +2741,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="card"><div class="card-header"><span class="card-title">Avg P/L: Long vs Short</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-direction-pl"></canvas></div></div></div>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTilt()">
+      <div class="trd-sec-head" data-trd-jump="Tilt" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTilt()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Overtrading &amp; Tilt</span>
         <svg id="trd-tilt-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2704,14 +2756,45 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       </div>
       <div class="trd-tab-panel" data-tab="tradeinfo">
       <div class="analytics-group-label first">Trade Info Fields</div>
+      <div class="trd-tab-toolbar">
+        <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),true)">Expand all</button>
+        <span class="meth-toolbar-sep">·</span>
+        <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="Setup" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-setup')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Setup</span>
+        <svg id="trd-sec-setup-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-setup-body" class="trd-acc-body trd-grp-body" style="display:block">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Strategy<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Strategy chosen on each trade. Shows which strategy actually earns money. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-strategy"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry model<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry model in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-model"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry method<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry method in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-method"></div></div></div>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="Management" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-mgmt')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Management</span>
+        <svg id="trd-sec-mgmt-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-mgmt-body" class="trd-acc-body trd-grp-body" style="display:block">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Single TP vs partial TPs<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares trades closed in one exit (no partial profits taken, whatever the exit: TP, SL or manual) with trades where you took partial profits, split by how many partials. \u2018Partial exit (details not logged)\u2019 = exit type marked Partial but no partial TP rows saved. Shows whether scaling out helps or costs you R. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-partials"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Trailing stop loss<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you trailed the stop loss vs trades where you did not (the “Trail SL” answer on the trade). Shows whether trailing improves results. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-trail"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">TP changed during the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you moved the take-profit after entry vs trades where you left it alone. Shows whether changing the TP mid-trade helps or hurts. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-tpchg"></div></div></div>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="Context" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-context')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Context</span>
+        <svg id="trd-sec-context-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-context-body" class="trd-acc-body trd-grp-body" style="display:block">
+      <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">What led to the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Each “What led to the trade” chip you ticked, with the results of every trade that had it. A trade with several chips counts in each of their rows. Shows which triggers or reasons for entering actually pay. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-led"></div></div></div>
       <div id="ti-rating-insight" style="font-size:12px;color:var(--text3);margin:0 2px 12px;line-height:1.6"></div>
       <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Your star rating vs results<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares the 1–5 star rating you give each trade with how it really turned out. If higher ratings do not produce better results, your gut feeling about trade quality is not matching reality yet. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-rating"></div></div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Strategy<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Strategy chosen on each trade. Shows which strategy actually earns money. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-strategy"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry model<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry model in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-model"></div></div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Entry method<span class="th-info" tabindex="0">i<span class="th-info-tip">Results grouped by the Entry method in the trade’s Classification box. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-method"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Single TP vs partial TPs<span class="th-info" tabindex="0">i<span class="th-info-tip">Compares trades closed in one exit (no partial profits taken, whatever the exit: TP, SL or manual) with trades where you took partial profits, split by how many partials. \u2018Partial exit (details not logged)\u2019 = exit type marked Partial but no partial TP rows saved. Shows whether scaling out helps or costs you R. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-partials"></div></div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Trailing stop loss<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you trailed the stop loss vs trades where you did not (the “Trail SL” answer on the trade). Shows whether trailing improves results. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-trail"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">TP changed during the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you moved the take-profit after entry vs trades where you left it alone. Shows whether changing the TP mid-trade helps or hurts. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-tpchg"></div></div></div>
-      <div style="margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">What led to the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">Each “What led to the trade” chip you ticked, with the results of every trade that had it. A trade with several chips counts in each of their rows. Shows which triggers or reasons for entering actually pay. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-led"></div></div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Issues noted vs no issues<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you wrote something in the Issues box vs trades with it empty. Shows how much trades with execution or setup problems cost you. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-issues"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion before the trade<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt BEFORE entering. A trade with several tags counts in each row. This is the most actionable one: it shows which mental states you should not trade in. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-before"></div></div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion after entry<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt right AFTER entering, while the trade was running. Multiple tags count in each row. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-after"></div></div><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Emotion at completion<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked for how you felt when the trade was complete. This is partly caused by the result itself, so read it as a reaction, not a cause. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-emo-complete"></div></div></div>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="Psychology" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-psych')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Psychology</span>
+        <svg id="trd-sec-psych-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-psych-body" class="trd-acc-body trd-grp-body" style="display:block">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px"><div class="card"><div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Issues noted vs no issues<span class="th-info" tabindex="0">i<span class="th-info-tip">Trades where you wrote something in the Issues box vs trades with it empty. Shows how much trades with execution or setup problems cost you. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span></div><div class="table-wrap" id="ti-issues"></div></div><div class="card" id="ti-emo-card"><div class="card-header" style="flex-wrap:wrap;gap:8px"><span class="card-title" style="display:inline-flex;align-items:center">Emotions<span class="th-info" tabindex="0">i<span class="th-info-tip">The emotion tags you picked at each stage of the trade: before entering, after entry, and at completion. A trade with several tags counts in each row. The &ldquo;Before the trade&rdquo; view is the most actionable: it shows which mental states you should not trade in. Columns: Trades = closed trades in that row; Win rate = % marked Win; Avg R = average actual R; Avg P/L and Total P/L are net of fees. Faded rows have fewer than 3 trades, too few to trust.</span></span></span><div class="cal-view-tabs" id="ti-emo-tabs"><button class="cal-view-tab active" data-stage="ti-emo-before" onclick="trdTiEmoSet('ti-emo-before',this)">Before</button><button class="cal-view-tab" data-stage="ti-emo-after" onclick="trdTiEmoSet('ti-emo-after',this)">After entry</button><button class="cal-view-tab" data-stage="ti-emo-complete" onclick="trdTiEmoSet('ti-emo-complete',this)">At completion</button></div></div><div class="table-wrap" id="ti-emo-before"></div><div class="table-wrap" id="ti-emo-after" style="display:none"></div><div class="table-wrap" id="ti-emo-complete" style="display:none"></div></div></div>
+      </div>
       </div>
       <div class="trd-tab-panel" data-tab="timing">
       <div class="analytics-group-label first">Timing &amp; Session Patterns</div>
@@ -2720,6 +2803,12 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <span class="meth-toolbar-sep">·</span>
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
+      <div class="trd-sec-head" data-trd-jump="When you trade" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-heat')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">When you trade</span>
+        <svg id="trd-sec-heat-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-heat-body" class="trd-acc-body trd-grp-body" style="display:block">
       <!-- Entry activity heatmap (weekday/month × time of day/timeframe) -->
       <style>
         .viz-hgrid{display:grid;gap:3px;align-items:stretch}
@@ -2765,8 +2854,15 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div id="viz-heat-legend" style="font-size:10px;color:var(--text3);margin-top:8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap"></div>
         </div>
       </div>
+      </div>
+      <div class="trd-sec-head" data-trd-jump="When" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="trdToggleSec('trd-sec-when')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">When (time of day, weekday, hold time)</span>
+        <svg id="trd-sec-when-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-sec-when-body" class="trd-acc-body trd-grp-body" style="display:block">
       <!-- Entry-time analysis — collapsible, open by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTime()">
+      <div class="trd-sec-head" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdTime()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Entry Time</span>
         <svg id="trd-time-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2778,9 +2874,36 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="card"><div class="card-header"><span class="card-title">Avg P/L by entry time</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-time-pl"></canvas></div></div></div>
         </div>
       </div>
+      <!-- Day-of-week analysis — collapsible, collapsed by default -->
+      <div class="trd-sec-head" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdDow()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Day of Week</span>
+        <svg id="trd-dow-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-dow-body" class="trd-acc-body" style="display:block">
+        <div class="stats-grid" id="dash-dow-stats"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+          <div class="card"><div class="card-header"><span class="card-title">Win rate by day of week</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-dow-wr"></canvas></div></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">Avg P/L by day of week</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-dow-pl"></canvas></div></div></div>
+        </div>
+      </div>
+      <!-- Hold-time analysis — collapsible, collapsed by default -->
+      <div class="trd-sec-head" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdHold()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Hold Time</span>
+        <svg id="trd-hold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div id="trd-hold-body" class="trd-acc-body" style="display:block">
+        <div class="stats-grid" id="dash-hold-stats"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+          <div class="card"><div class="card-header"><span class="card-title">Win rate by hold time</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-hold-wr"></canvas></div></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">Avg P/L by hold time</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-hold-pl"></canvas></div></div></div>
+        </div>
+      </div>
+      </div>
       <!-- Market session analysis (named, asset-aware sessions — Asian/London/NY for FX,
            Pre-Market/Opening Range/Power Hour/etc for stocks) — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdMarketSession()">
+      <div class="trd-sec-head" data-trd-jump="Sessions" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdMarketSession()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Market Session</span>
         <svg id="trd-marketsession-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2797,7 +2920,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       <!-- LTF entry analysis — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdLtf()">
+      <div class="trd-sec-head" data-trd-jump="Timeframe" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdLtf()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by LTF Entry</span>
         <svg id="trd-ltf-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2813,32 +2936,6 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="table-wrap" id="dash-ltf-table"></div>
         </div>
       </div>
-      <!-- Hold-time analysis — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdHold()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Hold Time</span>
-        <svg id="trd-hold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
-      </div>
-      <div id="trd-hold-body" class="trd-acc-body" style="display:block">
-        <div class="stats-grid" id="dash-hold-stats"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
-          <div class="card"><div class="card-header"><span class="card-title">Win rate by hold time</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-hold-wr"></canvas></div></div></div>
-          <div class="card"><div class="card-header"><span class="card-title">Avg P/L by hold time</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-hold-pl"></canvas></div></div></div>
-        </div>
-      </div>
-      <!-- Day-of-week analysis — collapsible, collapsed by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdDow()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Day of Week</span>
-        <svg id="trd-dow-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
-      </div>
-      <div id="trd-dow-body" class="trd-acc-body" style="display:block">
-        <div class="stats-grid" id="dash-dow-stats"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
-          <div class="card"><div class="card-header"><span class="card-title">Win rate by day of week</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-dow-wr"></canvas></div></div></div>
-          <div class="card"><div class="card-header"><span class="card-title">Avg P/L by day of week</span></div><div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-dow-pl"></canvas></div></div></div>
-        </div>
-      </div>
       </div>
       <div class="trd-tab-panel" data-tab="composition">
       <div class="analytics-group-label first">Markets &amp; Pairs</div>
@@ -2848,7 +2945,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <button class="meth-toolbar-btn" onclick="trdSetTabAccordions(this.closest('.trd-tab-panel'),false)">Collapse all</button>
       </div>
       <!-- Asset type analysis — collapsible, open by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdAssetType()">
+      <div class="trd-sec-head" data-trd-jump="Asset type" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdAssetType()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Asset Type</span>
         <svg id="trd-assettype-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2865,7 +2962,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
       </div>
       <!-- Pair analysis — collapsible, open by default -->
-      <div style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdPairs()">
+      <div class="trd-sec-head" data-trd-jump="Pairs" style="display:flex;align-items:center;gap:8px;margin:26px 2px 14px;cursor:pointer;user-select:none" onclick="toggleTrdPairs()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 21l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         <span style="font-size:14px;font-weight:700;color:var(--text)">Performance by Pair</span>
         <svg id="trd-pairs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;transition:transform .2s;transform:rotate(180deg)"><polyline points="6 9 12 15 18 9"/></svg>
@@ -15619,26 +15716,9 @@ function _vizTableBars(){
   var G='52,199,120',R='224,82,82';
   Array.prototype.forEach.call(document.querySelectorAll('.trd-tab-panel'),function(panel){
     var tables=panel.querySelectorAll('table.data');
-    var oldCtl=panel.querySelector(':scope > .viz-bars-ctl');if(oldCtl)oldCtl.parentNode.removeChild(oldCtl);
-    // one small toggle in each table card's header, right next to the table it affects
-    Array.prototype.forEach.call(tables,function(tb){
-      var card=tb.closest('.card'),hd=card&&card.querySelector(':scope > .card-header');
-      if(hd){
-        if(!hd.querySelector('.viz-bars-ctl')){
-          var l=document.createElement('div');l.className='viz-bars-ctl';l.title='Show or hide the coloured bars behind the numbers';
-          l.innerHTML='<div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div>';
-          hd.appendChild(l);
-        }
-      }else{
-        var wrap=tb.parentNode;
-        if(wrap&&wrap.parentNode&&!(wrap.previousElementSibling&&wrap.previousElementSibling.classList.contains('viz-bars-row'))){
-          var r=document.createElement('div');r.className='viz-bars-row';r.style.cssText='display:flex;justify-content:flex-end;margin:0 2px 6px';
-          r.innerHTML='<div class="viz-bars-ctl"><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div></div>';
-          wrap.parentNode.insertBefore(r,wrap);
-        }
-      }
-    });
-    Array.prototype.forEach.call(panel.querySelectorAll('.viz-bars-ctl .cal-view-tab'),function(b){b.classList.toggle('active',b.getAttribute('data-v')===(_vizRowBars?'1':'0'));});
+    // Plain/Bars is now ONE global toggle in the tab bar: remove any per-table copies and sync its active state
+    Array.prototype.forEach.call(panel.querySelectorAll('.viz-bars-ctl,.viz-bars-row'),function(n){if(n.parentNode)n.parentNode.removeChild(n);});
+    Array.prototype.forEach.call(document.querySelectorAll('#trd-bars-ctl .cal-view-tab'),function(b){b.classList.toggle('active',b.getAttribute('data-v')===(_vizRowBars?'1':'0'));});
     Array.prototype.forEach.call(tables,function(tb){
       var kinds={};
       Array.prototype.forEach.call(tb.querySelectorAll('thead th'),function(th,i){
@@ -19187,6 +19267,7 @@ async function _renderTradeAnalyticsImpl(){
     _renderTiltAnalytics(trades,_nm);
     _renderExitPerfTable(trades,_nm);
     await _renderTradeInfoAnalytics(trades,_nm);
+    try{_renderTrdTabSummaries(trades,_nm);}catch(e){console.error('Tab summaries failed',e);}
   }catch(e){console.error('Trade Analytics extras failed',e);}
   // Process trends (checklist score / issues / emotions over time) — isolated so it can never affect the sections above.
   try{ await _renderProcessTrends(trades); }catch(e){ console.error('Process trends failed',e); }
@@ -21330,6 +21411,8 @@ function toggleCollapsible(bodyId,chevronId){
   var open=body.style.display==='block';
   body.style.display=open?'none':'block';
   if(chevron)chevron.style.transform=open?'':'rotate(180deg)';
+  // Trade Analytics sections: remember open/closed and re-size charts that were drawn while hidden
+  if(body.classList.contains('trd-acc-body')){trdSecSave(bodyId,!open);setTimeout(trdResizeAllCharts,0);}
 }
 // ── Trade Analytics category tabs ──────────────────────────────────
 // Swaps which .trd-tab-panel is visible so only one topic's worth of collapsible
@@ -21366,13 +21449,143 @@ function trdRestoreTab(){
 function trdSetTabAccordions(panelEl,open){
   if(!panelEl)return;
   panelEl.querySelectorAll('.trd-acc-body').forEach(function(body){
-    body.style.display=open?'block':'none';
-    var chev=document.getElementById(body.id.replace('-body','-chevron'));
-    if(chev)chev.style.transform=open?'rotate(180deg)':'';
+    // "Collapse all" only folds the top-level sections; sub-sections keep their own state
+    if(!open&&body.parentElement&&body.parentElement.closest('.trd-acc-body'))return;
+    trdSecApply(body,open);trdSecSave(body.id,open);
   });
   setTimeout(trdResizeAllCharts,0);
 }
 document.addEventListener('DOMContentLoaded',trdRestoreTab);
+// ── Trade Analytics: section state, jump chips, tab summaries ──
+// Open/closed state of every .trd-acc-body is remembered in localStorage.
+// Default: everything starts expanded; whatever you collapse afterwards is remembered.
+var TRD_SEC_KEY='tj-trd-sec2';
+function trdSecLoad(){try{return JSON.parse(localStorage.getItem(TRD_SEC_KEY)||'{}')||{};}catch(e){return {};}}
+function trdSecSave(id,open){var m=trdSecLoad();m[id]=open?1:0;try{localStorage.setItem(TRD_SEC_KEY,JSON.stringify(m));}catch(e){}}
+function trdSecApply(body,open){
+  body.style.display=open?'block':'none';
+  var ch=document.getElementById(body.id.replace('-body','-chevron'));
+  if(ch)ch.style.transform=open?'rotate(180deg)':'';
+}
+function trdToggleSec(key){toggleCollapsible(key+'-body',key+'-chevron');}
+function trdTiEmoSet(id,btn){
+  ['ti-emo-before','ti-emo-after','ti-emo-complete'].forEach(function(x){var e=document.getElementById(x);if(e)e.style.display=(x===id)?'':'none';});
+  document.querySelectorAll('#ti-emo-tabs .cal-view-tab').forEach(function(b){b.classList.toggle('active',b===btn);});
+}
+function trdJump(bodyId){
+  var body=document.getElementById(bodyId);if(!body)return;
+  if(body.style.display!=='block'){trdSecApply(body,true);trdSecSave(bodyId,true);setTimeout(trdResizeAllCharts,0);}
+  var head=body.previousElementSibling;
+  if(head&&head.scrollIntoView)head.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function trdInitSections(){
+  var saved=trdSecLoad();
+  document.querySelectorAll('.trd-tab-panel').forEach(function(panel){
+    var bodies=Array.prototype.slice.call(panel.querySelectorAll('.trd-acc-body'));
+    var top=bodies.filter(function(b){return !(b.parentElement&&b.parentElement.closest('.trd-acc-body'));});
+    bodies.forEach(function(b){
+      var isTop=top.indexOf(b)>-1,sv=saved[b.id];
+      if(sv!==undefined)trdSecApply(b,!!sv);
+    });
+    var tb=panel.querySelector('.trd-tab-toolbar');if(!tb||panel.querySelector('.trd-tab-head'))return;
+    var chips=[];
+    top.forEach(function(b){
+      var h=b.previousElementSibling;
+      if(h&&h.getAttribute&&h.getAttribute('data-trd-jump'))chips.push('<button type="button" class="trd-jump-chip" onclick="trdJump(\''+b.id+'\')">'+h.getAttribute('data-trd-jump')+'</button>');
+    });
+    var head=document.createElement('div');head.className='trd-tab-head';
+    head.innerHTML='<div class="trd-tab-summary" id="trd-sum-'+panel.getAttribute('data-tab')+'"></div>'+(chips.length>=2?'<div class="trd-jump"><span class="trd-jump-lbl">Jump to</span>'+chips.join('')+'</div>':'');
+    tb.parentNode.insertBefore(head,tb.nextSibling);
+  });
+}
+document.addEventListener('DOMContentLoaded',trdInitSections);
+// One-line plain-text summary at the top of each tab (net of fees, same basis as the Overview tab).
+function _trdGrp(closed,keyFn,nm,minN){
+  var g={};
+  closed.forEach(function(t){var ks=keyFn(t);if(ks==null||ks==='')return;if(!Array.isArray(ks))ks=[ks];ks.forEach(function(k){if(!k)return;(g[k]=g[k]||[]).push(t);});});
+  return Object.keys(g).map(function(k){var st=_ovStats(g[k],nm);return{k:k,n:st.n,net:st.net,wr:st.wr};}).filter(function(o){return o.n>=(minN||3);});
+}
+function _trdBW(rows){
+  if(rows.length<2)return null;
+  rows=rows.slice().sort(function(a,z){return z.net-a.net;});
+  var b=rows[0],w=rows[rows.length-1];
+  return b.k===w.k?null:{b:b,w:w};
+}
+function _trdSetSum(tab,rows){
+  var el=document.getElementById('trd-sum-'+tab);if(!el)return;
+  var h='';
+  (rows||[]).forEach(function(r){
+    if(!r)return;
+    h+='<div class="trd-sum-row"><div class="trd-sum-lbl">'+escHtml(r.l)+'</div>';
+    if(r.b&&r.w){
+      [['best','Best',r.b],['weak','Weakest',r.w]].forEach(function(x){
+        var o=x[2];
+        h+='<div class="trd-sum-cell"><span class="trd-sum-tag '+x[0]+'">'+x[1]+'</span><span class="trd-sum-name">'+escHtml(o.k)+'</span><span class="trd-sum-val '+(o.net>=0?'pos':'neg')+'">'+escHtml(_ovMoney(o.net,true))+'</span></div>';
+      });
+    }else h+='<div class="trd-sum-cell trd-sum-wide">'+escHtml(r.t)+'</div>';
+    h+='</div>';
+  });
+  el.innerHTML=h;
+}
+function _renderTrdTabSummaries(trades,nm){
+  var closed=trades.filter(function(t){return t.winLoss!=null;});
+  var dow=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function ent(t){if(!t.entryTime)return null;var d=new Date(t.entryTime);return isNaN(d.getTime())?null:d;}
+  function bw(fn,minN){return _trdBW(_trdGrp(closed,fn,nm,minN));}
+  function money(o){return _ovMoney(o.net,true);}
+  function bwRow(l,o){return o?{l:l,b:o.b,w:o.w}:null;}
+  function errs(t){var e=[];try{e=tradeActiveErrors(t)||[];}catch(x){}return e;}
+  if(!closed.length){['quality','volume','risk','behavioral','tradeinfo','timing','composition'].forEach(function(k){_trdSetSum(k,[]);});return;}
+  // Timing
+  var sess=bw(function(t){if(!ent(t))return null;try{var m=getMarketSession(t.entryTime,t.assetType);return m&&m.label;}catch(e){return null;}});
+  var wd=bw(function(t){var d=ent(t);return d?dow[d.getDay()]:null;});
+  _trdSetSum('timing',[bwRow('Market session',sess),bwRow('Day of week',wd)]);
+  // Markets & pairs
+  _trdSetSum('composition',[bwRow('Pair',bw(function(t){return t.pair;})),bwRow('Asset type',bw(function(t){return t.assetType;}))]);
+  // Ratings & mistakes
+  var er=_trdGrp(closed,function(t){var e=errs(t);return e.length?e:null;},nm,3).sort(function(a,z){return a.net-z.net;});
+  var withErr=closed.filter(function(t){return errs(t).length>0;}).length;
+  var q=[];
+  if(er.length&&er[0].net<0)q.push({l:'Costliest mistake',t:er[0].k+' ('+money(er[0])+' over '+er[0].n+' trades)'});
+  q.push({l:'Trades with a mistake',t:Math.round(withErr/closed.length*100)+'% ('+withErr+' of '+closed.length+' trades)'});
+  var srt=closed.filter(function(t){return ent(t);}).sort(function(a,z){return ent(a)-ent(z);});
+  if(srt.length>=12){
+    var h=Math.floor(srt.length/2),A=srt.slice(0,h),B=srt.slice(h),ca={},cb={},up=0,dn=0;
+    A.forEach(function(t){errs(t).forEach(function(e){ca[e]=(ca[e]||0)+1;});});
+    B.forEach(function(t){errs(t).forEach(function(e){cb[e]=(cb[e]||0)+1;});});
+    Object.keys(Object.assign({},ca,cb)).forEach(function(k){
+      if((ca[k]||0)+(cb[k]||0)<4)return;
+      var ra=(ca[k]||0)/A.length,rb=(cb[k]||0)/B.length;
+      if(rb<ra)dn++;else if(rb>ra)up++;
+    });
+    if(dn||up)q.push({l:'Mistake trend',t:dn+' type'+(dn===1?'':'s')+' trending down \u00B7 '+up+' trending up (second half of your trades vs the first)'});
+  }
+  _trdSetSum('quality',q);
+  // Activity & outcomes
+  var byM={};srt.forEach(function(t){var d=ent(t),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');byM[k]=(byM[k]||0)+1;});
+  var mk=Object.keys(byM);
+  if(mk.length){
+    var top=mk.slice().sort(function(a,z){return byM[z]-byM[a];})[0],p=top.split('-');
+    _trdSetSum('volume',[
+      {l:'Activity',t:closed.length+' closed trades over '+mk.length+' month'+(mk.length===1?'':'s')+' (about '+(srt.length/mk.length).toFixed(1)+' per month)'},
+      {l:'Busiest month',t:mn[parseInt(p[1],10)-1]+" '"+p[0].slice(2)+' ('+byM[top]+' trades)'}]);
+  }else _trdSetSum('volume',[]);
+  // Risk & trade management
+  function avgR(w){var a=closed.filter(function(t){return t.winLoss===w&&t.actualRR!=null;});return a.length?a.reduce(function(s2,t){return s2+t.actualRR;},0)/a.length:null;}
+  var wR=avgR(1),lR=avgR(0),bestW=0,bestL=0,cw=0,cl=0,rk=[];
+  srt.forEach(function(t){if(t.winLoss===1){cw++;cl=0;}else if(t.winLoss===0){cl++;cw=0;}else{cw=0;cl=0;}if(cw>bestW)bestW=cw;if(cl>bestL)bestL=cl;});
+  if(wR!=null&&lR!=null)rk.push({l:'Average win / loss',t:(wR>=0?'+':'')+wR.toFixed(2)+'R / '+lR.toFixed(2)+'R'});
+  if(bestW||bestL)rk.push({l:'Longest streaks',t:'Win '+bestW+' \u00B7 Loss '+bestL});
+  _trdSetSum('risk',rk);
+  // Discipline & direction
+  var lg=_ovStats(closed.filter(function(t){return t.type==='Long';}),nm),sh=_ovStats(closed.filter(function(t){return t.type==='Short';}),nm);
+  function dirRow(n,o){return{l:n,t:_ovMoney(o.net,true)+' \u00B7 '+(o.wr!=null?o.wr.toFixed(0):'\u2014')+'% win rate \u00B7 '+o.n+' trades'};}
+  _trdSetSum('behavioral',(lg.n&&sh.n)?[dirRow('Long',lg),dirRow('Short',sh)]:[]);
+  // Trade info
+  _trdSetSum('tradeinfo',[bwRow('Strategy',bw(function(t){return tradeStrategyName(t);})),bwRow('Entry model',bw(function(t){return t.model;}))]);
+}
+
 // Charts drawn while their container is display:none get sized 0×0 by Chart.js —
 // resize() them right after the section opens so they render properly the first time.
 function toggleTrdVolume(){
