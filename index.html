@@ -29966,7 +29966,8 @@ async function runAiAnalysis(){
       if(sesF&&t.sessionId!==sesF)return false;
       if(!sesF&&aiTypeIds&&!aiTypeIds.has(t.sessionId))return false;
       if(!tradeInLoggedRange(t))return false;
-      if(typeF==='skipped'&&!t.skipped)return false; // 'taken' keeps skipped setups for their own section
+      if(typeF==='skipped'&&!t.skipped)return false;
+      if(typeF==='taken'&&t.skipped)return false;
       return true;
     });
     trades=enrichSkippedPL(trades);
@@ -29999,6 +30000,7 @@ async function runAiAnalysis(){
     var scores=aiComputeScores(metrics);
     // Render results
     aiRenderResults(metrics,scores,aiResponse,sessionInfo,trades.length,typeF);
+    aixTabs(container.querySelector('.ai-coach-body'));
   }catch(e){
     if(signal.aborted)return; // Stop already reset the page
     container.innerHTML='<div class="ai-result-area"><div class="ai-error-box">'+
@@ -37609,6 +37611,10 @@ setTimeout(reviewUpdateNavBadge,2500);
 #aix-body{overflow-y:auto;padding:4px 18px 18px;font-size:13px;line-height:1.65}
 #aix-body h4{margin:18px 0 6px;font-size:13px;color:var(--accent)}
 #aix-body section>div{white-space:pre-wrap;overflow-wrap:anywhere}
+.aix-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0;border-bottom:1px solid var(--border)}
+.aix-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:7px 10px;font:inherit;font-size:12px;font-weight:600;color:var(--text3);cursor:pointer}
+.aix-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.ai-coach-body .ai-result-card{margin-bottom:8px}
 #aix-body .ai-error-box{margin-top:14px}
 .aix-box.aix-ask{width:min(400px,100%)}
 .aix-ask .aix-head{border:0;padding:18px 20px 0}
@@ -37717,6 +37723,33 @@ async function aixReviewJob(){
   return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+', based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),key:'r|'+prompt,
     run:function(signal){return aiCallRetry(prompt,signal,AIX_SYSTEM);}};
 }
+// Groups report sections under tabs. Display only: every section is moved, none dropped.
+var AIX_GROUPS=[['Action plan',/ACTION PLAN|FOCUS|PRIORIT|GOALS FOR|KEEP, STOP|IMPROVEMENT SCOPE|PROCESS CHANGES|LAST GOAL/],
+  ['Strengths & mistakes',/GOOD|STRENGTH|MISTAKE|LEAK|HABIT|EDGE|LESSON|SAID|IMPROVING|FOLLOW|GOALS SET|CHANGED/],
+  ['Execution & risk',/SETUP|ENTRIES|RISK|SKIPPED/],['Psychology, timing & journal',/./]];
+function aixTabs(host){
+  if(!host||host.children.length<5)return;
+  var items=Array.from(host.children).map(function(el){
+    var h=el.querySelector('h4,.ai-result-card-title');
+    return{el:el,t:(h?h.textContent:'').toUpperCase().replace(/\(.*\)/,'')};
+  });
+  var bar=document.createElement('div');bar.className='aix-tabs';host.appendChild(bar);
+  AIX_GROUPS.forEach(function(g,i){
+    var mine=items.filter(function(x){return AIX_GROUPS.findIndex(function(a){return a[1].test(x.t);})===i||(i===3&&!x.t);});
+    if(!mine.length)return;
+    var first=/ACTION|FOCUS|PRIORIT|GOALS FOR/;
+    mine.sort(function(a,z){return first.test(z.t)-first.test(a.t);});
+    var panel=document.createElement('div'),tab=document.createElement('button');
+    mine.forEach(function(x){panel.appendChild(x.el);});
+    tab.type='button';tab.textContent=g[0];panel.hidden=!!bar.children.length;
+    if(!panel.hidden)tab.className='on';
+    tab.onclick=function(){
+      Array.from(bar.children).forEach(function(b){b.className=b===tab?'on':'';});
+      Array.from(host.children).forEach(function(c){if(c!==bar)c.hidden=c!==panel;});
+    };
+    bar.appendChild(tab);host.appendChild(panel);
+  });
+}
 function aixModal(){
   var o=document.getElementById('aix-overlay');if(o)return o;
   o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
@@ -37788,6 +37821,7 @@ async function aixRun(fresh){
   }
   _aix.text=text;copy.style.display=again.style.display='';
   body.innerHTML=aiParseResponse(text).map(function(s){return'<section>'+(s.title?'<h4>'+escHtml(s.title)+'</h4>':'')+'<div>'+escHtml(s.body)+'</div></section>';}).join('');
+  aixTabs(body);
   body.scrollTop=0;
 }
 </script>
