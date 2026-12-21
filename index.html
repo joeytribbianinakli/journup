@@ -29406,7 +29406,53 @@ function aiScoreModel(id, provider){
   if(s.indexOf('lite')!==-1)score-=10;
   return score;
 }
-function aiRankModels(rawList, provider){
+// ── OpenRouter model health ──────────────────────────────
+// GET /models/{author}/{slug}/endpoints reports each host's status (0 = healthy, negative = degraded)
+// and uptime. It costs no inference quota. If the check itself fails the model counts as "unknown" and
+// is kept, so a broken health check can never empty the list.
+var _aiHealth={};
+function aiBadModels(){
+  var o={},now=Date.now();
+  try{o=JSON.parse(localStorage.getItem('tj-ai-bad-models')||'{}');}catch(e){o={};}
+  Object.keys(o).forEach(function(k){if(now-o[k]>30*60*1000)delete o[k];});
+  return o;
+}
+// Remember (30 min, this browser) a model that just failed because its host is down — not for rate limits or oversize prompts.
+function aiMarkBadModel(id,msg){
+  if(!id||!/degraded|cannot be invoked|no endpoints|unavailable|provider returned error/i.test(msg||''))return;
+  if(/429|rate.?limit|too many|quota|too large|context|maximum/i.test(msg))return;
+  var o=aiBadModels();o[id]=Date.now();
+  try{localStorage.setItem('tj-ai-bad-models',JSON.stringify(o));}catch(e){}
+}
+async function aiModelHealthy(id,key){
+  if(_aiHealth[id]!==undefined)return _aiHealth[id];
+  var ids=[id];if(id.indexOf(':')>0)ids.push(id.split(':')[0]);
+  for(var i=0;i<ids.length;i++){
+    try{
+      var path=ids[i].split('/').map(encodeURIComponent).join('/');
+      var r=await fetch('https://openrouter.ai/api/v1/models/'+path+'/endpoints',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(6000)});
+      if(!r.ok)continue;
+      var d=await r.json(),eps=(d.data&&d.data.endpoints)||[];
+      if(i>0){var fr=eps.filter(function(e){return e.pricing&&parseFloat(e.pricing.prompt)===0;});if(fr.length)eps=fr;} // base id: judge only its free endpoints
+      if(!eps.length)continue;
+      return _aiHealth[id]=eps.some(function(e){
+        return (e.status==null||e.status>=0)&&(e.uptime_last_30m==null||e.uptime_last_30m>=50)&&(e.uptime_last_5m==null||e.uptime_last_5m>0);
+      });
+    }catch(e){}
+  }
+  return true; // unknown
+}
+// First `want` models from the ranked list that are up, keeping rank order; checks 8 at a time.
+async function aiHealthyTop(ranked,key,want){
+  var out=[],bad=aiBadModels();
+  for(var i=0;i<ranked.length&&out.length<want;i+=8){
+    var batch=ranked.slice(i,i+8);
+    var res=await Promise.all(batch.map(function(m){return bad[m.id]?false:aiModelHealthy(m.id,key);}));
+    batch.forEach(function(m,k){if(res[k]&&out.length<want)out.push(m);});
+  }
+  return out;
+}
+function aiRankModels(rawList, provider, limit){
   // For OpenRouter, only consider free models
   if(provider==='openrouter'){
     rawList=rawList.filter(function(m){return (m.id||'').indexOf(':free')!==-1;});
@@ -29417,7 +29463,7 @@ function aiRankModels(rawList, provider){
     return {id:id, score:score};
   }).filter(function(m){return m.score>-9999;});
   scored.sort(function(a,b){return b.score-a.score;});
-  var top=scored.slice(0,5);
+  var top=scored.slice(0,limit||5);
   return top.map(function(m,i){
     var label=m.id
       .replace(/:free$/,'')
@@ -29462,7 +29508,16 @@ async function aiFetchModels(provider){
     sel.disabled=false;
     return;
   }
-  var top5=aiRankModels(rawList, provider);
+  var top5,skipN=0;
+  if(provider==='openrouter'){
+    var cand=aiRankModels(rawList,provider,30);
+    if(status)status.textContent='checking which models are up…';
+    var okList=await aiHealthyTop(cand,key,5);
+    if(okList.length){
+      skipN=cand.findIndex(function(c){return c.id===okList[okList.length-1].id;})+1-okList.length;
+      top5=okList.map(function(m,i){return{id:m.id,label:(i+1)+'. '+m.label.replace(/^\d+\. /,'')};});
+    }else top5=cand.slice(0,5); // nothing reported healthy (or checks unavailable): keep the plain ranking
+  }else top5=aiRankModels(rawList, provider);
   sel.innerHTML=top5.map(function(m,i){
     return'<option value="'+escHtml(m.id)+'">'+escHtml(m.label)+'</option>';
   }).join('');
@@ -29473,8 +29528,9 @@ async function aiFetchModels(provider){
   if(savedModel&&matchInList){sel.value=savedModel;}
   else if(top5.length){sel.value=top5[0].id;}
   if(top5.length){aiUpdateBestPick(provider, top5[0]);}
-  if(status)status.textContent='✓ '+rawList.length+' models ranked';
-  setTimeout(function(){if(status)status.textContent='';},3000);
+  var downNote=provider==='openrouter'&&savedModel&&!matchInList&&(_aiHealth[savedModel]===false||aiBadModels()[savedModel]);
+  if(status)status.textContent=downNote?'⚠ your saved model is down — showing the top working one, press Save to switch':'✓ top '+top5.length+' working'+(skipN>0?' ('+skipN+' down, skipped)':'')+' of '+rawList.length+' models';
+  setTimeout(function(){if(status)status.textContent='';},downNote?10000:4000);
   sel.disabled=false;
   sel.onchange=function(){
     var idx=sel.selectedIndex;
@@ -29542,9 +29598,9 @@ async function aiCallLLM(prompt,systemPrompt){
       body:JSON.stringify({model:model2,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
       signal:abortSig||AbortSignal.timeout(180000)
     });
-    if(!resp2.ok){var err=await resp2.json().catch(function(){return{};});throw new Error(aiOpenRouterError(err,resp2.status));}
+    if(!resp2.ok){var err=await resp2.json().catch(function(){return{};});var em=aiOpenRouterError(err,resp2.status);aiMarkBadModel(model2,em);throw new Error(em);}
     var d2=await resp2.json();
-    if(d2&&d2.error)throw new Error(aiOpenRouterError(d2,200)); // OpenRouter can send an error inside a 200 reply
+    if(d2&&d2.error){var em2=aiOpenRouterError(d2,200);aiMarkBadModel(model2,em2);throw new Error(em2);} // OpenRouter can send an error inside a 200 reply
     _aiFinish=d2.choices&&d2.choices[0]&&d2.choices[0].finish_reason;return (d2.choices&&d2.choices[0]&&d2.choices[0].message&&d2.choices[0].message.content)||'';
   } else if(provider==='groq'){
     var gkey=cfg.groqKey;
