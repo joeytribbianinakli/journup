@@ -37864,7 +37864,7 @@ function aixModal(){
   o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><div id="aix-model"></div></div>'
     +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun(true)">Run again</button>'
-    +'<button class="btn btn-ghost btn-sm" id="aix-set" onclick="aixSettings()" title="Change provider or model in Settings">AI settings</button><button class="btn btn-ghost btn-sm" id="aix-full" onclick="aixFull()"></button><button class="btn btn-ghost btn-sm" id="aix-x" onclick="aixClose()">Close</button></div><div id="aix-body"></div></div>';
+    +'<button class="dm-review-btn" id="aix-set" onclick="aixSettings()" title="AI settings (provider &amp; model)" aria-label="AI settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="dm-review-btn" id="aix-full" onclick="aixFull()" title="Full window" aria-label="Full window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg></button><button class="btn btn-ghost btn-sm btn-icon" id="aix-x" onclick="aixClose()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="aix-body"></div></div>';
   o.addEventListener('mousedown',function(e){if(e.target===o&&!_aix.ctl)aixClose();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open')&&!document.querySelector('.detail-overlay.open'))aixClose();},true);
   document.body.appendChild(o);aixFull(true);return o;
@@ -37875,13 +37875,16 @@ function aiModelLabel(){
   var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cerebras:'cerebrasModel'}[p]]||'';
   return (names[p]||p)+' · '+(mdl||'no model selected');
 }
+var AIX_ICON_EXPAND='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg>',AIX_ICON_SHRINK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
 function aixFull(init){
   var o=document.getElementById('aix-overlay'),b=document.getElementById('aix-full');if(!o||!b)return;
   var on;
   try{on=init===true?localStorage.getItem('tj-aix-full')==='1':!o.classList.contains('aix-full');
     if(init!==true)localStorage.setItem('tj-aix-full',on?'1':'0');}catch(e){on=init===true?false:!o.classList.contains('aix-full');}
   o.classList.toggle('aix-full',on);
-  b.textContent=on?'Exit full window':'Full window';
+  var t=on?'Exit full window':'Full window';
+  b.title=t;b.setAttribute('aria-label',t);b.classList.toggle('active',on);
+  b.innerHTML=on?AIX_ICON_SHRINK:AIX_ICON_EXPAND;
 }
 function aixSettings(){
   if(_aix.ctl&&!confirm('An analysis is running. Opening settings will stop it. Continue?'))return;
