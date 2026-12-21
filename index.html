@@ -30020,8 +30020,8 @@ async function runAiAnalysis(){
 // Map AI color word to CSS variable
 function aiColor(c){return c==='green'?'var(--green)':c==='red'?'var(--red)':'var(--amber)';}
 // ── Render results ────────────────────────────────────────
-function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF){
-  var container=document.getElementById('ai-result-container');
+function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF,opts){
+  var container=(opts&&opts.container)||document.getElementById('ai-result-container');
   // Parse AI response into sections
   var displayText=aiText.indexOf('SCORES_JSON')!==-1?aiText.slice(0,aiText.indexOf('SCORES_JSON')).trim():aiText;
   var sections=aiParseResponse(displayText);
@@ -30029,14 +30029,15 @@ function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF){
   // Expand / Collapse all toolbar
   html+='<div class="ai-collapse-toolbar">';
   html+='<span class="ai-collapse-toolbar-label">Sections:</span>';
-  html+='<button class="btn btn-sm btn-ghost" onclick="aiExpandCollapseAll(true)" title="Expand all sections">';
+  html+='<button class="btn btn-sm btn-ghost" onclick="aiExpandCollapseAll(true,this)" title="Expand all sections">';
   html+='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>Expand all</button>';
-  html+='<button class="btn btn-sm btn-ghost" onclick="aiExpandCollapseAll(false)" title="Collapse all sections">';
+  html+='<button class="btn btn-sm btn-ghost" onclick="aiExpandCollapseAll(false,this)" title="Collapse all sections">';
   html+='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Collapse all</button>';
   html+='</div>';
+  if(m){
   // Session header
   html+='<div class="ai-result-card">';
-  html+='<div class="ai-result-card-header"><div class="ai-result-card-icon" style="background:var(--accent)"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div><div class="ai-result-card-title">Session Overview'+(sessionInfo?' — '+escHtml(sessionInfo.name):'')+'</div></div>';
+  html+='<div class="ai-result-card-header"><div class="ai-result-card-icon" style="background:var(--accent)"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div><div class="ai-result-card-title">'+((opts&&opts.overviewTitle)?escHtml(opts.overviewTitle):'Session Overview'+(sessionInfo?' — '+escHtml(sessionInfo.name):''))+'</div></div>';
   html+='<div class="ai-result-card-body">';
   html+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">';
   html+=m.byCcy?'<span class="ai-stat-mini">P/L: '+Object.keys(m.byCcy).map(function(cc){return _plSigned(m.byCcy[cc].totalPL,ccySym(cc))+' '+cc;}).join(' \u00b7 ')+'</span>':'<span class="ai-stat-mini" style="color:'+(m.totalPL>=0?'var(--green)':'var(--red)')+'">P/L: '+(m.totalPL>=0?'+':'')+m.sym+m.totalPL.toFixed(2)+'</span>';
@@ -30133,6 +30134,7 @@ function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF){
     }
     html+='</div></div>';
   }
+  }
   // AI narrative — all sections nested inside a single parent "AI Coach Analysis" collapsible card
   if(aiText){
     // Parent card
@@ -30183,8 +30185,8 @@ function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF){
     }
     html+='</div></div>'; // close parent card body + card
   }
-  if(!/ACTION PLAN/i.test(aiText))html+='<div class="ai-error-box">The reply may be cut off (no Action Plan). Run again or pick a model with a longer output.</div>';
-  html+='<div style="font-size:10px;color:var(--text3);text-align:right;padding:4px 2px">All '+(m.totalTrades+(typeF==='taken'?m.skippedCount:0))+' matching trades analyzed'+(m.pending?' ('+m.pending+' pending)':'')+'. Analysis generated at '+new Date().toLocaleTimeString()+'</div>';
+  if(!((opts&&opts.planRe)||/ACTION PLAN/i).test(aiText))html+='<div class="ai-error-box">The reply may be cut off (no Action Plan). Run again or pick a model with a longer output.</div>';
+  html+='<div style="font-size:10px;color:var(--text3);text-align:right;padding:4px 2px">'+((opts&&opts.footer)?escHtml(opts.footer):(m?'All '+(m.totalTrades+(typeF==='taken'?m.skippedCount:0))+' matching trades analyzed'+(m.pending?' ('+m.pending+' pending)':''):''))+'. Analysis generated at '+new Date().toLocaleTimeString()+'</div>';
   html+='</div>';
   container.innerHTML=html;
   // Post-process: inject chevron SVG + toggle click into every card header
@@ -30206,8 +30208,8 @@ function aiToggleCard(header){
   if(card)card.classList.toggle('collapsed');
 }
 // Expand or collapse all AI result cards
-function aiExpandCollapseAll(expand){
-  var container=document.getElementById('ai-result-container');
+function aiExpandCollapseAll(expand,btn){
+  var container=(btn&&btn.closest&&btn.closest('.ai-result-area'))||document.getElementById('ai-result-container');
   if(!container)return;
   container.querySelectorAll('.ai-result-card').forEach(function(card){
     if(expand)card.classList.remove('collapsed');
@@ -37608,12 +37610,14 @@ setTimeout(reviewUpdateNavBadge,2500);
 .aix-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;flex-shrink:0;white-space:nowrap;font-size:11px;font-weight:600;font-family:inherit;color:#fff;border:0;border-radius:var(--radius);background:linear-gradient(135deg,var(--accent),var(--purple));cursor:pointer}
 .aix-btn:hover{opacity:.88}
 .aix-btn svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}
-.aix-box{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:min(760px,100%);max-height:88vh;display:flex;flex-direction:column;color:var(--text)}
+.aix-box{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:min(880px,100%);max-height:88vh;display:flex;flex-direction:column;color:var(--text)}
 .aix-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border)}
 .aix-head>div{margin-right:auto}
 #aix-title{font-size:14px;font-weight:700}
 #aix-sub{font-size:11px;color:var(--text3)}
-#aix-body{overflow-y:auto;padding:4px 18px 18px;font-size:13px;line-height:1.65}
+#aix-model{font-size:10.5px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:2px;overflow-wrap:anywhere}
+#aix-model:empty{display:none}
+#aix-body{overflow-y:auto;padding:14px 18px 18px;font-size:13px;line-height:1.65}
 #aix-body h4{margin:18px 0 6px;font-size:13px;color:var(--accent)}
 #aix-body section>div{white-space:pre-wrap;overflow-wrap:anywhere}
 .aix-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0;border-bottom:1px solid var(--border)}
@@ -37676,7 +37680,7 @@ async function aixHistoryJob(sessionId,withRetro){
   var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
   if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+', '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' and your retro':''):sent.length+' trade'+(sent.length===1?'':'s')+' from the current table filters (all pages)'+(retro?' and your session retro':ses&&!rvHasText(ses.retrospective)?' (no retro written for this session)':''),key:'h|'+depth+stats+blocks.join(),refs:aiRefMap(sent,ctx.names),
+  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+', '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' and your retro':''):sent.length+' trade'+(sent.length===1?'':'s')+' from the current table filters (all pages)'+(retro?' and your session retro':ses&&!rvHasText(ses.retrospective)?' (no retro written for this session)':''),key:'h|'+depth+stats+blocks.join(),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress).then(function(r){progress('Checking your last action plan…');return aiTradeFollow(sent,ctx,r,signal,sessions);});}};
 }
 async function aixReviewJob(){
@@ -37727,7 +37731,9 @@ async function aixReviewJob(){
     (gaps.length?'\n\nTRADED BUT NOTHING WRITTEN, so not covered below: '+gaps.join(', '):'')+
     (mode==='weekly'?'\n\nA retro covers its whole session, which can be much longer than this week. Attribute a point to this week only if the retro or the weekly stats show it.':'')+
     '\n\n'+items.join('\n\n')+(own?'\n\nMY OWN REVIEW OF THIS '+noun.toUpperCase()+':\n'+own:'');
-  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+', based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),key:'r|'+prompt,refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
+  var rm=null;
+  try{rm=aiComputeMetrics(await _trdNetCopies(c.trades),c.sessions);}catch(e){rm=null;}
+  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+', based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),key:'r|'+prompt,m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
     run:async function(signal){
       var r=await aiCallRetry(prompt,signal,AIX_SYSTEM);
       return aiFollowUp({kind:'r-'+mode,stamp:c.from,label:'your '+noun+' analysis for '+rvLabel(mode,c.from,c.to),system:AIX_SYSTEM,
@@ -37840,13 +37846,19 @@ function aixLink(root,map){
 function aixModal(){
   var o=document.getElementById('aix-overlay');if(o)return o;
   o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
-  o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div></div>'
+  o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><div id="aix-model"></div></div>'
     +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun(true)">Run again</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-x" onclick="aixClose()">Close</button></div><div id="aix-body"></div></div>';
   o.addEventListener('mousedown',function(e){if(e.target===o&&!_aix.ctl)aixClose();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open')&&!document.querySelector('.detail-overlay.open'))aixClose();},true);
   document.body.appendChild(o);return o;
+}
+function aiModelLabel(){
+  var cfg=aiGetConfig(),p=cfg.provider||'openrouter';
+  var names={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cerebras:'Cerebras'};
+  var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cerebras:'cerebrasModel'}[p]]||'';
+  return (names[p]||p)+' · '+(mdl||'no model selected');
 }
 function aixClose(){
   if(_aix.ctl){_aix.ctl.abort();_aix.ctl=null;_aiAbortController=null;}
@@ -37859,6 +37871,7 @@ async function aixOpen(where,sessionId,withRetro){
   o.firstChild.classList.remove('aix-ask');
   document.getElementById('aix-title').textContent='AI analysis';
   document.getElementById('aix-sub').textContent='';
+  document.getElementById('aix-model').textContent='';
   document.getElementById('aix-copy').style.display=document.getElementById('aix-again').style.display='none';
   aixLoading('Gathering your data…');
   try{
@@ -37888,7 +37901,8 @@ async function aixOpen(where,sessionId,withRetro){
 async function aixRun(fresh){
   var job=_aix.job;if(!job||!job.run)return;
   var body=document.getElementById('aix-body'),copy=document.getElementById('aix-copy'),again=document.getElementById('aix-again');
-  var hit=fresh?null:_aix.cache[job.key],text=hit&&hit.text,cut=hit&&hit.cut;
+  var hit=fresh?null:_aix.cache[job.key],text=hit&&hit.text,cut=hit&&hit.cut,usedModel=(hit&&hit.model)||aiModelLabel();
+  document.getElementById('aix-model').textContent='Model: '+usedModel;
   copy.style.display=again.style.display='none';
   if(!text){
     var page=document.getElementById('ai-run-btn');
@@ -37905,11 +37919,18 @@ async function aixRun(fresh){
       return;
     }
     if(ctl.signal.aborted)return;
-    _aix.ctl=_aiAbortController=null;cut=_aiCutOff;_aix.cache[job.key]={text:text,cut:cut};
+    _aix.ctl=_aiAbortController=null;cut=_aiCutOff;_aix.cache[job.key]={text:text,cut:cut,model:usedModel};
   }
   _aix.text=text;copy.style.display=again.style.display='';
-  body.innerHTML=aiParseResponse(text).map(function(s){return'<section>'+(s.title?'<h4>'+escHtml(s.title)+'</h4>':'')+'<div>'+escHtml(s.body)+'</div></section>';}).join('');
-  aixTabs(body);aixLink(body,job.refs);
+  try{
+    aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,0,job.typeF||'taken',{container:body,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
+    var coach=body.querySelector('.ai-coach-body');
+    aixTabs(coach);aixLink(coach,job.refs);
+  }catch(e){
+    console.error('AI report render failed, showing plain text',e);
+    body.innerHTML=aiParseResponse(text).map(function(s){return'<section>'+(s.title?'<h4>'+escHtml(s.title)+'</h4>':'')+'<div>'+escHtml(s.body)+'</div></section>';}).join('');
+    aixTabs(body);aixLink(body,job.refs);
+  }
   if(cut)body.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
   body.scrollTop=0;
 }
