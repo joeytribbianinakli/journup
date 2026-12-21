@@ -1544,8 +1544,17 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
   /* Hide less-important table columns on very small screens */
   table.data .col-hide-mob{display:none}
   /* ── Global overflow guard: prevents horizontal scroll on narrow/mobile viewports ── */
-  body,html{overflow-x:hidden}
-  .page-content{overflow-x:hidden}
+  /* clip, not hidden: hidden creates a scroll box that breaks the pinned (sticky) bars */
+  body,html{overflow-x:hidden;overflow-x:clip}
+  .page-content{overflow-x:hidden;overflow-x:clip}
+  /* Trade Analytics: bar controls on their own row, tabs in one swipeable row */
+  #trd-filter-bar .dash-filter-header{flex-wrap:wrap;gap:8px}
+  #trd-filter-bar .dash-filter-header>div:first-child{flex:1 1 100%;min-width:0}
+  #trd-filter-bar .dash-filter-header>div:last-child{flex:1 1 100%;justify-content:flex-end}
+  #trd-bars-ctl{margin-right:auto!important;flex-shrink:0}
+  .trd-tabnav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:16px}
+  .trd-tabnav::-webkit-scrollbar{display:none}
+  .trd-tabnav-btn{flex:0 0 auto;white-space:nowrap}
   /* ── Filter bars — prevent overflow: responsive tweaks so filter rows wrap instead of clipping on mobile ── */
   .dash-filter-row,.hist-filter-row{gap:6px}
   .dash-filter-group,.hist-filter-group{min-width:calc(50% - 6px);flex:1 1 calc(50% - 6px)}
@@ -2495,7 +2504,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <span class="card-title">Issue evolution over time</span>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="cal-view-tabs" id="error-evo-mode"><button class="cal-view-tab active" data-mode="grid" onclick="setErrorEvoMode('grid')">Trends</button><button class="cal-view-tab" data-mode="lines" onclick="setErrorEvoMode('lines')">Combined</button></div><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label>
 <div class="cal-view-tabs" id="error-evo-tabs">
-            <button class="cal-view-tab active" data-view="month" onclick="setErrorEvoView('month',this)">Monthly</button>
+            <button class="cal-view-tab" data-view="week" onclick="setErrorEvoView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setErrorEvoView('month',this)">Monthly</button>
             <button class="cal-view-tab" data-view="year" onclick="setErrorEvoView('year',this)">Yearly</button>
           </div></div>
         </div>
@@ -2599,7 +2608,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="card-header">
             <span class="card-title">Trades per period</span>
             <div class="cal-view-tabs" id="trd-volume-tabs">
-              <button class="cal-view-tab active" data-view="month" onclick="setTrdVolumeView('month',this)">Monthly</button>
+              <button class="cal-view-tab" data-view="week" onclick="setTrdVolumeView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setTrdVolumeView('month',this)">Monthly</button>
               <button class="cal-view-tab" data-view="year" onclick="setTrdVolumeView('year',this)">Yearly</button>
             </div>
           </div>
@@ -18456,7 +18465,9 @@ function _renderQualityAnalytics(trades){
 // Pulled out as its own function (like _renderVolumeAnalytics) so the month/year
 // toggle can re-render just these two charts without re-running the whole quality
 // analytics pass.
-var _errorEvoView='month'; // 'month' | 'year' — remembered across re-renders in this session
+function _trdWeekKey(d){var m=new Date(d.getFullYear(),d.getMonth(),d.getDate());m.setDate(m.getDate()-((m.getDay()+6)%7));return m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0')+'-'+String(m.getDate()).padStart(2,'0');}
+function _trdWeekLabel(k){var p=k.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][p[1]-1]+' '+(+p[2])+" '"+p[0].slice(2);}
+var _errorEvoView='month'; // 'week' | 'month' | 'year' — remembered across re-renders in this session
 var _errorEvoTrades=[]; // cached filtered trade set, so the view toggle can re-render without a full re-filter
 function setErrorEvoView(view,btnEl){
   _errorEvoView=view;
@@ -18581,13 +18592,13 @@ function _renderErrorEvo(trades){
   dated.forEach(function(t){
     var d=new Date(t.entryTime);
     if(isNaN(d.getTime()))return;
-    var k=isMonth?(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')):String(d.getFullYear());
+    var k=_errorEvoView==='week'?_trdWeekKey(d):isMonth?(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')):String(d.getFullYear());
     if(!byPeriod[k])byPeriod[k]=[];
     byPeriod[k].push(t);
   });
   var periodKeys=Object.keys(byPeriod).sort();
   var monthNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function periodLabel(k){if(!isMonth)return k;var p=k.split('-');return monthNames[parseInt(p[1],10)-1]+' \''+p[0].slice(2);}
+  function periodLabel(k){if(_errorEvoView==='week')return _trdWeekLabel(k);if(!isMonth)return k;var p=k.split('-');return monthNames[parseInt(p[1],10)-1]+' \''+p[0].slice(2);}
   var evoLabels=periodKeys.map(periodLabel);
   function buildDatasets(mode){ // mode: 'pct' | 'count'
     var ds=evoErrKeys.map(function(k,i){
@@ -19981,7 +19992,7 @@ function _renderVolumeAnalytics(trades){
   var c=chartColors(true);
   var dated=trades.filter(function(t){return !!t.entryTime;});
   // ── Bucket by month (YYYY-MM) and by year (YYYY) ──
-  var byMonth={},byYear={};
+  var byMonth={},byYear={},byWeek={};
   dated.forEach(function(t){
     var d=new Date(t.entryTime);
     if(isNaN(d.getTime()))return;
@@ -19991,6 +20002,8 @@ function _renderVolumeAnalytics(trades){
     byMonth[mk].push(t);
     if(!byYear[yk])byYear[yk]=[];
     byYear[yk].push(t);
+    var wk=_trdWeekKey(d);
+    (byWeek[wk]=byWeek[wk]||[]).push(t);
   });
   var monthKeys=Object.keys(byMonth).sort();
   var yearKeys=Object.keys(byYear).sort();
@@ -20012,12 +20025,14 @@ function _renderVolumeAnalytics(trades){
   }
   // ── Chart: trades per period (monthly or yearly, based on toggle) ──
   var isMonth=_trdVolumeView==='month';
-  var keys=isMonth?monthKeys:yearKeys;
-  var buckets=isMonth?byMonth:byYear;
-  var labels=isMonth?keys.map(monthLabel):keys;
+  var isWeek=_trdVolumeView==='week';
+  var keys=isWeek?Object.keys(byWeek).sort():isMonth?monthKeys:yearKeys;
+  var buckets=isWeek?byWeek:isMonth?byMonth:byYear;
+  var labels=isWeek?keys.map(_trdWeekLabel):isMonth?keys.map(monthLabel):keys;
   var counts=keys.map(function(k){return buckets[k].length;});
   if(charts.volume)charts.volume.destroy();
   var _cvV=document.getElementById('chart-volume');
+  if(_cvV)_cvV.parentNode.style.height=(isWeek?Math.max(200,keys.length*20+40):200)+'px'; // room for every week
   if(_cvV)charts.volume=safeChart(_cvV.getContext('2d'),{type:'bar',data:{labels:labels,datasets:[{label:'Trades',data:counts,backgroundColor:c.accent,borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+' trade'+(ctx.parsed.x===1?'':'s');}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},stepSize:1,precision:0},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12275')]});
 }
 // ── Exit & outcome breakdown (win / loss / breakeven, TP / SL / TSL / partial / manual) ──
