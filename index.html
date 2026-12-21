@@ -1252,6 +1252,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .filter-lock-btn:hover{background:var(--bg4);color:var(--text2)}
 .filter-lock-btn.active{background:rgba(77,127,255,.14);color:var(--accent);border-color:rgba(77,127,255,.3)}
 .filter-lock-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+tr[data-drill]{cursor:pointer}tr[data-drill]:hover td{background:var(--bg3)}
 .filter-sticky-locked{position:sticky;top:var(--topbar-h,54px);z-index:40;box-shadow:0 6px 16px rgba(0,0,0,.28)}
 
 /* ── Theme swatches: color-preview tiles inside the theme modal — swatch colors come from THEME_VARS below (theme-preload script) and the matching object in the main script ── */
@@ -12628,6 +12629,7 @@ async function populateSessionSelects(restoreSessionId){
 var pageMap={review:{title:'Review',sub:'Weekly, monthly, quarterly & yearly performance reviews'},'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Overview, mistakes, risk, discipline, timing & markets'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
 var _currentPage='dashboard';
 function nav(id,btn){
+  drillClose();
   var _navPrevPage=_currentPage;
   // Reset log form when navigating away — but preserve it if going back to calc within the flow
   if(_currentPage==='log'&&id!=='log'){
@@ -18439,7 +18441,7 @@ function _renderQualityAnalytics(trades){
       var cost=edgeLostR(r.arr);
       if(cost!=null)costCell='<span style="color:'+(cost>0?'var(--red)':'var(--green)')+'">'+(cost>0?'-':'+')+Math.abs(cost).toFixed(2)+'R</span>';
     }
-    return '<tr>'+
+    return '<tr'+drillAttr(r.arr)+'>'+
       '<td style="font-weight:600;color:var(--text)">'+escHtml(r.label)+'</td>'+
       '<td class="mono">'+r.arr.length+'</td>'+
       '<td class="mono" style="color:'+(wr!=null?(wr>=50?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(wr!=null?wr.toFixed(1)+'%':'—')+'</td>'+
@@ -18677,8 +18679,51 @@ function _ovTable(head,rows){
   if(!rows.length)return'<div class="empty-state"><p>Not enough trades yet</p></div>';
   return'<table class="data"><thead><tr>'+head.map(function(h){return'<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
 }
-function _ovRow(label,st,sub){
-  return'<tr><td style="font-weight:600;color:var(--text)">'+escHtml(label)+(sub?'<span style="color:var(--text3);font-size:10px;font-weight:400;margin-left:6px">'+escHtml(sub)+'</span>':'')+'</td>'+
+// ══ Breakdown drill-down: click a table row to list its trades ══
+function drillAttr(arr){
+  if(!arr||!arr.length)return'';
+  return ' data-drill="'+escHtml(arr.map(function(t){return t.id;}).join(','))+'" tabindex="0" title="Show these trades"';
+}
+function drillClose(){var m=document.getElementById('drill-modal');if(m)m.remove();}
+async function drillOpen(row){
+  var ids=row.getAttribute('data-drill').split(',');
+  var card=row.closest('.card,.rv-tables>div'),head=card&&card.querySelector('.card-title,.rv-h');
+  var title=(head?head.textContent.trim()+': ':'')+row.cells[0].textContent.trim()+(row.getAttribute('data-note')||'');
+  var all=await dbGetAll('trades');
+  var when=function(t){return String(t.entryTime||t.loggedAt||'');};
+  var list=all.filter(function(t){return ids.indexOf(String(t.id))!==-1;}).sort(function(a,b){return when(b).localeCompare(when(a));});
+  var body=list.map(function(t){
+    var n=row.closest('#page-review')?null:_trdNetMap[t.id], // Review shows P/L before fees
+      pl=n?n.net:parseFloat(t.plDollar)||0;
+    var res=t.winLoss===1?'Win':t.winLoss===0?'Loss':t.winLoss===0.5?'BE':'Open';
+    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td>'+res+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td></tr>';
+  }).join('');
+  drillClose();
+  var m=document.createElement('div');
+  m.id='drill-modal';m.className='modal-overlay open';m.style.zIndex='190'; // below the trade popup, so closing it returns here
+  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:640px;max-height:80vh;display:flex;flex-direction:column">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)"><b style="font-size:13px">'+escHtml(title)+' ('+list.length+')</b><button class="btn btn-ghost btn-sm" onclick="drillClose()">Close</button></div>'
+    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>R</th><th>P/L</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
+  m.addEventListener('click',function(e){
+    if(e.target===m){drillClose();return;}
+    var tr=e.target.closest('tr[data-tid]');if(!tr)return;
+    var order=list.map(function(t){return t.id;});
+    _dmNavIds=order;_dmNavIndex=order.map(String).indexOf(tr.getAttribute('data-tid'));
+    openDetail(order[_dmNavIndex],{keepNav:true}); // prev/next steps through this list only
+  });
+  document.body.appendChild(m);
+}
+document.addEventListener('click',function(e){
+  var row=e.target.closest&&e.target.closest('tr[data-drill]');
+  if(row&&!e.target.closest('.th-info'))drillOpen(row);
+});
+document.addEventListener('keydown',function(e){
+  var t=e.target;
+  if(e.key==='Enter'&&t.matches&&t.matches('tr[data-drill],tr[data-tid]'))t.click();
+  if(e.key==='Escape'&&!document.querySelector('.detail-overlay.open'))drillClose();
+},true);
+function _ovRow(label,st,sub,arr){
+  return'<tr'+drillAttr(arr)+'><td style="font-weight:600;color:var(--text)">'+escHtml(label)+(sub?'<span style="color:var(--text3);font-size:10px;font-weight:400;margin-left:6px">'+escHtml(sub)+'</span>':'')+'</td>'+
     '<td class="mono">'+st.n+'</td>'+
     '<td class="mono" style="color:'+(st.wr!=null?(st.wr>=50?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(st.wr!=null?st.wr.toFixed(1)+'%':'—')+'</td>'+
     '<td class="mono">'+(st.rr!=null?st.rr.toFixed(2)+'R':'—')+'</td>'+
@@ -18738,7 +18783,7 @@ function _renderOverviewAnalytics(trades,nm){
   var cum=0,rows=[];
   keys.forEach(function(k){
     var m=_ovStats(byM[k],nm);cum+=m.net;
-    rows.push('<tr><td style="font-weight:600;color:var(--text)">'+ml(k)+'</td><td class="mono">'+m.n+'</td>'+
+    rows.push('<tr'+drillAttr(byM[k])+'><td style="font-weight:600;color:var(--text)">'+ml(k)+'</td><td class="mono">'+m.n+'</td>'+
       '<td class="mono" style="color:'+(m.wr!=null&&m.wr>=50?'var(--green)':'var(--red)')+'">'+(m.wr!=null?m.wr.toFixed(0)+'%':'—')+'</td>'+
       '<td class="mono">'+(m.rr!=null?m.rr.toFixed(2)+'R':'—')+'</td>'+
       '<td class="mono" style="color:'+(m.pf!=null&&m.pf>=1?'var(--green)':'var(--red)')+'">'+(m.pf==null?'—':(m.pf===Infinity?'∞':m.pf.toFixed(2)))+'</td>'+
@@ -18774,12 +18819,12 @@ function _renderOverviewAnalytics(trades,nm){
   var good=list.filter(function(o){return o.st.net>0;}).sort(function(a,z){return z.st.net-a.st.net;}).slice(0,6);
   var bad=list.filter(function(o){return o.st.net<0;}).sort(function(a,z){return a.st.net-z.st.net;}).slice(0,6);
   var gEl=document.getElementById('trd-ov-strengths'),lEl=document.getElementById('trd-ov-leaks');
-  if(gEl)gEl.innerHTML=_ovTable(head,good.map(function(o){return _ovRow(o.label,o.st,o.dim);}));
-  if(lEl)lEl.innerHTML=_ovTable(head,bad.map(function(o){return _ovRow(o.label,o.st,o.dim);}));
+  if(gEl)gEl.innerHTML=_ovTable(head,good.map(function(o){return _ovRow(o.label,o.st,o.dim,o.arr);}));
+  if(lEl)lEl.innerHTML=_ovTable(head,bad.map(function(o){return _ovRow(o.label,o.st,o.dim,o.arr);}));
 }
 function _ovBucketTable(buckets,order,nm){
   var rows=[];
-  order.forEach(function(k){var a=buckets[k];if(a&&a.length)rows.push(_ovRow(k,_ovStats(a,nm),''));});
+  order.forEach(function(k){var a=buckets[k];if(a&&a.length)rows.push(_ovRow(k,_ovStats(a,nm),'',a));});
   return _ovTable(['Situation','Trades','Win rate','Avg R','Avg P/L','Total P/L'],rows);
 }
 function _ovInsight(buckets,order,nm,what){
@@ -18822,7 +18867,7 @@ function _renderTiltAnalytics(trades,nm){
 function _renderExitPerfTable(trades,nm){
   var types=['TP','SL','TSL','Partial','Manual'],b={'Not logged':[]};types.forEach(function(k){b[k]=[];});
   trades.forEach(function(t){if(t.winLoss==null)return;var e=t.tpExitA;(e&&b[e]?b[e]:b['Not logged']).push(t);});
-  var rows=types.concat(['Not logged']).filter(function(k){return b[k].length;}).map(function(k){return _ovRow(k+(k==='Not logged'?'':' exit'),_ovStats(b[k],nm),'');});
+  var rows=types.concat(['Not logged']).filter(function(k){return b[k].length;}).map(function(k){return _ovRow(k+(k==='Not logged'?'':' exit'),_ovStats(b[k],nm),'',b[k]);});
   var el=document.getElementById('trd-exit-perf');
   if(el)el.innerHTML=_ovTable(['Exit','Trades','Win rate','Avg R','Avg P/L','Total P/L'],rows);
 }
@@ -18833,8 +18878,8 @@ function _tiTable(map,nm,head,order,limit){
   if(order)keys=order.filter(function(k){return map[k]&&map[k].length;});
   else keys.sort(function(a,z){return _ovStats(map[z],nm).net-_ovStats(map[a],nm).net;});
   var rows=keys.slice(0,limit||14).map(function(k){
-    var r=_ovRow(k,_ovStats(map[k],nm),'');
-    return map[k].length<3?r.replace('<tr>','<tr style="opacity:.55">'):r;
+    var r=_ovRow(k,_ovStats(map[k],nm),'',map[k]);
+    return map[k].length<3?r.replace('<tr','<tr style="opacity:.55"'):r;
   });
   return _ovTable([head,'Trades','Win rate','Avg R','Avg P/L','Total P/L'],rows);
 }
@@ -19173,17 +19218,17 @@ async function _renderProcessTrends(trades){
     var has=function(r){return r.tags.indexOf(g)!==-1;};
     var es=enough&&early.length?early.filter(has).length/early.length*100:null,ls=enough&&late.length?late.filter(has).length/late.length*100:null;
     var rs=emRows.filter(has).map(function(r){return r.t;}).filter(function(t){return t.winLoss!=null&&t.actualRR!=null;}).map(function(t){return t.actualRR;});
-    return{g:g,n:tot[g],es:es,ls:ls,chg:(es!=null&&ls!=null)?ls-es:null,r:_ptMean(rs)};
+    return{g:g,n:tot[g],es:es,ls:ls,chg:(es!=null&&ls!=null)?ls-es:null,r:_ptMean(rs),arr:emRows.filter(has).map(function(r){return r.t;})};
   });
   if(emT){
     emT.innerHTML=!stats.length?'<div class="empty-state"><p>No emotion appears on 3+ trades yet</p></div>':
       '<table class="data"><thead><tr><th>Emotion</th><th>Trades</th><th>Earlier</th><th>Recent</th><th>Change</th><th>Avg R in this state</th></tr></thead><tbody>'+
       stats.map(function(s){
         var chg=s.chg==null?'\u2014':(Math.abs(s.chg)<3?'\u2248 flat':((s.chg>0?'\u25B2 +':'\u25BC \u2212')+Math.abs(s.chg).toFixed(0)+' pts'));
-        var row='<tr><td style="font-weight:600;color:var(--text)">'+escHtml(s.g)+'</td><td class="mono">'+s.n+'</td>'+
+        var row='<tr'+drillAttr(s.arr)+'><td style="font-weight:600;color:var(--text)">'+escHtml(s.g)+'</td><td class="mono">'+s.n+'</td>'+
           '<td class="mono">'+(s.es!=null?s.es.toFixed(0)+'%':'\u2014')+'</td><td class="mono">'+(s.ls!=null?s.ls.toFixed(0)+'%':'\u2014')+'</td>'+
           '<td class="mono">'+chg+'</td><td class="mono" style="color:'+_ovCol(s.r)+'">'+(s.r!=null?(s.r>0?'+':'')+s.r.toFixed(2)+'R':'\u2014')+'</td></tr>';
-        return s.n<3?row.replace('<tr>','<tr style="opacity:.55">'):row;
+        return s.n<3?row.replace('<tr','<tr style="opacity:.55"'):row;
       }).join('')+'</tbody></table>';
   }
   if(emV){
@@ -19850,7 +19895,7 @@ function _renderCategoryAnalytics(trades,field,emptyLabel,statsElId,wrChartId,pl
   // ── Breakdown table ──
   var tblHtml=keys.map(function(k){
     var arr=buckets[k],wr=winRate(arr),rr=avgRRof(arr),tp=totalPLof(arr);
-    return '<tr>'+
+    return '<tr'+drillAttr(arr)+'>'+
       '<td style="font-weight:600;color:var(--text)">'+escHtml(k)+'</td>'+
       '<td class="mono">'+arr.length+'</td>'+
       '<td class="mono" style="color:'+(wr!=null?(wr>=50?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(wr!=null?wr.toFixed(1)+'%':'—')+'</td>'+
@@ -19966,7 +20011,7 @@ function _renderPairAnalytics(trades){
     var be=arr.filter(function(t){return t.winLoss===0.5;}).length;
     var durT=arr.filter(function(t){return t.durationMin!=null&&t.durationMin>=0;});
     var avgDur=durT.length?durT.reduce(function(a,t){return a+t.durationMin;},0)/durT.length:null;
-    return '<tr>'+
+    return '<tr'+drillAttr(arr)+'>'+
       '<td style="font-weight:600;color:var(--text)">'+escHtml(k)+'</td>'+
       '<td class="mono">'+arr.length+'</td>'+
       '<td class="mono"><span style="color:var(--green)">'+wins+'W</span> / <span style="color:var(--red)">'+losses+'L</span>'+(be?' / <span style="color:var(--amber)">'+be+'BE</span>':'')+'</td>'+
@@ -20567,7 +20612,7 @@ function renderChecklistItemBreakdown(){
     var wrC=winRate(s.checkedArr),wrM=winRate(s.missedArr);
     var delta=(wrC!=null&&wrM!=null)?wrC-wrM:null;
     var plC=avgPLof(s.checkedArr),plM=avgPLof(s.missedArr);
-    return '<tr>'+
+    return '<tr'+(s.missedArr.length?drillAttr(s.missedArr)+' data-note=" (missed)"':'')+'>'+
       '<td style="font-weight:600;color:var(--text)">'+escHtml(s.text)+(s.optional?' <span style="color:var(--text3);font-size:10px">(optional)</span>':'')+'</td>'+
       '<td style="color:var(--text3);font-size:11px;white-space:nowrap">'+escHtml(s.section)+'</td>'+
       '<td class="mono">'+s.weight+'</td>'+
@@ -20995,7 +21040,7 @@ function _renderMarketSessionAnalytics(trades){
   if(_cvMSP)charts.marketSessionPL=safeChart(_cvMSP.getContext('2d'),{type:'bar',data:{labels:keys,datasets:plDs('Avg P/L',plData,keys.map(function(k){return buckets[k];}),c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12937')]});
   var tblHtml=keys.map(function(k){
     var arr=buckets[k],wr=winRate(arr),rr=avgRRof(arr),tp=totalPLof(arr),badge=SESSION_BADGE_MAP[k]||'badge-gray';
-    return '<tr>'+
+    return '<tr'+drillAttr(arr)+'>'+
       '<td><span class="badge '+badge+'">'+escHtml(k)+'</span></td>'+
       '<td class="mono">'+arr.length+'</td>'+
       '<td class="mono" style="color:'+(wr!=null?(wr>=50?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(wr!=null?wr.toFixed(1)+'%':'—')+'</td>'+
@@ -37107,10 +37152,10 @@ function rvStatsHtml(trades,fees,sessMap){
   function grp(title,keyFn,nameFn,editable){
     var m={};trades.forEach(function(t){var k=keyFn(t)||'—';(m[k]=m[k]||[]).push(t);});
     var rows=Object.keys(m).map(function(k){var a=m[k],c=a.filter(function(t){return t.winLoss===1||t.winLoss===0;}),w=a.filter(function(t){return t.winLoss===1;}).length,rr=a.filter(function(t){return t.actualRR!=null;});
-      return{id:editable&&sessMap[k]?k:'',name:nameFn?nameFn(k):k,n:a.length,wr:c.length?w/c.length*100:null,avg:rr.length?rvSum(rr,function(t){return t.actualRR;})/rr.length:null,tot:rvSum(a,function(t){return t.actualRR;})};}).sort(function(a,b){return b.n-a.n;});
+      return{id:editable&&sessMap[k]?k:'',arr:editable?null:a,name:nameFn?nameFn(k):k,n:a.length,wr:c.length?w/c.length*100:null,avg:rr.length?rvSum(rr,function(t){return t.actualRR;})/rr.length:null,tot:rvSum(a,function(t){return t.actualRR;})};}).sort(function(a,b){return b.n-a.n;});
     var more=rows.length>8?'<tr><td colspan="5" style="text-align:left;color:var(--text3)">+ '+(rows.length-8)+' more</td></tr>':'';
     return'<div><div class="rv-h">'+title+'</div><table class="rv-t"><thead><tr><th>&nbsp;</th><th>#</th><th>Win%</th><th>Avg R</th><th>Σ R</th></tr></thead><tbody>'
-      +rows.slice(0,8).map(function(r){return(r.id?'<tr class="rv-click" style="cursor:pointer" onclick="editSessionById(\''+escHtml(r.id)+'\')">':'<tr>')+'<td title="'+escHtml(r.name)+'">'+escHtml(r.name)+'</td><td>'+r.n+'</td><td>'+(r.wr==null?'—':r.wr.toFixed(0)+'%')+'</td><td class="'+(r.avg!=null&&r.avg<0?'rv-neg':'')+'">'+(r.avg==null?'—':r.avg.toFixed(2))+'</td><td class="'+(r.tot<0?'rv-neg':r.tot>0?'rv-pos':'')+'">'+r.tot.toFixed(2)+'</td></tr>';}).join('')+more+'</tbody></table></div>';
+      +rows.slice(0,8).map(function(r){return(r.id?'<tr class="rv-click" style="cursor:pointer" onclick="editSessionById(\''+escHtml(r.id)+'\')">':'<tr'+drillAttr(r.arr)+'>')+'<td title="'+escHtml(r.name)+'">'+escHtml(r.name)+'</td><td>'+r.n+'</td><td>'+(r.wr==null?'—':r.wr.toFixed(0)+'%')+'</td><td class="'+(r.avg!=null&&r.avg<0?'rv-neg':'')+'">'+(r.avg==null?'—':r.avg.toFixed(2))+'</td><td class="'+(r.tot<0?'rv-neg':r.tot>0?'rv-pos':'')+'">'+r.tot.toFixed(2)+'</td></tr>';}).join('')+more+'</tbody></table></div>';
   }
   return'<div class="rv-card"><div class="rv-h">Performance</div>'+tiles
     +'<div class="rv-tables">'+grp('By strategy',function(t){return tradeStrategyName(t);})+grp('By pair',function(t){return t.pair;})+grp('By session',function(t){return t.sessionId;},function(k){return sessMap[k]?(sessMap[k].name||k):k;},true)+'</div></div>';
