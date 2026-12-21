@@ -29520,7 +29520,7 @@ async function aiCallLLM(prompt,systemPrompt){
     });
     if(!nvresp.ok){var nverr=await nvresp.json().catch(function(){return{};});throw new Error((nverr.error&&nverr.error.message)||'NVIDIA error: HTTP '+nvresp.status);}
     var nvd=await nvresp.json();
-    return (nvd.choices&&nvd.choices[0]&&nvd.choices[0].message&&nvd.choices[0].message.content)||'';
+    _aiFinish=nvd.choices&&nvd.choices[0]&&nvd.choices[0].finish_reason;return (nvd.choices&&nvd.choices[0]&&nvd.choices[0].message&&nvd.choices[0].message.content)||'';
   } else if(provider==='openrouter'){
     var key=cfg.openrouterKey;
     if(!key)throw new Error('OpenRouter API key not set. Configure it in Settings → AI Provider.');
@@ -29534,7 +29534,7 @@ async function aiCallLLM(prompt,systemPrompt){
     });
     if(!resp2.ok){var err=await resp2.json().catch(function(){return{};});throw new Error((err.error&&err.error.message)||'OpenRouter error: HTTP '+resp2.status);}
     var d2=await resp2.json();
-    return (d2.choices&&d2.choices[0]&&d2.choices[0].message&&d2.choices[0].message.content)||'';
+    _aiFinish=d2.choices&&d2.choices[0]&&d2.choices[0].finish_reason;return (d2.choices&&d2.choices[0]&&d2.choices[0].message&&d2.choices[0].message.content)||'';
   } else if(provider==='groq'){
     var gkey=cfg.groqKey;
     if(!gkey)throw new Error('Groq API key not set. Configure it in Settings → AI Provider.');
@@ -29548,7 +29548,7 @@ async function aiCallLLM(prompt,systemPrompt){
     });
     if(!resp3.ok){var gerr=await resp3.json().catch(function(){return{};});throw new Error((gerr.error&&gerr.error.message)||'Groq error: HTTP '+resp3.status);}
     var d3=await resp3.json();
-    return (d3.choices&&d3.choices[0]&&d3.choices[0].message&&d3.choices[0].message.content)||'';
+    _aiFinish=d3.choices&&d3.choices[0]&&d3.choices[0].finish_reason;return (d3.choices&&d3.choices[0]&&d3.choices[0].message&&d3.choices[0].message.content)||'';
   } else if(provider==='gemini'){
     var gmkey=cfg.geminiKey;
     if(!gmkey)throw new Error('Gemini API key not set. Configure it in Settings → AI Provider.');
@@ -29566,7 +29566,7 @@ async function aiCallLLM(prompt,systemPrompt){
     });
     if(!gresp.ok){var gmerr=await gresp.json().catch(function(){return{};});throw new Error((gmerr.error&&gmerr.error.message)||'Gemini error: HTTP '+gresp.status);}
     var gmd=await gresp.json();
-    return ((gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].content&&gmd.candidates[0].content.parts)||[]).filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join('');
+    _aiFinish=gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].finishReason;return ((gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].content&&gmd.candidates[0].content.parts)||[]).filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join('');
   } else if(provider==='cerebras'){
     var cbkey=cfg.cerebrasKey;
     if(!cbkey)throw new Error('Cerebras API key not set. Configure it in Settings → AI Provider.');
@@ -29580,7 +29580,7 @@ async function aiCallLLM(prompt,systemPrompt){
     });
     if(!cbresp.ok){var cberr=await cbresp.json().catch(function(){return{};});throw new Error((cberr.error&&cberr.error.message)||'Cerebras error: HTTP '+cbresp.status);}
     var cbd=await cbresp.json();
-    return (cbd.choices&&cbd.choices[0]&&cbd.choices[0].message&&cbd.choices[0].message.content)||'';
+    _aiFinish=cbd.choices&&cbd.choices[0]&&cbd.choices[0].finish_reason;return (cbd.choices&&cbd.choices[0]&&cbd.choices[0].message&&cbd.choices[0].message.content)||'';
   }
   throw new Error('Unknown provider: '+provider);
 }
@@ -29873,7 +29873,7 @@ function aiReportPrompt(data,depth,hasSkipped){
 function aiAbortable(signal){if(signal.aborted)throw new Error('Analysis stopped.');}
 function aiWait(ms,signal){return new Promise(function(res,rej){var id=setTimeout(res,ms);signal.addEventListener('abort',function(){clearTimeout(id);rej(new Error('Analysis stopped.'));},{once:true});});}
 function aiTooLarge(msg){return /too large|context.?length|maximum context|context window|reduce (the|your)|413/i.test(msg||'');}
-async function aiCallRetry(prompt,signal,system){
+async function aiCallOnce(prompt,signal,system){
   for(var i=0;;i++){
     aiAbortable(signal);
     try{
@@ -29992,15 +29992,20 @@ async function runAiAnalysis(){
     var byTime=function(a,z){return(aiDate(a)||0)-(aiDate(z)||0);};
     var sent=metrics.trades.concat(typeF==='taken'?metrics.skipped:[]).sort(byTime);
     var blocks=sent.map(function(t){return aiTradeBlock(t,ctx);});
+    _aiCutOff=false;
     var aiResponse=await aiAnalyzeAll(aiStatsText(metrics,ctx,sessionInfo),blocks,depth,sent.some(function(t){return t.skipped;}),signal,function(msg){
       if(signal.aborted)return;
       container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(msg)+'<br><span style="font-size:11px;margin-top:4px;display:block;color:var(--text3)">Large histories are read in batches and can take a few minutes</span></div></div>';
     });
     if(signal.aborted)return;
+    aiResponse=await aiTradeFollow(sent,ctx,aiResponse,signal,allSessions);
+    if(signal.aborted)return;
     var scores=aiComputeScores(metrics);
     // Render results
     aiRenderResults(metrics,scores,aiResponse,sessionInfo,trades.length,typeF);
-    aixTabs(container.querySelector('.ai-coach-body'));
+    var coach=container.querySelector('.ai-coach-body');
+    aixTabs(coach);aixLink(coach,aiRefMap(sent,ctx.names));
+    if(_aiCutOff)container.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
   }catch(e){
     if(signal.aborted)return; // Stop already reset the page
     container.innerHTML='<div class="ai-result-area"><div class="ai-error-box">'+
@@ -37615,6 +37620,8 @@ setTimeout(reviewUpdateNavBadge,2500);
 .aix-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:7px 10px;font:inherit;font-size:12px;font-weight:600;color:var(--text3);cursor:pointer}
 .aix-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
 .ai-coach-body .ai-result-card{margin-bottom:8px}
+#aix-overlay{z-index:190}
+.aix-ref{color:var(--accent);text-decoration:underline;cursor:pointer}
 #aix-body .ai-error-box{margin-top:14px}
 .aix-box.aix-ask{width:min(400px,100%)}
 .aix-ask .aix-head{border:0;padding:18px 20px 0}
@@ -37669,8 +37676,8 @@ async function aixHistoryJob(sessionId,withRetro){
   var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
   if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+', '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' and your retro':''):sent.length+' trade'+(sent.length===1?'':'s')+' from the current table filters (all pages)'+(retro?' and your session retro':ses&&!rvHasText(ses.retrospective)?' (no retro written for this session)':''),key:'h|'+depth+stats+blocks.join(),
-    run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
+  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+', '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' and your retro':''):sent.length+' trade'+(sent.length===1?'':'s')+' from the current table filters (all pages)'+(retro?' and your session retro':ses&&!rvHasText(ses.retrospective)?' (no retro written for this session)':''),key:'h|'+depth+stats+blocks.join(),refs:aiRefMap(sent,ctx.names),
+    run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress).then(function(r){progress('Checking your last action plan…');return aiTradeFollow(sent,ctx,r,signal,sessions);});}};
 }
 async function aixReviewJob(){
   var c=_rv.ai;
@@ -37720,8 +37727,12 @@ async function aixReviewJob(){
     (gaps.length?'\n\nTRADED BUT NOTHING WRITTEN, so not covered below: '+gaps.join(', '):'')+
     (mode==='weekly'?'\n\nA retro covers its whole session, which can be much longer than this week. Attribute a point to this week only if the retro or the weekly stats show it.':'')+
     '\n\n'+items.join('\n\n')+(own?'\n\nMY OWN REVIEW OF THIS '+noun.toUpperCase()+':\n'+own:'');
-  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+', based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),key:'r|'+prompt,
-    run:function(signal){return aiCallRetry(prompt,signal,AIX_SYSTEM);}};
+  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+', based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),key:'r|'+prompt,refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
+    run:async function(signal){
+      var r=await aiCallRetry(prompt,signal,AIX_SYSTEM);
+      return aiFollowUp({kind:'r-'+mode,stamp:c.from,label:'your '+noun+' analysis for '+rvLabel(mode,c.from,c.to),system:AIX_SYSTEM,
+        evidence:function(){return prompt.slice(prompt.indexOf('\n\nPERIOD: '));}},r,signal);
+    }};
 }
 // Groups report sections under tabs. Display only: every section is moved, none dropped.
 var AIX_GROUPS=[['Action plan',/ACTION PLAN|FOCUS|PRIORIT|GOALS FOR|KEEP, STOP|IMPROVEMENT SCOPE|PROCESS CHANGES|LAST GOAL/],
@@ -37750,6 +37761,82 @@ function aixTabs(host){
     bar.appendChild(tab);host.appendChild(panel);
   });
 }
+// Cut-off replies, action-plan follow-up, clickable trade numbers
+var _aiFinish='',_aiCutOff=false;
+var AI_CUT_NOTE='<div class="ai-error-box" style="margin-bottom:10px">Part of this analysis hit the model’s reply length limit and may be incomplete. Try Standard depth or a model with a longer reply limit.</div>';
+async function aiCallRetry(prompt,signal,system){
+  var r=await aiCallOnce(prompt,signal,system),cut=/^(length|MAX_TOKENS)$/.test(_aiFinish);
+  for(var k=0;cut&&k<2;k++){
+    var more;
+    try{more=await aiCallOnce(prompt+'\n\nYour reply hit the length limit. This is what you wrote so far:\n'+r+'\n\nContinue from exactly where it stops. Do not repeat anything or add an introduction.',signal,system);}
+    catch(e){if(signal.aborted)throw e;break;}
+    r+=(/^\s*===/.test(more)?'\n':'')+more;cut=/^(length|MAX_TOKENS)$/.test(_aiFinish);
+  }
+  if(cut)_aiCutOff=true;
+  return r;
+}
+// Only the action plans are saved (this browser), not whole reports
+async function aiFollowUp(o,report,signal){
+  var all;try{all=JSON.parse(localStorage.getItem('tj-ai-plans')||'{}');}catch(e){all={};}
+  var list=all[o.kind]||[];
+  var found=aiParseResponse(report).find(function(s){return /^\W*(ACTION PLAN|FOCUS FOR|PRIORITIES FOR|GOALS FOR)/i.test(s.title);});
+  var cut=_aiCutOff;
+  var prev=list.filter(function(x){return x.stamp<o.stamp;}).sort(function(a,b){return a.stamp<b.stamp?1:-1;})[0];
+  var ev=prev?o.evidence(prev.stamp):'';
+  if(ev){
+    var check;
+    try{check=await aiCallRetry('This was my last action plan ('+prev.label+'):\n'+prev.plan+'\n\nJudge it ONLY on the data below. For each rule say followed, broken or cannot tell, with the evidence. No section titles.\n\n'+ev,signal,o.system);}
+    catch(e){if(signal.aborted)throw e;check='Could not be checked this time: '+e.message;}
+    report='=== LAST ACTION PLAN CHECK ===\nPlan from '+prev.label+'\n'+check.replace(/={2,}/g,'')+(/^\W*={2,}/m.test(report)?'\n':'\n=== FULL REPORT ===\n')+report;
+  }
+  if(found&&!cut){
+    all[o.kind]=list.filter(function(x){return x.stamp!==o.stamp;}).concat({stamp:o.stamp,label:o.label,plan:found.body.slice(0,3000)}).slice(-12);
+    try{localStorage.setItem('tj-ai-plans',JSON.stringify(all));}catch(e){}
+  }
+  return report;
+}
+async function aiTradeFollow(sent,ctx,report,signal,sessions){
+  var demo=new Set(sessions.filter(function(s){return s.isDemo;}).map(function(s){return s.id;}));
+  var real=sent.filter(function(t){return !demo.has(t.sessionId)&&!isNaN(_loggedMsOf(t));});
+  if(!real.some(function(t){return !t.skipped;}))return report;
+  return aiFollowUp({kind:'trades',stamp:Math.max.apply(null,real.map(_loggedMsOf)),system:AI_SYSTEM,
+    label:'the report of '+new Date().toLocaleDateString()+' on '+sent.length+' trade'+(sent.length===1?'':'s'),
+    evidence:function(since){ // only trades logged after the plan was made
+      var fresh=real.filter(function(t){return _loggedMsOf(t)>since;}).sort(function(a,b){return _loggedMsOf(b)-_loggedMsOf(a);});
+      var out=[],len=0;
+      for(var i=0;i<fresh.length;i++){var b=aiTradeBlock(fresh[i],ctx);if(len+b.length>40000&&out.length)break;out.push(b);len+=b.length;}
+      return out.length?'NEW TRADES SINCE THAT PLAN ('+out.length+' of '+fresh.length+', newest first):\n'+out.join('\n\n'):'';
+    }},report,signal);
+}
+function aiRefMap(trades,names){
+  var map={},byNum={},full={};
+  trades.forEach(function(t){
+    if(!t.num)return;
+    byNum['#'+t.num]=(byNum['#'+t.num]||[]).concat(t.id);
+    var k='#'+t.num+' ['+(names[t.sessionId]||'no session')+']';full[k]=(full[k]||[]).concat(t.id);
+  });
+  [byNum,full].forEach(function(o){Object.keys(o).forEach(function(k){if(o[k].length===1)map[k]=o[k][0];});});
+  return map; // ambiguous numbers are left unlinked
+}
+function aixLink(root,map){
+  if(!root||!map)return;
+  var keys=Object.keys(map).sort(function(a,b){return b.length-a.length;});
+  if(!keys.length)return;
+  var re=new RegExp('('+keys.map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).concat('#\\d+').join('|')+')(?!\\d)','g');
+  var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[],n;
+  while((n=walk.nextNode()))if(n.nodeValue.indexOf('#')>=0)nodes.push(n);
+  nodes.forEach(function(node){
+    var frag=document.createDocumentFragment();
+    node.nodeValue.split(re).forEach(function(part,i){
+      var id=i%2?map[part]:null;
+      if(!id){frag.appendChild(document.createTextNode(part));return;}
+      var a=document.createElement('a');a.href='#';a.className='aix-ref';a.textContent=part;
+      a.onclick=function(e){e.preventDefault();openDetail(id);};
+      frag.appendChild(a);
+    });
+    node.parentNode.replaceChild(frag,node);
+  });
+}
 function aixModal(){
   var o=document.getElementById('aix-overlay');if(o)return o;
   o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
@@ -37758,7 +37845,7 @@ function aixModal(){
     +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun(true)">Run again</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-x" onclick="aixClose()">Close</button></div><div id="aix-body"></div></div>';
   o.addEventListener('mousedown',function(e){if(e.target===o&&!_aix.ctl)aixClose();});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open'))aixClose();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open')&&!document.querySelector('.detail-overlay.open'))aixClose();},true);
   document.body.appendChild(o);return o;
 }
 function aixClose(){
@@ -37801,12 +37888,13 @@ async function aixOpen(where,sessionId,withRetro){
 async function aixRun(fresh){
   var job=_aix.job;if(!job||!job.run)return;
   var body=document.getElementById('aix-body'),copy=document.getElementById('aix-copy'),again=document.getElementById('aix-again');
-  var text=fresh?'':_aix.cache[job.key];
+  var hit=fresh?null:_aix.cache[job.key],text=hit&&hit.text,cut=hit&&hit.cut;
   copy.style.display=again.style.display='none';
   if(!text){
     var page=document.getElementById('ai-run-btn');
     if(page&&page.disabled){body.innerHTML='<div class="ai-error-box">An analysis is already running on the AI Analyzer page. Stop it or wait for it to finish.</div>';return;}
     var ctl=_aix.ctl=_aiAbortController=new AbortController();
+    _aiCutOff=false;
     aixLoading('Analyzing… this may take a minute');
     try{
       text=await job.run(ctl.signal,function(m){if(!ctl.signal.aborted)aixLoading(m);});
@@ -37817,11 +37905,12 @@ async function aixRun(fresh){
       return;
     }
     if(ctl.signal.aborted)return;
-    _aix.ctl=_aiAbortController=null;_aix.cache[job.key]=text;
+    _aix.ctl=_aiAbortController=null;cut=_aiCutOff;_aix.cache[job.key]={text:text,cut:cut};
   }
   _aix.text=text;copy.style.display=again.style.display='';
   body.innerHTML=aiParseResponse(text).map(function(s){return'<section>'+(s.title?'<h4>'+escHtml(s.title)+'</h4>':'')+'<div>'+escHtml(s.body)+'</div></section>';}).join('');
-  aixTabs(body);
+  aixTabs(body);aixLink(body,job.refs);
+  if(cut)body.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
   body.scrollTop=0;
 }
 </script>
