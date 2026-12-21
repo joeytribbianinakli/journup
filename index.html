@@ -29569,6 +29569,15 @@ function aiOpenRouterError(body,status){
   if(extra&&msg.indexOf(String(extra).slice(0,40))<0)msg+=' ('+String(extra).slice(0,400)+')';
   return msg+(e.code&&String(msg).indexOf(String(e.code))<0?' [code '+e.code+']':'');
 }
+// Every request gets a 2.5-minute limit; the Stop/Close button still aborts immediately.
+function aiReqSignal(abortSig){
+  var t=AbortSignal.timeout(150000);
+  if(!abortSig)return t;
+  return AbortSignal.any?AbortSignal.any([abortSig,t]):abortSig;
+}
+// Lets retry waits show up in whichever screen (modal or AI Analyzer page) is running the analysis.
+var _aiNotify=null;
+function aiNotify(m){try{if(_aiNotify)_aiNotify(m);}catch(e){}}
 async function aiCallLLM(prompt,systemPrompt){
   var cfg=aiGetConfig();
   var abortSig=_aiAbortController?_aiAbortController.signal:null;
@@ -29582,7 +29591,7 @@ async function aiCallLLM(prompt,systemPrompt){
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+nvkey},
       body:JSON.stringify({model:nvmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:abortSig||AbortSignal.timeout(180000)
+      signal:aiReqSignal(abortSig)
     });
     if(!nvresp.ok){var nverr=await nvresp.json().catch(function(){return{};});throw new Error((nverr.error&&nverr.error.message)||'NVIDIA error: HTTP '+nvresp.status);}
     var nvd=await nvresp.json();
@@ -29596,7 +29605,7 @@ async function aiCallLLM(prompt,systemPrompt){
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':'https://journup.app','X-Title':'JournUp Trading Journal'},
       body:JSON.stringify({model:model2,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:abortSig||AbortSignal.timeout(180000)
+      signal:aiReqSignal(abortSig)
     });
     if(!resp2.ok){var err=await resp2.json().catch(function(){return{};});var em=aiOpenRouterError(err,resp2.status);aiMarkBadModel(model2,em);throw new Error(em);}
     var d2=await resp2.json();
@@ -29611,7 +29620,7 @@ async function aiCallLLM(prompt,systemPrompt){
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+gkey},
       body:JSON.stringify({model:gmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:abortSig||AbortSignal.timeout(180000)
+      signal:aiReqSignal(abortSig)
     });
     if(!resp3.ok){var gerr=await resp3.json().catch(function(){return{};});throw new Error((gerr.error&&gerr.error.message)||'Groq error: HTTP '+resp3.status);}
     var d3=await resp3.json();
@@ -29629,7 +29638,7 @@ async function aiCallLLM(prompt,systemPrompt){
         contents:[{role:'user',parts:[{text:prompt}]}],
         generationConfig:{maxOutputTokens:8192}
       }),
-      signal:abortSig||AbortSignal.timeout(180000)
+      signal:aiReqSignal(abortSig)
     });
     if(!gresp.ok){var gmerr=await gresp.json().catch(function(){return{};});throw new Error((gmerr.error&&gmerr.error.message)||'Gemini error: HTTP '+gresp.status);}
     var gmd=await gresp.json();
@@ -29643,7 +29652,7 @@ async function aiCallLLM(prompt,systemPrompt){
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+cbkey},
       body:JSON.stringify({model:cbmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:abortSig||AbortSignal.timeout(180000)
+      signal:aiReqSignal(abortSig)
     });
     if(!cbresp.ok){var cberr=await cbresp.json().catch(function(){return{};});throw new Error((cberr.error&&cberr.error.message)||'Cerebras error: HTTP '+cbresp.status);}
     var cbd=await cbresp.json();
@@ -29949,8 +29958,13 @@ async function aiCallOnce(prompt,signal,system){
       return r;
     }catch(e){
       var msg=String(e.message||'');
-      if(signal.aborted||aiTooLarge(msg)||i>=5||!/429|503|rate.?limit|too many requests|quota|overloaded|empty reply/i.test(msg))throw e;
-      await aiWait(Math.min(60000,15000*(i+1)),signal);
+      if(!signal.aborted&&e&&e.name==='TimeoutError')throw new Error('The model did not reply within 2.5 minutes (it may be overloaded). Try another model.');
+      var empty=/empty reply/i.test(msg);
+      // daily limits will not clear by waiting, so stop at once; empty replies get one retry, busy errors three
+      if(signal.aborted||aiTooLarge(msg)||/per.?day|daily/i.test(msg)||i>=(empty?1:3)||!/429|503|rate.?limit|too many requests|quota|overloaded|empty reply/i.test(msg))throw e;
+      var wait=empty?3000:Math.min(60000,15000*(i+1));
+      aiNotify((empty?'The model returned an empty reply':'The provider is busy ('+msg.slice(0,120)+')')+' — retrying in '+Math.round(wait/1000)+'s (attempt '+(i+2)+' of '+(empty?2:4)+')…');
+      await aiWait(wait,signal);
     }
   }
 }
@@ -30012,6 +30026,7 @@ async function runAiAnalysis(){
   if(stopBtn)stopBtn.style.display='flex';
   _aiAbortController=new AbortController();
   var signal=_aiAbortController.signal;
+  _aiNotify=function(m){if(!signal.aborted)container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(m)+'</div></div>';};
   // Show loading
   container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">Gathering your trade data…<br><span style="font-size:11px;margin-top:4px;display:block;color:var(--text3)">This may take 20–60 seconds depending on your AI provider</span></div></div>';
   try{
@@ -30082,7 +30097,7 @@ async function runAiAnalysis(){
   }
   if(btn){btn.disabled=false;btn.style.display='';}
   if(stopBtn)stopBtn.style.display='none';
-  _aiAbortController=null;
+  _aiAbortController=null;_aiNotify=null;
 }
 // Map AI color word to CSS variable
 function aiColor(c){return c==='green'?'var(--green)':c==='red'?'var(--red)':'var(--amber)';}
@@ -38005,18 +38020,19 @@ async function aixRun(fresh){
     var page=document.getElementById('ai-run-btn');
     if(page&&page.disabled){body.innerHTML='<div class="ai-error-box">An analysis is already running on the AI Analyzer page. Stop it or wait for it to finish.</div>';return;}
     var ctl=_aix.ctl=_aiAbortController=new AbortController();
+    _aiNotify=function(m){if(!ctl.signal.aborted)aixLoading(m);};
     _aiCutOff=false;
     aixLoading('Analyzing… this may take a minute');
     try{
       text=await job.run(ctl.signal,function(m){if(!ctl.signal.aborted)aixLoading(m);});
     }catch(e){
       if(ctl.signal.aborted)return;
-      _aix.ctl=_aiAbortController=null;again.style.display='';
+      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';
       body.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'<br><br>Check your provider, API key and model in Settings → AI Provider.</div>';
       return;
     }
     if(ctl.signal.aborted)return;
-    _aix.ctl=_aiAbortController=null;cut=_aiCutOff;_aix.cache[job.key]={text:text,cut:cut,model:usedModel};
+    _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;_aix.cache[job.key]={text:text,cut:cut,model:usedModel};
   }
   _aix.text=text;copy.style.display=again.style.display='';
   try{
