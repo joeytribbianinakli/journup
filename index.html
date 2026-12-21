@@ -29503,6 +29503,16 @@ function aiUpdateBestPick(provider, model){
   banner.style.display='flex';
 }
 // ── API call ──────────────────────────────────────────────
+// OpenRouter wraps upstream failures as a generic "Provider returned error"; the real cause (rate limit,
+// context length, privacy setting, unsupported option) is in error.metadata. Include it so it is visible
+// and so the retry / too-large handling in aiCallOnce can recognise it.
+function aiOpenRouterError(body,status){
+  var e=(body&&body.error)||{},md=e.metadata||{},msg=e.message||('OpenRouter error: HTTP '+status);
+  var raw=md.raw;if(raw&&typeof raw==='object'){try{raw=JSON.stringify(raw);}catch(x){raw='';}}
+  var extra=[md.provider_name,raw,(md.reasons||[]).join(', ')].filter(Boolean).join(': ');
+  if(extra&&msg.indexOf(String(extra).slice(0,40))<0)msg+=' ('+String(extra).slice(0,400)+')';
+  return msg+(e.code&&String(msg).indexOf(String(e.code))<0?' [code '+e.code+']':'');
+}
 async function aiCallLLM(prompt,systemPrompt){
   var cfg=aiGetConfig();
   var abortSig=_aiAbortController?_aiAbortController.signal:null;
@@ -29532,8 +29542,9 @@ async function aiCallLLM(prompt,systemPrompt){
       body:JSON.stringify({model:model2,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
       signal:abortSig||AbortSignal.timeout(180000)
     });
-    if(!resp2.ok){var err=await resp2.json().catch(function(){return{};});throw new Error((err.error&&err.error.message)||'OpenRouter error: HTTP '+resp2.status);}
+    if(!resp2.ok){var err=await resp2.json().catch(function(){return{};});throw new Error(aiOpenRouterError(err,resp2.status));}
     var d2=await resp2.json();
+    if(d2&&d2.error)throw new Error(aiOpenRouterError(d2,200)); // OpenRouter can send an error inside a 200 reply
     _aiFinish=d2.choices&&d2.choices[0]&&d2.choices[0].finish_reason;return (d2.choices&&d2.choices[0]&&d2.choices[0].message&&d2.choices[0].message.content)||'';
   } else if(provider==='groq'){
     var gkey=cfg.groqKey;
