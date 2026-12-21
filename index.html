@@ -37173,13 +37173,24 @@ function rvOffsetOf(mode,from){
   var off=0;while(off>-1000&&rvPeriod(mode,off,_rv.settings.weekStart).from>from)off--;
   return off;
 }
+// Which period a cadence switch lands on. Order of preference:
+//  1. the finer date remembered from the last switch (week → month → week returns to that week);
+//  2. today, when the period on screen is the current one (current month → current week, etc.);
+//  3. otherwise the start of the period on screen (past month → first week starting in that month).
+function rvTargetPeriod(m,ws,today,anchor,from,to,custom){
+  var day;
+  if(anchor&&anchor>=from&&anchor<=to)day=anchor;
+  else if(!custom&&today>=from&&today<=to)day=today;
+  else day=from;
+  var p=rvContaining(m,day,ws);
+  if(m==='weekly'&&day!==today&&p.from<day&&day.slice(8)==='01')p=rvShift(m,p.from,1,ws); // first week starting in that month
+  return{day:day,p:p};
+}
 async function reviewSetMode(m){
   await rvFlush();
   // Carry the period on screen over to the new cadence. _rv.anchor remembers the finer date, so
   // week → month → week returns to the same week until another period is picked.
-  var ws=_rv.settings.weekStart,day=(_rv.anchor&&_rv.anchor>=_rv.from&&_rv.anchor<=_rv.to)?_rv.anchor:_rv.from;
-  var p=rvContaining(m,day,ws);
-  if(m==='weekly'&&p.from<day&&day.slice(8)==='01')p=rvShift(m,p.from,1,ws); // first week starting in that month
+  var ws=_rv.settings.weekStart,t=rvTargetPeriod(m,ws,rvYmd(new Date()),_rv.anchor,_rv.from,_rv.to,_rv.custom),day=t.day,p=t.p;
   _rv.anchor=day;_rv.mode=m;_rv.offset=rvOffsetOf(m,p.from);_rv.custom=false;try{localStorage.setItem(RV_MODE_KEY,m);}catch(e){}reviewRender();
 }
 async function reviewShift(n){await rvFlush();_rv.anchor=null;_rv.offset=Math.min(0,_rv.offset+n);_rv.custom=false;reviewRender();}
@@ -37628,6 +37639,10 @@ setTimeout(reviewUpdateNavBadge,2500);
 .aix-ref{color:var(--accent);text-decoration:underline;cursor:pointer}
 #aix-body .ai-error-box{margin-top:14px}
 .aix-box.aix-ask{width:min(400px,100%)}
+#aix-overlay.aix-full{padding:0}
+#aix-overlay.aix-full .aix-box:not(.aix-ask){width:100%;height:100%;max-height:none;border-radius:0;border:0}
+#aix-overlay.aix-full .aix-box:not(.aix-ask) .ai-result-area{max-width:1100px;margin:0 auto;width:100%}
+.aix-ask #aix-set,.aix-ask #aix-full{display:none}
 .aix-ask .aix-head{border:0;padding:18px 20px 0}
 .aix-ask #aix-title{font-size:15px}
 .aix-ask #aix-x{display:none}
@@ -37849,16 +37864,28 @@ function aixModal(){
   o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><div id="aix-model"></div></div>'
     +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun(true)">Run again</button>'
-    +'<button class="btn btn-ghost btn-sm" id="aix-x" onclick="aixClose()">Close</button></div><div id="aix-body"></div></div>';
+    +'<button class="btn btn-ghost btn-sm" id="aix-set" onclick="aixSettings()" title="Change provider or model in Settings">AI settings</button><button class="btn btn-ghost btn-sm" id="aix-full" onclick="aixFull()"></button><button class="btn btn-ghost btn-sm" id="aix-x" onclick="aixClose()">Close</button></div><div id="aix-body"></div></div>';
   o.addEventListener('mousedown',function(e){if(e.target===o&&!_aix.ctl)aixClose();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open')&&!document.querySelector('.detail-overlay.open'))aixClose();},true);
-  document.body.appendChild(o);return o;
+  document.body.appendChild(o);aixFull(true);return o;
 }
 function aiModelLabel(){
   var cfg=aiGetConfig(),p=cfg.provider||'openrouter';
   var names={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cerebras:'Cerebras'};
   var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cerebras:'cerebrasModel'}[p]]||'';
   return (names[p]||p)+' · '+(mdl||'no model selected');
+}
+function aixFull(init){
+  var o=document.getElementById('aix-overlay'),b=document.getElementById('aix-full');if(!o||!b)return;
+  var on;
+  try{on=init===true?localStorage.getItem('tj-aix-full')==='1':!o.classList.contains('aix-full');
+    if(init!==true)localStorage.setItem('tj-aix-full',on?'1':'0');}catch(e){on=init===true?false:!o.classList.contains('aix-full');}
+  o.classList.toggle('aix-full',on);
+  b.textContent=on?'Exit full window':'Full window';
+}
+function aixSettings(){
+  if(_aix.ctl&&!confirm('An analysis is running. Opening settings will stop it. Continue?'))return;
+  aixClose();stgOpen('ai');
 }
 function aixClose(){
   if(_aix.ctl){_aix.ctl.abort();_aix.ctl=null;_aiAbortController=null;}
