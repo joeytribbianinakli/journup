@@ -3364,6 +3364,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           Stop
         </button>
       </div>
+      <div class="ai-limits" aria-live="polite" style="font-size:11px;color:var(--text3);margin:0 0 10px"></div>
       <div class="stg-pointer">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
         <span><strong>AI provider, API keys and model</strong> are now configured on the Settings page.</span>
@@ -3374,7 +3375,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <div class="ai-empty-state" id="ai-empty-state">
           <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M21.17 8H12V2.83"/><circle cx="12" cy="12" r="2"/></svg>
           <p>Select a session and click <strong>Analyze Session</strong> to get AI-powered insights on your trading performance, rule adherence, discipline, and areas for improvement.</p>
-          <p style="font-size:11px;margin-top:4px">Configure your AI provider in Settings → AI Provider first. OpenRouter, Groq, and Gemini all offer free tiers — no credit card needed.</p>
+          <p style="font-size:11px;margin-top:4px">Configure your AI provider in Settings → AI Provider first. Mistral, OpenRouter and Groq offer free tiers with no credit card.</p>
         </div>
       </div>
     </div>
@@ -5674,7 +5675,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <button class="ai-model-tab active" data-provider="openrouter" onclick="aiSetProvider('openrouter',this)">🌐 OpenRouter</button>
             <button class="ai-model-tab" data-provider="groq" onclick="aiSetProvider('groq',this)">⚡ Groq</button>
             <button class="ai-model-tab" data-provider="gemini" onclick="aiSetProvider('gemini',this)">✨ Gemini</button>
-            <button class="ai-model-tab" data-provider="cerebras" onclick="aiSetProvider('cerebras',this)">🧠 Cerebras</button>
+            <button class="ai-model-tab" data-provider="mistral" onclick="aiSetProvider('mistral',this)">🌀 Mistral</button>
           </div>
           <!-- Global best-pick banner — shown once models have been fetched from any provider -->
           <div id="ai-global-best-pick" style="display:none;align-items:center;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(77,127,255,.08);border:1px solid rgba(77,127,255,.25);border-radius:6px;font-size:11px;color:var(--text2)">
@@ -5783,29 +5784,29 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               💡 Frontier-class models, 1500 req/day free. Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 for trading analysis. Embedding and vision-only models are filtered out automatically.
             </div>
           </div>
-          <!-- Cerebras config -->
-          <div id="ai-cfg-cerebras" style="display:none">
+          <!-- Mistral config -->
+          <div id="ai-cfg-mistral" style="display:none">
             <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.6">
-              <a href="https://cloud.cerebras.ai" target="_blank" style="color:var(--accent)">Cerebras</a> — world's fastest inference (~2600 tok/s). Free tier, no credit card. Model list loads live. <a href="https://cloud.cerebras.ai" target="_blank" style="color:var(--accent)">Get key →</a>
+              <a href="https://console.mistral.ai" target="_blank" style="color:var(--accent)">Mistral</a> — free mode, no credit card (phone verification may be asked). Free-mode data can be used for training unless you opt out in your Mistral account. <a href="https://console.mistral.ai" target="_blank" style="color:var(--accent)">Get key →</a>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
               <div style="flex:2;min-width:180px">
                 <div class="ai-filter-label" style="margin-bottom:4px">API Key</div>
-                <div style="display:flex;gap:6px"><input type="password" id="ai-cerebras-key" style="flex:1;font-size:11px;padding:5px 8px" placeholder="csk-..."><button class="btn btn-ghost btn-sm" onclick="toggleKeyVis('ai-cerebras-key')" title="Show/hide key" style="flex-shrink:0;padding:5px 9px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="btn btn-ghost btn-sm" onclick="copyKeyVis('ai-cerebras-key')" title="Copy key" style="flex-shrink:0;padding:5px 9px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
+                <div style="display:flex;gap:6px"><input type="password" id="ai-mistral-key" style="flex:1;font-size:11px;padding:5px 8px" placeholder="Mistral API key"><button class="btn btn-ghost btn-sm" onclick="toggleKeyVis('ai-mistral-key')" title="Show/hide key" style="flex-shrink:0;padding:5px 9px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="btn btn-ghost btn-sm" onclick="copyKeyVis('ai-mistral-key')" title="Copy key" style="flex-shrink:0;padding:5px 9px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
               </div>
               <div style="flex:2;min-width:200px">
-                <div class="ai-filter-label" style="margin-bottom:4px;display:flex;align-items:center;gap:6px">Model <span id="ai-cerebras-model-status" style="font-size:10px;color:var(--text3)"></span></div>
-                <select id="ai-cerebras-model" style="width:100%;font-size:11px;padding:5px 8px">
+                <div class="ai-filter-label" style="margin-bottom:4px;display:flex;align-items:center;gap:6px">Model <span id="ai-mistral-model-status" style="font-size:10px;color:var(--text3)"></span></div>
+                <select id="ai-mistral-model" style="width:100%;font-size:11px;padding:5px 8px">
                   <option value="">— enter key to load models —</option>
                 </select>
               </div>
               <div style="display:flex;align-items:flex-end;gap:6px">
-                <button class="btn btn-sm" onclick="aiFetchModels('cerebras')" title="Reload model list">↺</button>
+                <button class="btn btn-sm" onclick="aiFetchModels('mistral')" title="Reload model list">↺</button>
                 <button class="btn btn-primary btn-sm" onclick="aiSaveConfig()">Save</button>
               </div>
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
-              💡 World's fastest inference (~2600 tok/s). Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 for trading analysis. Free tier: 1M tokens/day cap.
+              💡 Press <strong>↺</strong> to load models. If Large is refused on the free plan, pick Medium or Small. Your limits are on the Limits page in the Mistral console.
             </div>
           </div>
         </div>
@@ -25409,7 +25410,7 @@ async function ghBuildConfigPayload(){
     openrouterModel:aiRaw.openrouterModel||'',
     groqModel:aiRaw.groqModel||'',
     geminiModel:aiRaw.geminiModel||'',
-    cerebrasModel:aiRaw.cerebrasModel||''
+    mistralModel:aiRaw.mistralModel||''
   };
   // Cloudinary config — cloud name + upload preset are safe to store (non-secret)
   var cloudinaryConfig=cloudinaryGetConfig();
@@ -29185,7 +29186,7 @@ function calShowDayDetail(key){
 // and the provider tab markup in the page-ai-analyzer HTML above. To add a
 // new score/metric: extend aiComputeMetrics(), aiStatsText() / aiComputeScores(),
 // and the relevant card in aiRenderResults().
-var _aiProvider='openrouter'; // 'nvidia' | 'openrouter' | 'groq' | 'gemini' | 'cerebras'
+var _aiProvider='openrouter'; // 'nvidia' | 'openrouter' | 'groq' | 'gemini' | 'mistral'
 var _aiDemoMode=false; // mirrors dashboard/history demo-mode toggle so AI analysis matches what's on screen
 // ── Init ─────────────────────────────────────────────────
 async function aiAnalyzerInit(){
@@ -29231,25 +29232,25 @@ async function aiPopulateSessionFilter(){
 // ── Config ───────────────────────────────────────────────
 function aiLoadConfig(){
   try{
-    var cfg=JSON.parse(localStorage.getItem('tj-ai-config')||'{}');
+    var cfg=aiGetConfig();
     _aiProvider=cfg.provider||'openrouter';
     // Restore inputs
     if(cfg.nvidiaKey){document.getElementById('ai-nvidia-key').value=cfg.nvidiaKey;}
     if(cfg.openrouterKey){document.getElementById('ai-openrouter-key').value=cfg.openrouterKey;}
     if(cfg.groqKey){document.getElementById('ai-groq-key').value=cfg.groqKey;}
     if(cfg.geminiKey){document.getElementById('ai-gemini-key').value=cfg.geminiKey;}
-    if(cfg.cerebrasKey){document.getElementById('ai-cerebras-key').value=cfg.cerebrasKey;}
+    if(cfg.mistralKey){document.getElementById('ai-mistral-key').value=cfg.mistralKey;}
     // Activate the right tab
     document.querySelectorAll('.ai-model-tab').forEach(function(b){b.classList.toggle('active',b.dataset.provider===_aiProvider);});
-    ['nvidia','openrouter','groq','gemini','cerebras'].forEach(function(p){
+    ['nvidia','openrouter','groq','gemini','mistral'].forEach(function(p){
       var el=document.getElementById('ai-cfg-'+p);
       if(el)el.style.display=(p===_aiProvider)?'':'none';
     });
     // Model dropdowns are populated live via ↺ — restore saved selection if present
-    ['nvidia','openrouter','groq','gemini','cerebras'].forEach(function(p){
+    ['nvidia','openrouter','groq','gemini','mistral'].forEach(function(p){
       var sel=document.getElementById('ai-'+p+'-model');
       if(!sel)return;
-      var savedModel={nvidia:cfg.nvidiaModel,openrouter:cfg.openrouterModel,groq:cfg.groqModel,gemini:cfg.geminiModel,cerebras:cfg.cerebrasModel}[p];
+      var savedModel={nvidia:cfg.nvidiaModel,openrouter:cfg.openrouterModel,groq:cfg.groqModel,gemini:cfg.geminiModel,mistral:cfg.mistralModel}[p];
       if(savedModel){
         // Restore saved selection as a single option so the value survives until user hits ↺
         sel.innerHTML='<option value="'+escHtml(savedModel)+'">'+escHtml(savedModel)+'</option>';
@@ -29259,7 +29260,7 @@ function aiLoadConfig(){
       }
     });
     // Auto-fetch models for the active provider if a key is saved
-    var activeKeyMap={nvidia:cfg.nvidiaKey,openrouter:cfg.openrouterKey,groq:cfg.groqKey,gemini:cfg.geminiKey,cerebras:cfg.cerebrasKey};
+    var activeKeyMap={nvidia:cfg.nvidiaKey,openrouter:cfg.openrouterKey,groq:cfg.groqKey,gemini:cfg.geminiKey,mistral:cfg.mistralKey};
     if(activeKeyMap[_aiProvider]){
       aiFetchModels(_aiProvider);
     }
@@ -29276,8 +29277,8 @@ function aiSaveConfig(){
     groqModel:(document.getElementById('ai-groq-model')||{}).value||'',
     geminiKey:(document.getElementById('ai-gemini-key')||{}).value||'',
     geminiModel:(document.getElementById('ai-gemini-model')||{}).value||'',
-    cerebrasKey:(document.getElementById('ai-cerebras-key')||{}).value||'',
-    cerebrasModel:(document.getElementById('ai-cerebras-model')||{}).value||''
+    mistralKey:(document.getElementById('ai-mistral-key')||{}).value||'',
+    mistralModel:(document.getElementById('ai-mistral-model')||{}).value||''
   };
   localStorage.setItem('tj-ai-config',JSON.stringify(cfg));
   aiUpdateProviderStatus();
@@ -29285,9 +29286,76 @@ function aiSaveConfig(){
   toast('AI config saved','ok');
 }
 function aiGetConfig(){
-  try{return JSON.parse(localStorage.getItem('tj-ai-config')||'{}');}catch(e){return{};}
+  try{
+    var c=JSON.parse(localStorage.getItem('tj-ai-config')||'{}');
+    if(c.provider==='cerebras')c.provider='openrouter'; // removed provider (old settings / backups)
+    delete c.cerebrasKey;delete c.cerebrasModel;
+    return c;
+  }catch(e){return{};}
+}
+// ── Usage limits for the saved provider + model ──────────
+var _aiLimits={}; // "provider|model" -> {text, at}
+function aiLimitsSel(){
+  var c=aiGetConfig(),p=c.provider||'openrouter';
+  return {p:p,key:c[p+'Key']||'',model:c[p+'Model']||''};
+}
+function aiLimitsShow(text,button){
+  var links={groq:'https://console.groq.com/settings/limits',gemini:'https://aistudio.google.com/rate-limit',nvidia:'https://build.nvidia.com',mistral:'https://console.mistral.ai',openrouter:'https://openrouter.ai/activity'};
+  var p=aiLimitsSel().p;
+  document.querySelectorAll('.ai-limits').forEach(function(el){
+    el.innerHTML=escHtml(text)+(button?' <button type="button" class="btn btn-ghost btn-sm" onclick="aiLimitsRefresh(true)">'+button+'</button>':'')
+      +' <a href="'+links[p]+'" target="_blank" rel="noopener" style="color:var(--accent)">Provider dashboard</a>';
+  });
+}
+// Reads whatever rate-limit headers the provider lets the browser see
+function aiNoteLimits(p,model,resp){
+  var parts=[];
+  try{
+    resp.headers.forEach(function(left,name){
+      if(name.indexOf('ratelimit')<0||name.indexOf('remaining')<0)return;
+      var max=resp.headers.get(name.replace('remaining','limit'));
+      var what=name.split('remaining')[1].replace(/^-/,'').replace(/-/g,' ')||'requests';
+      if(p==='groq')what=what==='requests'?'requests (daily limit)':what==='tokens'?'tokens (per-minute limit)':what;
+      parts.push(what+': '+Number(left).toLocaleString()+' left'+(max!=null?' of '+Number(max).toLocaleString():''));
+    });
+  }catch(e){}
+  if(parts.length)_aiLimits[p+'|'+model]={text:parts.join(' | '),at:new Date().toLocaleTimeString(),key:aiGetConfig()[p+'Key']};
+  return parts.length>0;
+}
+async function aiLimitsRefresh(send){
+  var x=aiLimitsSel(),id=x.p+'|'+x.model; // cache also dropped when the key changes
+  function current(){var y=aiLimitsSel();return y.p+'|'+y.model===id;}
+  if(_aiLimits[id]&&_aiLimits[id].key&&_aiLimits[id].key!==x.key)delete _aiLimits[id];
+  function show(t,b){if(current())aiLimitsShow(t,b);}
+  if(!x.key||!x.model){document.querySelectorAll('.ai-limits').forEach(function(el){el.textContent='';});return;}
+  try{
+    if(x.p==='openrouter'){
+      show('Checking limits…');
+      var r=await fetch('https://openrouter.ai/api/v1/key',{headers:{'Authorization':'Bearer '+x.key},signal:AbortSignal.timeout(10000)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var d=(await r.json()).data||{},f=d.free_model_daily_requests,t;
+      if(/:free$/.test(x.model))t=f?'Free requests today: '+f.remaining+' left, '+f.used+' used of '+f.limit+' (shared by all free models, resets 00:00 UTC)':'OpenRouter did not report a free request count';
+      else t=d.limit_remaining==null?'No spending cap on this key. Used today: $'+Number(d.usage_daily||0).toFixed(4):'Key cap: $'+Number(d.limit_remaining).toFixed(2)+' left of $'+Number(d.limit).toFixed(2);
+      show(t,'Refresh');
+    } else if(x.p==='groq'||x.p==='mistral'){
+      if(send){
+        show('Checking limits…');
+        var u=x.p==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
+        var m=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+x.key},body:JSON.stringify({model:x.model,messages:[{role:'user',content:'Hi'}],max_tokens:1}),signal:AbortSignal.timeout(20000)});
+        if(!aiNoteLimits(x.p,x.model,m)){
+          show(m.status===429?'Limit reached for this model right now':m.ok?'This provider does not let the browser read its limits':'Could not check limits (HTTP '+m.status+')','Check again');
+          return;
+        }
+      }
+      var c=_aiLimits[id];
+      show(c?c.text+' (as of '+c.at+')':'Checking sends one tiny request to this model.',c?'Check again':'Check limits');
+    } else {
+      show((x.p==='gemini'?'Gemini':'NVIDIA')+' does not report remaining limits through its API.');
+    }
+  }catch(e){show('Could not check limits: '+(e.message||'network error'),'Try again');}
 }
 function aiUpdateProviderStatus(){
+  aiLimitsRefresh();
   var cfg=aiGetConfig();
   var badge=document.getElementById('ai-provider-status-badge');
   var modelLabel=document.getElementById('ai-provider-model-label');
@@ -29298,13 +29366,13 @@ function aiUpdateProviderStatus(){
   else if(provider==='openrouter')ok=!!cfg.openrouterKey;
   else if(provider==='groq')ok=!!cfg.groqKey;
   else if(provider==='gemini')ok=!!cfg.geminiKey;
-  else if(provider==='cerebras')ok=!!cfg.cerebrasKey;
+  else if(provider==='mistral')ok=!!cfg.mistralKey;
   badge.className='ai-provider-badge '+(ok?'connected':'disconnected');
-  var labels={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cerebras:'Cerebras'};
+  var labels={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',mistral:'Mistral'};
   badge.textContent=ok?(labels[provider]+' ✓'):'Not configured';
   // Show currently selected model name
   if(modelLabel){
-    var modelKey={nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cerebras:'cerebrasModel'};
+    var modelKey={nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',mistral:'mistralModel'};
     var modelVal=cfg[modelKey[provider]]||'';
     // Strip org prefix (e.g. "meta-llama/Llama-3..." → "Llama-3...") for brevity
     var shortModel=modelVal?modelVal.replace(/^[^\/]+\//,''):'';
@@ -29315,7 +29383,7 @@ function aiUpdateProviderStatus(){
 function aiSetProvider(provider,btn){
   _aiProvider=provider;
   document.querySelectorAll('.ai-model-tab').forEach(function(b){b.classList.toggle('active',b===btn);});
-  ['nvidia','openrouter','groq','gemini','cerebras'].forEach(function(p){
+  ['nvidia','openrouter','groq','gemini','mistral'].forEach(function(p){
     var el=document.getElementById('ai-cfg-'+p);
     if(el)el.style.display=(p===provider)?'':'none';
   });
@@ -29342,6 +29410,11 @@ function toggleAiConfig(){
 function aiScoreModel(id, provider){
   var s=id.toLowerCase();
   var score=0;
+  if(provider==='mistral'){
+    if(/voxtral|codestral|devstral|pixtral|leanstral|ocr|embed|moderation/.test(s))return -9999;
+    var pick=s.match(/^(mistral-large|mistral-medium|magistral-medium|mistral-small)-latest$/);
+    return pick?{'mistral-large':160,'mistral-medium':140,'magistral-medium':120,'mistral-small':100}[pick[1]]:10;
+  }
   // ── Hard disqualifiers — not useful for text/trade analysis ──
   var disqualify=[
     'whisper','tts','embed','guard','moderation','vision','audio','image',
@@ -29498,9 +29571,9 @@ async function aiFetchModels(provider){
     } else if(provider==='gemini'){
       r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(key)+'&pageSize=200',{signal:AbortSignal.timeout(12000)});
       if(r.ok){d=await r.json();rawList=(d.models||[]).map(function(m){return{id:m.name.replace('models/',''),name:m.displayName||m.name};});}
-    } else if(provider==='cerebras'){
-      r=await fetch('https://api.cerebras.ai/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
-      if(r.ok){d=await r.json();rawList=d.data||[];}
+    } else if(provider==='mistral'){
+      r=await fetch('https://api.mistral.ai/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
+      if(r.ok){d=await r.json();rawList=(d.data||[]).filter(function(m){return !m.capabilities||m.capabilities.completion_chat!==false;});}
     }
   }catch(e){/* network error — rawList stays empty */}
   if(!rawList.length){
@@ -29523,7 +29596,7 @@ async function aiFetchModels(provider){
   }).join('');
   // Restore previously saved model if it's in the list; otherwise default to top
   var savedCfg=aiGetConfig();
-  var savedModel={nvidia:savedCfg.nvidiaModel,openrouter:savedCfg.openrouterModel,groq:savedCfg.groqModel,gemini:savedCfg.geminiModel,cerebras:savedCfg.cerebrasModel}[provider]||'';
+  var savedModel={nvidia:savedCfg.nvidiaModel,openrouter:savedCfg.openrouterModel,groq:savedCfg.groqModel,gemini:savedCfg.geminiModel,mistral:savedCfg.mistralModel}[provider]||'';
   var matchInList=top5.some(function(m){return m.id===savedModel;});
   if(savedModel&&matchInList){sel.value=savedModel;}
   else if(top5.length){sel.value=top5[0].id;}
@@ -29554,7 +29627,7 @@ function aiUpdateBestPick(provider, model){
   var provEl=document.getElementById('ai-global-best-pick-provider');
   if(!banner||!nameEl||!provEl)return;
   nameEl.textContent=_aiBestPickGlobal.label;
-  var provLabels={nvidia:'via NVIDIA NIM',openrouter:'via OpenRouter',groq:'via Groq',gemini:'via Gemini',cerebras:'via Cerebras'};
+  var provLabels={nvidia:'via NVIDIA NIM',openrouter:'via OpenRouter',groq:'via Groq',gemini:'via Gemini',mistral:'via Mistral'};
   provEl.textContent='('+( provLabels[_aiBestPickGlobal.provider]||_aiBestPickGlobal.provider)+')';
   banner.style.display='flex';
 }
@@ -29622,6 +29695,7 @@ async function aiCallLLM(prompt,systemPrompt){
       body:JSON.stringify({model:gmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
       signal:aiReqSignal(abortSig)
     });
+    aiNoteLimits('groq',gmodel,resp3);
     if(!resp3.ok){var gerr=await resp3.json().catch(function(){return{};});throw new Error((gerr.error&&gerr.error.message)||'Groq error: HTTP '+resp3.status);}
     var d3=await resp3.json();
     _aiFinish=d3.choices&&d3.choices[0]&&d3.choices[0].finish_reason;return (d3.choices&&d3.choices[0]&&d3.choices[0].message&&d3.choices[0].message.content)||'';
@@ -29643,20 +29717,24 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!gresp.ok){var gmerr=await gresp.json().catch(function(){return{};});throw new Error((gmerr.error&&gmerr.error.message)||'Gemini error: HTTP '+gresp.status);}
     var gmd=await gresp.json();
     _aiFinish=gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].finishReason;return ((gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].content&&gmd.candidates[0].content.parts)||[]).filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join('');
-  } else if(provider==='cerebras'){
-    var cbkey=cfg.cerebrasKey;
-    if(!cbkey)throw new Error('Cerebras API key not set. Configure it in Settings → AI Provider.');
-    var cbmodel=cfg.cerebrasModel;
-    if(!cbmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
-    var cbresp=await fetch('https://api.cerebras.ai/v1/chat/completions',{
+  } else if(provider==='mistral'){
+    var mkey=cfg.mistralKey;
+    if(!mkey)throw new Error('Mistral API key not set. Configure it in Settings → AI Provider.');
+    var mmodel=cfg.mistralModel;
+    if(!mmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
+    var mresp=await fetch('https://api.mistral.ai/v1/chat/completions',{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+cbkey},
-      body:JSON.stringify({model:cbmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+mkey},
+      body:JSON.stringify({model:mmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
       signal:aiReqSignal(abortSig)
     });
-    if(!cbresp.ok){var cberr=await cbresp.json().catch(function(){return{};});throw new Error((cberr.error&&cberr.error.message)||'Cerebras error: HTTP '+cbresp.status);}
-    var cbd=await cbresp.json();
-    _aiFinish=cbd.choices&&cbd.choices[0]&&cbd.choices[0].finish_reason;return (cbd.choices&&cbd.choices[0]&&cbd.choices[0].message&&cbd.choices[0].message.content)||'';
+    aiNoteLimits('mistral',mmodel,mresp);
+    if(!mresp.ok){var merr=await mresp.json().catch(function(){return{};});var mm=merr.message||(merr.error&&merr.error.message)||'request failed';throw new Error('Mistral error (HTTP '+mresp.status+'): '+(typeof mm==='string'?mm:JSON.stringify(mm)));}
+    var md=await mresp.json();
+    var mc=md.choices&&md.choices[0],mt=(mc&&mc.message&&mc.message.content)||'';
+    // reasoning models return a list of parts; keep only the answer text
+    if(Array.isArray(mt))mt=mt.filter(function(x){return x.type==='text';}).map(function(x){return x.text;}).join('');
+    _aiFinish=mc&&mc.finish_reason;return mt;
   }
   throw new Error('Unknown provider: '+provider);
 }
@@ -30110,6 +30188,7 @@ async function runAiAnalysis(){
   if(btn){btn.disabled=false;btn.style.display='';}
   if(stopBtn)stopBtn.style.display='none';
   _aiAbortController=null;_aiNotify=null;
+  aiLimitsRefresh();
 }
 // Map AI color word to CSS variable
 function aiColor(c){return c==='green'?'var(--green)':c==='red'?'var(--red)':'var(--amber)';}
@@ -37924,7 +38003,7 @@ function aixLink(root,map){
 function aixModal(){
   var o=document.getElementById('aix-overlay');if(o)return o;
   o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
-  o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><div id="aix-model"></div></div>'
+  o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><div id="aix-model"></div><div class="ai-limits" aria-live="polite" style="font-size:11px;color:var(--text3)"></div></div>'
     +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun()" style="gap:5px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Run again</button>'
     +'<button class="dm-review-btn" id="aix-set" onclick="aixSettings()" title="AI settings (provider &amp; model)" aria-label="AI settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="dm-review-btn" id="aix-full" onclick="aixFull()" title="Full window" aria-label="Full window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg></button><button class="btn btn-ghost btn-sm btn-icon" id="aix-x" onclick="aixClose()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="aix-body"></div></div>';
@@ -37932,8 +38011,8 @@ function aixModal(){
 }
 function aiModelLabel(){
   var cfg=aiGetConfig(),p=cfg.provider||'openrouter';
-  var names={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cerebras:'Cerebras'};
-  var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cerebras:'cerebrasModel'}[p]]||'';
+  var names={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',mistral:'Mistral'};
+  var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',mistral:'mistralModel'}[p]]||'';
   return (names[p]||p)+' · '+(mdl||'no model selected');
 }
 var AIX_ICON_EXPAND='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg>',AIX_ICON_SHRINK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
@@ -37994,6 +38073,7 @@ async function aixRun(){
   var body=document.getElementById('aix-body'),copy=document.getElementById('aix-copy'),again=document.getElementById('aix-again');
   var text,cut;
   document.getElementById('aix-model').textContent='Model: '+aiModelLabel();
+  aiLimitsRefresh();
   copy.style.display=again.style.display='none';
     var page=document.getElementById('ai-run-btn');
     if(page&&page.disabled){body.innerHTML='<div class="ai-error-box">An analysis is already running on the AI Analyzer page. Stop it or wait for it to finish.</div>';return;}
@@ -38011,6 +38091,7 @@ async function aixRun(){
     }
     if(ctl.signal.aborted)return;
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
+  aiLimitsRefresh();
   _aix.text=text;copy.style.display=again.style.display='';
   try{
     aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,0,job.typeF||'taken',{container:body,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
