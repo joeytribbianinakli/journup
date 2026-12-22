@@ -29644,15 +29644,40 @@ function aiOpenRouterError(body,status){
   if(extra&&msg.indexOf(String(extra).slice(0,40))<0)msg+=' ('+String(extra).slice(0,400)+')';
   return msg+(e.code&&String(msg).indexOf(String(e.code))<0?' [code '+e.code+']':'');
 }
-// Every request gets a 2.5-minute limit (7 minutes on OpenRouter, where long reasoning is normal); the Stop/Close button still aborts immediately.
-function aiReqSignal(abortSig,ms){
-  var t=AbortSignal.timeout(ms||150000);
+// Every request gets a 7-minute limit, because long reasoning is normal; the Stop/Close button still aborts immediately.
+function aiReqSignal(abortSig){
+  var t=AbortSignal.timeout(420000);
   if(!abortSig)return t;
   return AbortSignal.any?AbortSignal.any([abortSig,t]):abortSig;
 }
 // Lets retry waits show up in whichever screen (modal or AI Analyzer page) is running the analysis.
 var _aiNotify=null;
 function aiNotify(m){try{if(_aiNotify)_aiNotify(m);}catch(e){}}
+// Request budget: each run may spend at most 3 requests beyond the planned ones (retries, continuations, step-downs).
+var _aiSpare=3,_aiRunSmall={};
+// A smaller limit that worked is reused for the rest of the run, and saved for 7 days only when the
+// refusal was about the reply size itself (not an over-long prompt).
+function aiKeepSmall(id,why){
+  _aiRunSmall[id]=true;
+  if(/max.?(completion.?|output.?)?tokens|too large|reasoning/i.test(why)&&!/context/i.test(why))aiRemember(id,'small');
+}
+function aiSpare(){if(_aiSpare<1)return false;_aiSpare--;return true;}
+// Remembers for 7 days what a model needed, so the same refused or wasted request is not paid for again.
+function aiRemember(id,val){
+  var o={};try{o=JSON.parse(localStorage.getItem('tj-ai-limit-memory')||'{}');}catch(e){}
+  if(val===undefined)return o[id]&&Date.now()-o[id].at<6048e5?o[id].v:undefined;
+  o[id]={v:val,at:Date.now()};try{localStorage.setItem('tj-ai-limit-memory',JSON.stringify(o));}catch(e){}
+}
+// Ask for a long reply first. If the provider refuses that size, step down once and remember it.
+async function aiPostFit(url,headers,limits,makeBody,abortSig){
+  var id=url.split('?')[0]+'|'+(makeBody(0).model||''),known=_aiRunSmall[id]||aiRemember(id)==='small',why='';
+  for(var i=known?limits.length-1:0;;i++){
+    var r=await fetch(url,{method:'POST',headers:headers,body:JSON.stringify(makeBody(limits[i])),signal:aiReqSignal(abortSig)});
+    if(r.ok&&i&&!known)aiKeepSmall(id,why);
+    if(i>=limits.length-1||[400,413,422].indexOf(r.status)<0||!aiSpare())return r;
+    why=await r.clone().text().catch(function(){return'';});
+  }
+}
 async function aiCallLLM(prompt,systemPrompt){
   var cfg=aiGetConfig();
   var abortSig=_aiAbortController?_aiAbortController.signal:null;
@@ -29662,12 +29687,9 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!nvkey)throw new Error('NVIDIA API key not set. Configure it in Settings → AI Provider.');
     var nvmodel=cfg.nvidiaModel;
     if(!nvmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
-    var nvresp=await fetch('https://integrate.api.nvidia.com/v1/chat/completions',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+nvkey},
-      body:JSON.stringify({model:nvmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:aiReqSignal(abortSig)
-    });
+    var nvresp=await aiPostFit('https://integrate.api.nvidia.com/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+nvkey},[16384,4096],function(n){
+      return {model:nvmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:n};
+    },abortSig);
     if(!nvresp.ok){var nverr=await nvresp.json().catch(function(){return{};});throw new Error((nverr.error&&nverr.error.message)||'NVIDIA error: HTTP '+nvresp.status);}
     var nvd=await nvresp.json();
     _aiFinish=nvd.choices&&nvd.choices[0]&&nvd.choices[0].finish_reason;return (nvd.choices&&nvd.choices[0]&&nvd.choices[0].message&&nvd.choices[0].message.content)||'';
@@ -29679,17 +29701,19 @@ async function aiCallLLM(prompt,systemPrompt){
     // Reasoning models spend max_tokens on thinking AND the answer, so a small limit can leave no answer at all.
     // Try a large budget first, then less thinking; a request the model rejects falls back to the plain 4096 one.
     var plans=[{max_tokens:32000,reasoning:{effort:'medium'}},{max_tokens:32000,reasoning:{effort:'low'}}],plain={max_tokens:4096};
+    var mem='openrouter|'+model2,known=_aiRunSmall[mem]?'small':aiRemember(mem),why='';
+    if(known==='small')plans=[plain];else if(known==='low')plans=[plans[1]];
     for(var pi=0;pi<plans.length;pi++){
       var plan=plans[pi];
       var resp2=await fetch('https://openrouter.ai/api/v1/chat/completions',{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':'https://journup.app','X-Title':'JournUp Trading Journal'},
         body:JSON.stringify(Object.assign({model:model2,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}]},plan)),
-        signal:aiReqSignal(abortSig,420000)
+        signal:aiReqSignal(abortSig)
       });
       if(!resp2.ok){
         var err=await resp2.json().catch(function(){return{};});var em=aiOpenRouterError(err,resp2.status);
-        if(resp2.status===400&&plan!==plain){plans=[plain];pi=-1;continue;} // this model does not accept these settings
+        if(resp2.status===400&&plan!==plain&&aiSpare()){why=em;plans=[plain];pi=-1;continue;} // this model does not accept these settings
         aiMarkBadModel(model2,em);throw new Error(em);
       }
       var d2=await resp2.json();
@@ -29698,9 +29722,13 @@ async function aiCallLLM(prompt,systemPrompt){
       if(bad){var em2=aiOpenRouterError(bad,200);aiMarkBadModel(model2,em2);throw new Error(em2);}
       _aiFinish=c2&&c2.finish_reason;
       var text=(c2&&c2.message&&c2.message.content)||'';
-      if(text.trim())return text;
+      if(text.trim()){
+        if(!known&&plan===plain)aiKeepSmall(mem,why);else if(!known&&pi>0)aiRemember(mem,'low');
+        return text;
+      }
       if(_aiFinish!=='length')return ''; // handled by the empty-reply retry
-      if(pi<plans.length-1)aiNotify('The model used its whole reply on thinking. Retrying with less thinking…');
+      if(pi>=plans.length-1||!aiSpare())break;
+      aiNotify('The model used its whole reply on thinking. Retrying with less thinking…');
     }
     throw new Error('The model used its whole reply limit on thinking and wrote no answer. Pick another model.');
   } else if(provider==='groq'){
@@ -29708,12 +29736,9 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!gkey)throw new Error('Groq API key not set. Configure it in Settings → AI Provider.');
     var gmodel=cfg.groqModel;
     if(!gmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
-    var resp3=await fetch('https://api.groq.com/openai/v1/chat/completions',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+gkey},
-      body:JSON.stringify({model:gmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:aiReqSignal(abortSig)
-    });
+    var resp3=await aiPostFit('https://api.groq.com/openai/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+gkey},[8192,4096],function(n){
+      return {model:gmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:n};
+    },abortSig);
     aiNoteLimits('groq',gmodel,resp3);
     if(!resp3.ok){var gerr=await resp3.json().catch(function(){return{};});throw new Error((gerr.error&&gerr.error.message)||'Groq error: HTTP '+resp3.status);}
     var d3=await resp3.json();
@@ -29723,16 +29748,9 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!gmkey)throw new Error('Gemini API key not set. Configure it in Settings → AI Provider.');
     var gmmodel=cfg.geminiModel;
     if(!gmmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
-    var gresp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+gmmodel+':generateContent?key='+encodeURIComponent(gmkey),{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        system_instruction:{parts:[{text:systemPrompt}]},
-        contents:[{role:'user',parts:[{text:prompt}]}],
-        generationConfig:{maxOutputTokens:8192}
-      }),
-      signal:aiReqSignal(abortSig)
-    });
+    var gresp=await aiPostFit('https://generativelanguage.googleapis.com/v1beta/models/'+gmmodel+':generateContent?key='+encodeURIComponent(gmkey),{'Content-Type':'application/json'},[32768,8192],function(n){
+      return {system_instruction:{parts:[{text:systemPrompt}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:n}};
+    },abortSig);
     if(!gresp.ok){var gmerr=await gresp.json().catch(function(){return{};});throw new Error((gmerr.error&&gmerr.error.message)||'Gemini error: HTTP '+gresp.status);}
     var gmd=await gresp.json();
     _aiFinish=gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].finishReason;return ((gmd.candidates&&gmd.candidates[0]&&gmd.candidates[0].content&&gmd.candidates[0].content.parts)||[]).filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join('');
@@ -29741,12 +29759,9 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!mkey)throw new Error('Mistral API key not set. Configure it in Settings → AI Provider.');
     var mmodel=cfg.mistralModel;
     if(!mmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
-    var mresp=await fetch('https://api.mistral.ai/v1/chat/completions',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+mkey},
-      body:JSON.stringify({model:mmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:4096}),
-      signal:aiReqSignal(abortSig)
-    });
+    var mresp=await aiPostFit('https://api.mistral.ai/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+mkey},[16384,4096],function(n){
+      return {model:mmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:n};
+    },abortSig);
     aiNoteLimits('mistral',mmodel,mresp);
     if(!mresp.ok){var merr=await mresp.json().catch(function(){return{};});var mm=merr.message||(merr.error&&merr.error.message)||'request failed';throw new Error('Mistral error (HTTP '+mresp.status+'): '+(typeof mm==='string'?mm:JSON.stringify(mm)));}
     var md=await mresp.json();
@@ -30052,14 +30067,15 @@ async function aiCallOnce(prompt,signal,system){
     aiAbortable(signal);
     try{
       var r=await aiCallLLM(prompt,system||AI_SYSTEM);
-      if(!r.trim())throw new Error('The AI returned an empty reply.');
+      if(!r.trim())throw new Error(/^(length|MAX_TOKENS)$/.test(_aiFinish)?'The model used its whole reply limit on thinking and wrote no answer. Pick another model.':'The AI returned an empty reply.');
       return r;
     }catch(e){
       var msg=String(e.message||'');
-      if(!signal.aborted&&e&&e.name==='TimeoutError')throw new Error('The model did not reply within '+((aiGetConfig().provider||'openrouter')==='openrouter'?'7':'2.5')+' minutes (it may be overloaded). Try another model.');
+      if(!signal.aborted&&e&&e.name==='TimeoutError')throw new Error('The model did not reply within 7 minutes (it may be overloaded). Try another model.');
       var empty=/empty reply/i.test(msg);
       // daily limits will not clear by waiting, so stop at once; empty replies get one retry, busy errors three
       if(signal.aborted||aiTooLarge(msg)||/per.?day|daily/i.test(msg)||i>=(empty?1:3)||!/429|503|rate.?limit|too many requests|quota|overloaded|empty reply/i.test(msg))throw e;
+      if(!aiSpare())throw e;
       var wait=empty?3000:Math.min(60000,15000*(i+1));
       aiNotify((empty?'The model returned an empty reply':'The provider is busy ('+msg.slice(0,120)+')')+' — retrying in '+Math.round(wait/1000)+'s (attempt '+(i+2)+' of '+(empty?2:4)+')…');
       await aiWait(wait,signal);
@@ -30085,7 +30101,10 @@ async function aiAnalyzeAll(stats,blocks,depth,hasSkipped,signal,progress){
   }
   function done_(report){used.forEach(function(k){_aiNotes.delete(k);});return report;}
   var all=stats+'\n\nEVERY TRADE ('+blocks.length+'):\n'+blocks.join('\n\n');
-  if(all.length<=60000){
+  // OpenRouter and Gemini models usually take very long input: one request, and the model sees every trade together.
+  // If a model says it is too long, the batched path below still runs.
+  var prov=aiGetConfig().provider||'openrouter';
+  if(all.length<=(prov==='openrouter'||prov==='gemini'?250000:60000)){
     progress('Analyzing all '+blocks.length+' trades…');
     try{return await aiCallRetry(aiReportPrompt(all,depth,hasSkipped),signal);}
     catch(e){if(!aiTooLarge(e.message))throw e;}
@@ -30135,7 +30154,7 @@ async function runAiAnalysis(){
   var container=document.getElementById('ai-result-container');
   if(btn){btn.disabled=true;btn.style.display='none';}
   if(stopBtn)stopBtn.style.display='flex';
-  _aiAbortController=new AbortController();
+  _aiAbortController=new AbortController();_aiSpare=3;_aiRunSmall={};
   var signal=_aiAbortController.signal;
   _aiNotify=function(m){if(!signal.aborted)container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(m)+'</div></div>';};
   // Show loading
@@ -37982,7 +38001,7 @@ var _aiFinish='',_aiCutOff=false;
 var AI_CUT_NOTE='<div class="ai-error-box" style="margin-bottom:10px">Part of this analysis hit the model’s reply length limit and may be incomplete. Try Standard depth or a model with a longer reply limit.</div>';
 async function aiCallRetry(prompt,signal,system){
   var r=await aiCallOnce(prompt,signal,system),cut=/^(length|MAX_TOKENS)$/.test(_aiFinish);
-  for(var k=0;cut&&k<2;k++){
+  for(var k=0;cut&&k<2&&aiSpare();k++){
     var more;
     try{more=await aiCallOnce(prompt+'\n\nYour reply hit the length limit. This is what you wrote so far:\n'+r+'\n\nContinue from exactly where it stops. Do not repeat anything or add an introduction.',signal,system);}
     catch(e){if(signal.aborted)throw e;break;}
@@ -38027,7 +38046,7 @@ function aixModal(){
   o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><div id="aix-model"></div><div class="ai-limits" aria-live="polite" style="font-size:11px;color:var(--text3)"></div></div>'
     +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
     +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun()" style="gap:5px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Run again</button>'
-    +'<button class="dm-review-btn" id="aix-set" onclick="aixSettings()" title="AI settings (provider &amp; model)" aria-label="AI settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="dm-review-btn" id="aix-full" onclick="aixFull()" title="Full window" aria-label="Full window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg></button><button class="btn btn-ghost btn-sm btn-icon" id="aix-x" onclick="aixDismiss()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="aix-body"></div></div>';
+    +'<button class="dm-review-btn" id="aix-min" onclick="aixMin()" title="Minimize" aria-label="Minimize" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 19h14"/></svg></button><button class="dm-review-btn" id="aix-set" onclick="aixSettings()" title="AI settings (provider &amp; model)" aria-label="AI settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="dm-review-btn" id="aix-full" onclick="aixFull()" title="Full window" aria-label="Full window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg></button><button class="btn btn-ghost btn-sm btn-icon" id="aix-x" onclick="aixDismiss()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="aix-body"></div></div>';
   document.body.appendChild(o);aixFull(true);return o;
 }
 function aiModelLabel(){
@@ -38081,11 +38100,32 @@ setInterval(function(){
   if(t)t.textContent=aixElapsed();
   if(el)aixPill(el.dataset.label);
 },1000);
+// Same bar for a run started on the AI Analyzer page: shown only while you are on another page.
+var _aip=null;
+function aipRunning(){var b=document.getElementById('ai-stop-btn');return !!b&&b.style.display==='flex';}
+function aipWatch(){
+  var box=document.getElementById('ai-result-container'),el=document.getElementById('aip-pill');if(!box)return;
+  var run=aipRunning(),away=!box.offsetParent,label='';
+  if(run){if(!_aip||!_aip.start)_aip={start:Date.now()};var t=Math.floor((Date.now()-_aip.start)/1000);label='Analyzing… '+Math.floor(t/60)+':'+('0'+t%60).slice(-2);}
+  else if(_aip){_aip.start=0;label=box.querySelector('.ai-coach-body')?'Analysis ready':/Analysis failed/.test(box.textContent)?'Analysis failed':'';}
+  if(!away||!label){if(el)el.remove();if(!run)_aip=null;return;}
+  if(!el){
+    el=document.createElement('div');el.id='aip-pill';el.setAttribute('role','status');
+    el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);z-index:9000;display:flex;gap:8px;align-items:center;white-space:nowrap;padding:8px 10px 8px 14px;border-radius:999px;background:var(--bg2,#151515);color:var(--text,#eee);border:1px solid var(--border,#333);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12px';
+    el.innerHTML='<span></span><button type="button" class="btn btn-sm">Open</button><button type="button" class="btn btn-ghost btn-sm"></button>';
+    el.children[1].onclick=function(){nav('ai-analyzer',document.querySelector('.nav-item[onclick*="ai-analyzer"]'));aipWatch();};
+    el.children[2].onclick=function(){if(aipRunning())stopAiAnalysis();_aip=null;el.remove();};
+    document.body.appendChild(el);
+  }
+  el.style.bottom='calc('+(document.getElementById('aix-pill')?64:16)+'px + env(safe-area-inset-bottom,0px))';
+  el.children[0].textContent=label;el.children[2].textContent=run?'Stop':'Dismiss';
+}
+setInterval(aipWatch,500);
 function aixFinished(label){if(document.getElementById('aix-pill')){aixPill(label);toast(label);}}
-window.addEventListener('beforeunload',function(e){if(_aix.ctl){e.preventDefault();e.returnValue='';}});
-function aixLoading(msg){document.getElementById('aix-body').innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(msg)+'</div>'
-  +(_aix.ctl?'<div style="font-size:11px;color:var(--text3)">Elapsed <span id="aix-time">'+aixElapsed()+'</span> · OpenRouter can take several minutes</div>'
-  +'<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" class="btn btn-sm" onclick="aixMin()">Minimize</button><button type="button" class="btn btn-ghost btn-sm" onclick="aixClose()">Stop</button></div>':'')+'</div>';}
+window.addEventListener('beforeunload',function(e){if(_aix.ctl||aipRunning()){e.preventDefault();e.returnValue='';}});
+function aixLoading(msg){var mb=document.getElementById('aix-min');if(mb)mb.style.display=_aix.ctl?'':'none';document.getElementById('aix-body').innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(msg)+'</div>'
+  +(_aix.ctl?'<div style="font-size:11px;color:var(--text3)">Elapsed <span id="aix-time">'+aixElapsed()+'</span> · reasoning models can take several minutes</div>'
+  +'<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" onclick="aixClose()">Stop</button></div>':'')+'</div>';}
 async function aixOpen(where,sessionId,withRetro){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
   aixPill();
@@ -38131,6 +38171,7 @@ async function aixRun(){
     var page=document.getElementById('ai-run-btn');
     if(page&&page.disabled){body.innerHTML='<div class="ai-error-box">An analysis is already running on the AI Analyzer page. Stop it or wait for it to finish.</div>';return;}
     _aix.start=Date.now();
+    _aiSpare=3;_aiRunSmall={};
     var ctl=_aix.ctl=_aiAbortController=new AbortController();
     _aiNotify=function(m){if(!ctl.signal.aborted)aixLoading(m);};
     _aiCutOff=false;
@@ -38139,7 +38180,7 @@ async function aixRun(){
       text=await job.run(ctl.signal,function(m){if(!ctl.signal.aborted)aixLoading(m);});
     }catch(e){
       if(ctl.signal.aborted)return;
-      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';aiLimitsRefresh();
+      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';document.getElementById('aix-min').style.display='none';aiLimitsRefresh();
       body.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'<br><br>Check your provider, API key and model in Settings → AI Provider.</div>';
       aixFinished('Analysis failed');
       return;
@@ -38147,7 +38188,7 @@ async function aixRun(){
     if(ctl.signal.aborted)return;
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
   aiLimitsRefresh();
-  _aix.text=text;copy.style.display=again.style.display='';
+  _aix.text=text;copy.style.display=again.style.display='';document.getElementById('aix-min').style.display='none';
   try{
     aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,0,job.typeF||'taken',{container:body,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
     var coach=body.querySelector('.ai-coach-body');
