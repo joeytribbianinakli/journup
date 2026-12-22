@@ -29305,8 +29305,8 @@ function aiLimitsShow(text,button){
   var links={groq:'https://console.groq.com/settings/limits',gemini:'https://aistudio.google.com/rate-limit',nvidia:'https://build.nvidia.com',mistral:'https://console.mistral.ai',openrouter:'https://openrouter.ai/activity'};
   var p=aiLimitsSel().p;
   document.querySelectorAll('.ai-limits').forEach(function(el){
-    el.innerHTML='Limits: '+escHtml(text)+(button?' <button type="button" class="btn btn-ghost btn-sm" onclick="aiLimitsRefresh(true)">'+button+'</button>':'')
-      +' <a href="'+links[p]+'" target="_blank" rel="noopener" style="color:var(--accent)">Provider dashboard</a>';
+    el.innerHTML='<a href="'+links[p]+'" target="_blank" rel="noopener" title="Open provider dashboard" style="color:var(--accent);text-decoration:underline">Limits</a>: '+escHtml(text)
+      +(button?' <button type="button" class="btn btn-ghost btn-sm" onclick="aiLimitsRefresh(true)" title="'+button+'" aria-label="'+button+'" style="padding:2px 5px;vertical-align:middle"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>':'');
   });
 }
 // Reads whatever rate-limit headers the provider lets the browser see
@@ -29336,7 +29336,7 @@ async function aiLimitsRefresh(send){
       var r=await fetch('https://openrouter.ai/api/v1/key',{cache:'no-store',headers:{'Authorization':'Bearer '+x.key},signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw new Error('HTTP '+r.status);
       var d=(await r.json()).data||{},f=d.free_model_daily_requests,t;
-      if(/:free$/.test(x.model))t=f?f.remaining+' of '+f.limit+' free left today · Resets '+new Date(new Date().setUTCHours(24,0,0,0)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'free request count not reported by OpenRouter';
+      if(/:free$/.test(x.model))t=f?f.remaining+'/'+f.limit+' left today · Resets '+new Date(new Date().setUTCHours(24,0,0,0)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'free request count not reported by OpenRouter';
       else t=d.limit_remaining==null?'no spending cap on this key · $'+Number(d.usage_daily||0).toFixed(4)+' used today':'$'+Number(d.limit_remaining).toFixed(2)+' left of $'+Number(d.limit).toFixed(2)+' key cap';
       show(t,'Refresh');
     } else if(x.p==='groq'||x.p==='mistral'){
@@ -29350,7 +29350,7 @@ async function aiLimitsRefresh(send){
         }
       }
       var c=_aiLimits[id];
-      show(c?c.text+' · As of '+c.at:'not checked (checking sends one tiny request)',c?'Check again':'Check limits');
+      show(c?c.text+' · As of '+c.at:'not checked',c?'Check again':'Check limits (sends one tiny request)');
     } else {
       show((x.p==='gemini'?'Gemini':'NVIDIA')+' does not report them through its API');
     }
@@ -37871,7 +37871,7 @@ async function aixHistoryJob(sessionId,withRetro){
   var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
   if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':''):sent.length+' trade'+(sent.length===1?'':'s')+' · Current table filters · All pages'+(retro?' · Retro included':ses&&!rvHasText(ses.retrospective)?' · No retro written':''),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
+  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'):sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
 async function aixReviewJob(){
