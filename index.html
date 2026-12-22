@@ -12148,7 +12148,7 @@ function _logCalcUnits(sym,entry,sl,balance,riskPct,ctx,marginAmt,marginRate,noC
   if(acctCcy==='CAD'){fxm=(ctx.rate>0)?ctx.rate:null;if(fxm===null)return null;}
   var riskDollar=balance*(riskPct/100);
   var pip=inst.pip;
-  var qCcy=(inst.pvp!=null)?'USD':(inst.quote||'USD');
+  var qCcy=(acctCcy==='CAD'&&isCadListed(sym))?'CAD':(inst.pvp!=null)?'USD':(inst.quote||'USD');
   var q2a=qCcy===acctCcy?1:(qCcy==='USD'?fxm:fxm/entry);
   var pvp=(inst.pvp!=null?inst.pvp:(inst.contract*pip))*q2a;
   var slDist=Math.abs(entry-sl);
@@ -13803,10 +13803,12 @@ function quoteConvFactor(pair, entry, ctx){
   var quoteCcy='USD';
   if(pair&&typeof pair==='string'&&pair.indexOf('/')!==-1)quoteCcy=pair.slice(pair.indexOf('/')+1).trim().toUpperCase();
   var rate=(ctx.ccy==='CAD'&&ctx.rate>0)?ctx.rate:1;
+  if(ctx.ccy==='CAD'&&isCadListed(pair))return 1;
   if(quoteCcy===ctx.ccy)return 1;
   if(quoteCcy==='USD'||!entry)return 1/rate;
   return entry/rate;
 }
+function isCadListed(s){return /\.(TO|V|NE|CN)$/i.test(s||'')&&!/\.U\.(TO|V|NE|CN)$/i.test(s||'');}
 function toAccountPL(rawPL, pair, entry, t){
   return rawPL/quoteConvFactor(pair, entry, t?ctxFromTrade(t):null);
 }
@@ -14692,7 +14694,7 @@ async function saveTrade(){
     arr=partialResult.arr;
     winLoss=partialResult.winLoss;
     // When partials cover full qty, use weighted-average as stored exitPrice
-    if(partialResult.effectiveExit>0)exit=parseFloat(partialResult.effectiveExit.toFixed(5));
+    if(partialResult.effectiveExit>0)exit=parseFloat(partialResult.effectiveExit.toFixed(10));
   } else {
     var diff=entry&&exit?(type==='Long'?exit-entry:entry-exit):0;
     pl=actualQty?toAccountPL(diff*actualQty,pair,entry):0;
@@ -16655,6 +16657,9 @@ async function _renderHistoryImpl(){
       var la=a.loggedAt||a.savedAt||'';var lb=b.loggedAt||b.savedAt||'';
       return la<lb?1:la>lb?-1:0; // loggedAt desc
     });
+  } else if(_histSort.key==='netPL'||_histSort.key==='fees'){
+    var _hn=await _trdBuildNetMap(filtered),_hk=_histSort.key==='fees'?'fee':'net';
+    filtered.sort(function(a,b){return (_hn[a.id][_hk]-_hn[b.id][_hk])*_histSort.dir;});
   } else if(sortCol&&sortCol.sortVal){
     filtered.sort(function(a,b){
       var av=sortCol.sortVal(a),bv=sortCol.sortVal(b);
@@ -18011,10 +18016,10 @@ async function _renderDashboardImpl(){
   var _dClosed=n-_dOpen; // completed trades only (open/pending trades have no result yet)
   var wr=_dClosed?((wins.length/_dClosed)*100).toFixed(1):'0';
   var totalPL=trades.reduce(function(a,t){return a+(t.plDollar||0)},0);
-  var rrT=trades.filter(function(t){return t.actualRR!=null&&t.actualRR!==0}),avgRR=rrT.length?rrT.reduce(function(a,t){return a+t.actualRR},0)/rrT.length:null;
+  var rrT=trades.filter(function(t){return t.winLoss!=null&&t.actualRR!=null}),avgRR=rrT.length?rrT.reduce(function(a,t){return a+t.actualRR},0)/rrT.length:null;
   var gWin=wins.reduce(function(a,t){return a+t.plDollar},0);
   var gLoss=Math.abs(trades.filter(function(t){return t.winLoss===0}).reduce(function(a,t){return a+t.plDollar},0));
-  var pf=gLoss>0?(gWin/gLoss).toFixed(2):'∞';
+  var pf=gLoss>0?(gWin/gLoss).toFixed(2):(gWin>0?'∞':'—');
   // Avg R of winning trades vs. avg R of losing trades (shown under the blended Avg RR / PF)
   var _winRs=trades.filter(function(t){return t.winLoss===1&&t.actualRR!=null}).map(function(t){return t.actualRR});
   var _lossRs=trades.filter(function(t){return t.winLoss===0&&t.actualRR!=null}).map(function(t){return t.actualRR});
@@ -18057,7 +18062,7 @@ async function _renderDashboardImpl(){
   document.getElementById('dash-stat-rr').innerHTML='<div class="stat-label">Avg RR · PF</div>'+
     '<div class="stat-value '+(avgRR!=null?(avgRR>=0?'pos':'neg'):'')+'">'+( avgRR!=null?avgRR.toFixed(2)+'R':'—')+'</div>'+
     '<div class="stat-sub" style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 0">'+
-      '<span>PF: '+pf+'</span>'+
+      '<span>PF: <span id="dash-pf">'+pf+'</span></span>'+
       '<span class="th-info" tabindex="0">i<span class="th-info-tip"><b>Profit factor (PF)</b> = total won on winning trades ÷ total lost on losing trades. Above 1 means you make more than you lose; 1.5+ is solid, 2+ is strong.<br><br>The brackets show your <b>average win R</b> / <b>average loss R</b>.</span></span>'+
       '<span style="margin-left:8px;font-weight:400;white-space:nowrap">('+
         '<span style="color:var(--green)" title="Average R of winning trades ('+_winRs.length+')">'+(avgWinRR!=null?'+'+avgWinRR.toFixed(2)+'R':'—')+'</span>'+
@@ -18080,12 +18085,14 @@ async function _renderDashboardImpl(){
   _dashRenderMiniCal(trades);
   // Async: compute total fees, then update Total P/L card to show net figures
   (async function(){
-    var totalFees = 0;var _feesBy={USD:0,CAD:0};
+    var totalFees = 0;var _feesBy={USD:0,CAD:0};var _nW=0,_nL=0;
     for(var i=0;i<trades.length;i++){
       var feeResult = await computeTradeFeesAsync(trades[i]);
       if(feeResult){totalFees += feeResult.total;_feesBy[tradeCcy(trades[i])]+=feeResult.total;}
+      if(trades[i].winLoss!=null){var _nv=(parseFloat(trades[i].plDollar)||0)-(feeResult?feeResult.total:0);if(_nv>0)_nW+=_nv;else _nL-=_nv;}
     }
     if(totalFees <= 0) return; // no fees configured — leave card as-is
+    var _pfEl=document.getElementById('dash-pf');if(_pfEl)_pfEl.textContent=_nL>0?(_nW/_nL).toFixed(2):(_nW>0?'∞':'—');
     if(_plMixed){
       var _pv=document.getElementById('dash-pl-val'),_fl=document.getElementById('dash-fees-line');
       if(_pv)_pv.innerHTML=plSplitHtml(trades,_feesBy);
@@ -18127,8 +18134,8 @@ async function _renderDashboardImpl(){
   sorted.forEach(function(t){
     var pl=(parseFloat(t.plDollar)||0)-(_feeOf[t.id]||0);
     var pct=runningEquity>0?(pl/runningEquity)*100:0;
-    cumPctSum+=pct;
     runningEquity+=pl;
+    cumPctSum=baselineEquity>0?(runningEquity-baselineEquity)/baselineEquity*100:0;
     var label=tradeCloseLabel(t);
     eqLabels.push(label);
     eqData.push(parseFloat(runningEquity.toFixed(2)));
@@ -18148,7 +18155,7 @@ async function _renderDashboardImpl(){
     var rU=_bUe,rC=_bCe,cU=0,cC=0,pU=[0],pC=[0];eU=[rU];eC=[rC];
     sorted.forEach(function(t){
       var pl=(parseFloat(t.plDollar)||0)-(_feeOf[t.id]||0);
-      if(tradeCcy(t)==='CAD'){cC+=rC>0?pl/rC*100:0;rC+=pl;}else{cU+=rU>0?pl/rU*100:0;rU+=pl;}
+      if(tradeCcy(t)==='CAD'){rC+=pl;cC=_bCe>0?(rC-_bCe)/_bCe*100:0;}else{rU+=pl;cU=_bUe>0?(rU-_bUe)/_bUe*100:0;}
       eU.push(parseFloat(rU.toFixed(2)));eC.push(parseFloat(rC.toFixed(2)));pU.push(parseFloat(cU.toFixed(3)));pC.push(parseFloat(cC.toFixed(3)));
     });
     var _cc=chartColors();
@@ -18273,9 +18280,9 @@ async function _renderDashboardImpl(){
 // ══ Shared trade-stat helpers ═══════════════════════
 // Used by all trade-analytics renderers below (quality/category/direction/time).
 // Kept in one place instead of redefined per-renderer so a fix here applies everywhere.
-function winRate(arr){return arr.length?(arr.filter(function(t){return t.winLoss===1;}).length/arr.length*100):null;}
-function avgRRof(arr){var f=arr.filter(function(t){return t.actualRR!=null&&t.actualRR!==0;});return f.length?f.reduce(function(a,t){return a+t.actualRR;},0)/f.length:null;}
-function avgPLof(arr){return arr.length?arr.reduce(function(a,t){return a+(t.plDollar||0);},0)/arr.length:null;}
+function winRate(arr){arr=arr.filter(function(t){return t.winLoss!=null;});return arr.length?(arr.filter(function(t){return t.winLoss===1;}).length/arr.length*100):null;}
+function avgRRof(arr){var f=arr.filter(function(t){return t.winLoss!=null&&t.actualRR!=null;});return f.length?f.reduce(function(a,t){return a+t.actualRR;},0)/f.length:null;}
+function avgPLof(arr){arr=arr.filter(function(t){return t.winLoss!=null;});return arr.length?arr.reduce(function(a,t){return a+(t.plDollar||0);},0)/arr.length:null;}
 function totalPLof(arr){return arr.reduce(function(a,t){return a+(t.plDollar||0);},0);}
 // ══ Trade Quality Analytics ═══════════════════════
 // Analyzes the user-entered Rating (1–5 stars) and Error type fields to surface
@@ -18676,7 +18683,7 @@ async function _trdNetCopies(arr){
   for(var i=0;i<arr.length;i++){
     var t=arr[i],fee=0;
     try{var fr=await computeTradeFeesAsync(t);fee=(fr&&fr.total)?fr.total:0;}catch(e){fee=0;}
-    var c=Object.assign({},t);c.plDollar=(parseFloat(t.plDollar)||0)-fee;out.push(c);
+    var c=Object.assign({},t);c.plDollar=(parseFloat(t.plDollar)||0)-fee;if(parseFloat(t.acct)>0)c.plPct=c.plDollar/parseFloat(t.acct)*100;out.push(c);
   }
   return out;
 }
@@ -18687,9 +18694,9 @@ function _ovMoney(v,signed){
 function _ovNet(t,nm){return nm[t.id]?nm[t.id].net:(parseFloat(t.plDollar)||0);}
 function _ovStats(arr,nm){
   var closed=arr.filter(function(t){return t.winLoss!=null;});
-  var gp=0,gl=0,nw=0,nl=0,sum=0;
+  var gp=0,gl=0,nw=0,nl=0,sum=0,pw=0,pl=0;closed.forEach(function(t){var x=_ovNet(t,nm);if(x>0)pw+=x;else pl-=x;});
   closed.forEach(function(t){var v=_ovNet(t,nm);sum+=v;if(t.winLoss===1){gp+=v;nw++;}else if(t.winLoss===0){gl+=-v;nl++;}});
-  return{n:closed.length,wr:winRate(closed),rr:avgRRof(closed),net:sum,avg:closed.length?sum/closed.length:null,gp:gp,gl:gl,nw:nw,nl:nl,pf:gl>0?gp/gl:(gp>0?Infinity:null)};
+  return{n:closed.length,wr:winRate(closed),rr:avgRRof(closed),net:sum,avg:closed.length?sum/closed.length:null,gp:gp,gl:gl,nw:nw,nl:nl,pf:pl>0?pw/pl:(pw>0?Infinity:null)};
 }
 function _ovCol(v){return v==null?'var(--text3)':(v>=0?'var(--green)':'var(--red)');}
 function _ovTable(head,rows){
@@ -19797,6 +19804,8 @@ async function _edgeComputeNetTrades(trades){
     if(!riskBasis||!t.assetType||!t.qty||!t.entryPrice)return t;
     var feeRes=await computeTradeFeesAsync(t);
     if(!feeRes||!(feeRes.total>0))return t;
+    var slD=Math.abs((parseFloat(t.entryPrice)||0)-(parseFloat(t.stopLoss)||0));
+    if(parseFloat(t.stopLoss)>0&&slD>0)riskBasis=toAccountPL(slD*parseFloat(t.qty),t.pair,parseFloat(t.entryPrice),t)||riskBasis;
     var feeR=feeRes.total/riskBasis;
     adjustedCount++;totalFeeR+=feeR;
     return Object.assign({},t,{actualRR:parseFloat((t.actualRR-feeR).toFixed(3))});
@@ -20360,7 +20369,7 @@ function _renderDrawdownAnalytics(trades,allSess,feeOf){
       var cc=tradeCcy(t),d=_dd[cc];
       d.run+=(parseFloat(t.plDollar)||0)-(feeOf[t.id]||0);if(d.run>d.peak)d.peak=d.run;
       var dl=d.peak-d.run,pc=d.peak>0?dl/d.peak*100:0;
-      if(dl>d.mdd){d.mdd=dl;d.mddPct=pc;d.trough=d.run;}
+      if(pc>d.mddPct){d.mdd=dl;d.mddPct=pc;d.trough=d.run;}
       d.cur=pc;
       _lab.push(tradeCloseLabel(t));
       ['USD','CAD'].forEach(function(k){_dd[k].data.push(k===cc?parseFloat((-pc).toFixed(2)):_dd[k].data[_dd[k].data.length-1]);});
@@ -20392,7 +20401,7 @@ function _renderDrawdownAnalytics(trades,allSess,feeOf){
     if(running>peak)peak=running;
     var ddDollar=peak-running;
     var ddPct=peak>0?(ddDollar/peak*100):0;
-    if(ddDollar>maxDDDollar){maxDDDollar=ddDollar;maxDDPct=ddPct;maxDDTrough=running;}
+    if(ddPct>maxDDPct){maxDDDollar=ddDollar;maxDDPct=ddPct;maxDDTrough=running;}
     ddLabels.push(tradeCloseLabel(t));
     ddData.push(parseFloat((-ddPct).toFixed(2)));
   });
@@ -21152,7 +21161,8 @@ async function _updateSidebarStatsImpl(){
   var trades=await dbGetAllCached('trades');
   var sessions=await dbGetAllCached('sessions');
   var archivedIds=new Set(sessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  trades=trades.filter(function(t){return !archivedIds.has(t.sessionId);});
+  var demo=new Set(sessions.filter(function(s){return s.isDemo;}).map(function(s){return s.id;}));
+  trades=trades.filter(function(t){return !archivedIds.has(t.sessionId)&&!demo.has(t.sessionId)&&!t.skipped;});
   var wins=trades.filter(function(t){return t.winLoss===1});
   var _sbClosed=trades.filter(function(t){return t.winLoss!=null;}).length; // completed trades only
   document.getElementById('sidebar-stats').innerHTML=trades.length+' trades<br>'+(_sbClosed?((wins.length/_sbClosed*100).toFixed(0)+'% win rate'):'');
@@ -22808,7 +22818,7 @@ async function runMonteCarlo(){
       });
   pool=enrichSkippedPL(pool);
   // Use plPct for sampling (% gain per trade relative to account at time of trade)
-  var returns=pool.filter(function(t){return t.plPct!=null&&t.plPct!==0;}).map(function(t){return t.plPct/100;}); // as decimal
+  var returns=pool.filter(function(t){return t.winLoss!=null&&isFinite(parseFloat(t.plPct));}).map(function(t){return t.plPct/100;}); // as decimal
   if(returns.length<3){toast('Not enough trades (need 3+) in selected data','err');return;}
   // Run simulations (chunked — 50 runs per frame so the UI stays responsive)
   var allPaths=[];
@@ -22861,7 +22871,7 @@ async function runMonteCarlo(){
   var histLossReturns=returns.filter(function(r){return r<0});
   var histAvgWin=histWinReturns.length?histWinReturns.reduce(function(a,b){return a+b},0)/histWinReturns.length*100:0;
   var histAvgLoss=histLossReturns.length?Math.abs(histLossReturns.reduce(function(a,b){return a+b},0)/histLossReturns.length*100):0;
-  var histPF=histAvgLoss>0?((histWins*histAvgWin)/((returns.length-histWins)*histAvgLoss)).toFixed(2):'∞';
+  var histPF=histAvgLoss>0?((histWins*histAvgWin)/(histLossReturns.length*histAvgLoss)).toFixed(2):'∞';
   var histRR=histAvgLoss>0?(histAvgWin/histAvgLoss):null;
   var histExpect=returns.length?(returns.reduce(function(a,b){return a+b},0)/returns.length*100).toFixed(2):'0';
   // Max drawdown per simulation path
@@ -23066,7 +23076,8 @@ function calcTradeFees(assetFees, qty, entry, durationMin, pair, direction, opts
   if(fees.spread && fees.spread.enabled && fees.spread.value > 0){
     var spreadVal = 0, unit = (fees.spread.unit||'pips').toLowerCase();
     if(unit === '%') { spreadVal = ((fees.spread.value/100)*entry*qty)/conv; }
-    else if(unit === 'pts' || unit === 'pips') { spreadVal = (fees.spread.value * pipSize * qty)/conv; }
+    else if(unit === 'pts') { spreadVal = (fees.spread.value * qty)/conv; }
+    else if(unit === 'pips') { spreadVal = (fees.spread.value * pipSize * qty)/conv; }
     else { spreadVal = fees.spread.value * qty; }
     result.spread = parseFloat(spreadVal.toFixed(4));
     if(result.spread > 0) result.breakdown.push({ label:'Spread', value:result.spread });
@@ -23075,6 +23086,7 @@ function calcTradeFees(assetFees, qty, entry, durationMin, pair, direction, opts
   if(fees.commission && fees.commission.enabled && fees.commission.value > 0){
     var commVal = 0, cunit = (fees.commission.unit||'$/unit').toLowerCase();
     if(cunit.includes('%')) { commVal = ((fees.commission.value/100)*entry*qty*2)/conv; }
+    else if(cunit.includes('contract')) { var sp=(typeof CALC_KNOWN_SPECS!=='undefined')&&CALC_KNOWN_SPECS[pair]; commVal = fees.commission.value * qty / ((sp&&sp.contract)||1); }
     else { commVal = fees.commission.value * qty; }
     result.commission = parseFloat(commVal.toFixed(4));
     if(result.commission > 0) result.breakdown.push({ label:'Commission', value:result.commission });
@@ -25036,7 +25048,7 @@ function calcCalc(){
     return;
   }
   window._lastCalcFx={ccy:acctCcy,rate:fxm};
-  var qCcy=(inst.pvp!=null)?'USD':(inst.quote||'USD'); // explicit pvp instruments (indices etc.) are already valued in USD
+  var qCcy=(acctCcy==='CAD'&&isCadListed(inst.sym))?'CAD':(inst.pvp!=null)?'USD':(inst.quote||'USD'); // explicit pvp instruments (indices etc.) are already valued in USD
   var q2a=qCcy===acctCcy?1:(qCcy==='USD'?fxm:fxm/entry);
   var pvp=(inst.pvp!=null?inst.pvp:(inst.contract*pip))*q2a;
   var slDist=Math.abs(entry-slVal);
@@ -28374,6 +28386,7 @@ function calFmt(d,fmt){
   if(fmt==='MMMM')return months[d.getMonth()];
   return d.toLocaleDateString();
 }
+function _nClosed(a){return a.filter(function(t){return t.winLoss!=null;}).length;}
 function calPlFmt(v){
   return (v>=0?'+':'')+v.toFixed(2);
 }
@@ -28493,7 +28506,7 @@ async function _renderCalendarImpl(){
     if(calSkipF==='skipped'&&!t.skipped)return false;
     return true;
   });
-  _calTrades=enrichSkippedPL(_calTrades);
+  _calTrades=await _trdNetCopies(enrichSkippedPL(_calTrades));
   // Render streak bar (always visible regardless of view)
   calRenderStreakBar(_calTrades);
   if(_calView==='month')calRenderMonth();
@@ -28723,7 +28736,7 @@ function calRenderMonth(){
           '</div>'+
           '<div class="cal-pl-footer-meta">'+
             '<span>'+c.trades.length+' trade'+(c.trades.length>1?'s':'')+'</span>'+
-            '<span>WR: <strong style="color:var(--text2);font-weight:600">'+(dayWins/c.trades.length*100).toFixed(0)+'%</strong></span>'+
+            '<span>WR: <strong style="color:var(--text2);font-weight:600">'+(dayWins/(_nClosed(c.trades)||1)*100).toFixed(0)+'%</strong></span>'+
             (dayAvgRR!=null?'<span>RR: <strong style="color:var(--text2);font-weight:600">'+dayAvgRR.toFixed(1)+'R</strong></span>':'')+
           '</div>'+
         '</div>';
@@ -28759,7 +28772,7 @@ function calRenderMonth(){
       '<span style="font-weight:700;color:var(--text2)">'+label+'</span>'+
       '<span>Trades: <strong>'+wCnt+'</strong></span>'+
       '<span>Wins: <strong style="color:var(--green)">'+wWins+'</strong> / Losses: <strong style="color:var(--red)">'+(wCnt-wWins)+'</strong></span>'+
-      '<span>WR: <strong>'+(wWins/wCnt*100).toFixed(0)+'%</strong></span>'+
+      '<span>WR: <strong>'+(wWins/(_nClosed(week.reduce(function(a,c){return a.concat(c.trades);},[]))||1)*100).toFixed(0)+'%</strong></span>'+
       (wAvgRR!=null?'<span>Avg RR: <strong>'+wAvgRR.toFixed(2)+'R</strong></span>':'')+
       '<span>P/L: <strong style="color:'+(wPl>=0?'var(--green)':'var(--red)')+'">'+calPlFmtM(week.reduce(function(a,c){return a.concat(c.trades);},[]),wPl)+'</strong>'+(wPlPct!==0?' <strong style="color:'+(wPlPct>=0?'var(--green)':'var(--red)')+';font-size:10px">'+calPctFmt(wPlPct)+'</strong>':'')+' </span>'+
       '</div>';
@@ -28784,7 +28797,7 @@ function calRenderMonth(){
   var moLosses=monthTrades.length-moWins;
   var moRRArr=monthTrades.filter(function(t){return t.actualRR!=null;});
   var moAvgRR=moRRArr.length?moRRArr.reduce(function(a,t){return a+t.actualRR;},0)/moRRArr.length:null;
-  var moWinRate=monthTrades.length?(moWins/monthTrades.length*100).toFixed(1):0;
+  var moWinRate=_nClosed(monthTrades)?(moWins/_nClosed(monthTrades)*100).toFixed(1):0;
   // Best/worst day
   var moBestDay=null,moWorstDay=null;
   for(var dd2=1;dd2<=daysInMonth;dd2++){
@@ -28891,7 +28904,7 @@ function calRenderWeek(){
         '</div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
           '<span style="font-size:9px;color:var(--text3)">'+dayTrades.length+' trade'+(dayTrades.length>1?'s':'')+'</span>'+
-          '<span style="font-size:9px;color:var(--text3)">WR: <span style="color:var(--text2);font-weight:600">'+(dayWins/dayTrades.length*100).toFixed(0)+'%</span></span>'+
+          '<span style="font-size:9px;color:var(--text3)">WR: <span style="color:var(--text2);font-weight:600">'+(dayWins/(_nClosed(dayTrades)||1)*100).toFixed(0)+'%</span></span>'+
           (dayAvgRR!=null?'<span style="font-size:9px;color:var(--text3)">RR: <span style="color:var(--text2);font-weight:600">'+dayAvgRR.toFixed(2)+'R</span></span>':'')+
         '</div>'+
       '</div>';
@@ -28912,7 +28925,7 @@ function calRenderWeek(){
   var wLosses=weekTrades.length-wWins;
   var wRR=weekTrades.filter(function(t){return t.actualRR!=null;});
   var avgRR=wRR.length?wRR.reduce(function(a,t){return a+t.actualRR;},0)/wRR.length:null;
-  var wWinRate=weekTrades.length?(wWins/weekTrades.length*100).toFixed(1):0;
+  var wWinRate=_nClosed(weekTrades)?(wWins/_nClosed(weekTrades)*100).toFixed(1):0;
   var wBestDay=null,wWorstDay=null;
   // Compute best/worst day
   var dayKeys=[];
@@ -29010,7 +29023,7 @@ function calRenderYear(){
     miniHtml+='</div>';
     monthStats.push({name:monthName,mo:mo,cnt:moCnt,trades:moTrades,pl:moPl,plPct:moPlPct,wins:moWins,losses:moLosses,avgRR:moRRCnt?moRRSum/moRRCnt:null});
     var moAvgRR=moRRCnt?moRRSum/moRRCnt:null;
-    var moWR=moCnt?(moWins/moCnt*100).toFixed(0):null;
+    var moWR=moCnt?(moWins/(_nClosed(moTrades)||1)*100).toFixed(0):null;
     var heatCls=moHeatClass(moCnt,moPl);
     var cardCls='cal-year-month'+(moCnt?' has-trades':'')+heatCls;
     var cardBody='';
@@ -29042,7 +29055,7 @@ function calRenderYear(){
   if(activeMonths.length){
     var summaryRows='';
     activeMonths.forEach(function(ms){
-      var wr=ms.cnt?(ms.wins/ms.cnt*100).toFixed(0):0;
+      var wr=ms.cnt?(ms.wins/(_nClosed(ms.trades)||1)*100).toFixed(0):0;
       summaryRows+='<div class="cal-week-summary" onclick="calClickYearMonth('+y+','+ms.mo+')" style="cursor:pointer">'+
         '<span style="min-width:32px;font-weight:700;color:var(--text2)">'+ms.name+'</span>'+
         '<span>Trades: <strong>'+ms.cnt+'</strong></span>'+
@@ -29068,7 +29081,7 @@ function calRenderYear(){
   var yrLosses=yrTrades.length-yrWins;
   var yrRRArr=yrTrades.filter(function(t){return t.actualRR!=null;});
   var yrAvgRR=yrRRArr.length?yrRRArr.reduce(function(a,t){return a+t.actualRR;},0)/yrRRArr.length:null;
-  var yrWinRate=yrTrades.length?(yrWins/yrTrades.length*100).toFixed(1):0;
+  var yrWinRate=_nClosed(yrTrades)?(yrWins/_nClosed(yrTrades)*100).toFixed(1):0;
   // Best / worst month from already-computed monthStats
   var yrBestMo=null,yrWorstMo=null,yrBestMoName='',yrWorstMoName='';
   monthStats.forEach(function(ms){
@@ -30246,7 +30259,7 @@ async function runAiAnalysis(){
     aixModal().firstChild.classList.remove('aix-ask');
     document.getElementById('aix-title').textContent='AI analysis';
     document.getElementById('aix-sub').textContent=trades.length+' trades';
-    _aix.job={m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
+    _aix.job={key:aiStatsText(metrics,ctx,sessionInfo)+'\n'+blocks.join('\n'),m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
       run:function(signal,progress){return aiAnalyzeAll(aiStatsText(metrics,ctx,sessionInfo),blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
     aixRun();
   }catch(e){
@@ -37544,10 +37557,10 @@ function rvStatsHtml(trades,fees,sessMap){
   var base={USD:0,CAD:0},seen={};
   trades.forEach(function(t){var s=sessMap[t.sessionId];if(s&&!seen[s.id]){seen[s.id]=1;base[sessionCcyOf(s)]+=(s.startingEquity||5000);}});
   var pct={};['USD','CAD'].forEach(function(c){pct[c]=base[c]>0?net[c]/base[c]*100:0;});
-  var rrT=trades.filter(function(t){return t.actualRR!=null&&t.actualRR!==0;}),avgRR=rrT.length?rvSum(rrT,function(t){return t.actualRR;})/rrT.length:null;
+  var rrT=trades.filter(function(t){return t.winLoss!=null&&t.actualRR!=null;}),avgRR=rrT.length?rvSum(rrT,function(t){return t.actualRR;})/rrT.length:null;
   var wR=wins.filter(function(t){return t.actualRR!=null;}),lR=losses.filter(function(t){return t.actualRR!=null;});
   var avgW=wR.length?rvSum(wR,function(t){return t.actualRR;})/wR.length:null,avgL=lR.length?rvSum(lR,function(t){return t.actualRR;})/lR.length:null;
-  var gW=rvSum(wins,function(t){return t.plDollar;}),gL=Math.abs(rvSum(losses,function(t){return t.plDollar;}));
+  var gW=0,gL=0;trades.forEach(function(t){if(t.winLoss==null)return;var v=(parseFloat(t.plDollar)||0)-(fees[t.id]||0);if(v>0)gW+=v;else gL-=v;});
   var pf=gL>0?(gW/gL).toFixed(2):(gW>0?'∞':'—');
   var totalR=rvSum(trades,function(t){return t.actualRR;});
   var rated=trades.filter(function(t){return t.actualRR!=null;}).slice().sort(function(a,b){return b.actualRR-a.actualRR;});
@@ -37974,7 +37987,7 @@ async function aixHistoryJob(sessionId,withRetro){
   var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
   if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'):sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
+  return{key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'):sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
 async function aixReviewJob(){
@@ -38030,7 +38043,7 @@ async function aixReviewJob(){
     '\n\n'+items.join('\n\n')+(own?'\n\nMY OWN REVIEW OF THIS '+noun.toUpperCase()+':\n'+own:'');
   var rm=null;
   try{rm=aiComputeMetrics(await _trdNetCopies(c.trades),c.sessions);}catch(e){rm=null;}
-  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+' · Based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
+  return{key:prompt,title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+' · Based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
     run:async function(signal){
       return aiCallRetry(prompt,signal,AIX_SYSTEM);
     }};
@@ -38111,7 +38124,7 @@ function aixModal(){
   o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
   o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><select id="aix-model" class="ai-pick" aria-label="AI model" onchange="aiPickModel(this.value)"></select><div class="ai-limits" aria-live="polite" style="font-size:11px;color:var(--text3)"></div></div>'
     +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
-    +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixRun()" style="gap:5px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Run again</button>'
+    +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixAgain()" style="gap:5px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Run again</button>'
     +'<button class="dm-review-btn" id="aix-min" onclick="aixMin()" title="Minimize" aria-label="Minimize" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 19h14"/></svg></button><button class="dm-review-btn" id="aix-set" onclick="aixSettings()" title="AI settings (provider &amp; model)" aria-label="AI settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="dm-review-btn" id="aix-full" onclick="aixFull()" title="Full window" aria-label="Full window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg></button><button class="btn btn-ghost btn-sm btn-icon" id="aix-x" onclick="aixDismiss()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="aix-body"></div></div>';
   document.body.appendChild(o);aixFull(true);return o;
 }
@@ -38223,7 +38236,23 @@ function aixLoading(msg){var mb=document.getElementById('aix-min');if(mb)mb.styl
   +(_aix.ctl?'<div style="font-size:11px;color:var(--text3)">Elapsed <span class="aix-time">'+aixElapsed()+'</span> · reasoning models can take several minutes</div>'
   +'<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" onclick="aixStop()">Stop</button></div>':'')+'</div>';
   document.getElementById('aix-body').innerHTML=h;if(_aix.ctl)aixPage().innerHTML=h;}
-async function aixOpen(where,sessionId,withRetro){
+var _aixSaved=new Map(); // finished reports, by what was analysed (kept until the page is reloaded)
+function aixAgain(){
+  var j=_aix.job;
+  if(j&&j.ask&&j.ses&&document.getElementById('flt-session').value===j.ses.id)aixOpen('history',null,undefined,true); // ask about the retro again
+  else aixRun();
+}
+function aixPopOut(){
+  if(_aix.ctl){aixRestore();return;}
+  var l=_aix.last;if(!l)return;
+  var o=aixModal();o.firstChild.classList.remove('aix-ask');o.classList.add('open');
+  document.getElementById('aix-title').textContent=l.job.title||'AI analysis';
+  document.getElementById('aix-sub').textContent=l.job.sub||(l.job.count+' trades');
+  aiPickRefresh();aiLimitsRefresh();
+  aixShow(l.job,l.text,l.cut,false);
+  _aix.label='Analysis ready';aixSync();
+}
+async function aixOpen(where,sessionId,withRetro,force){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
   _aix.label='';_aix.done=false;
   var o=aixModal(),token=_aix.job={};
@@ -38235,27 +38264,39 @@ async function aixOpen(where,sessionId,withRetro){
   document.getElementById('aix-copy').style.display=document.getElementById('aix-again').style.display='none';
   aixLoading('Gathering your data…');
   try{
+    var made=null;
     var sel=where==='history'&&withRetro===undefined?document.getElementById('flt-session').value:''; // same check as "View session"
     if(sel){
       var ses=(await dbGetAllCached('sessions')).find(function(x){return x.id===sel;});
       if(_aix.job!==token)return;
-      if(ses&&rvHasText(ses.retrospective)){
+      if(!force&&ses&&rvHasText(ses.retrospective))for(var w of [true,false]){ // already analysed, with or without the retro?
+        var j=await aixHistoryJob(null,w);
+        if(_aix.job!==token)return;
+        if(_aixSaved.has(j.key)){made=j;made.ask=true;break;}
+      }
+      if(!made&&ses&&rvHasText(ses.retrospective)){
         o.firstChild.classList.add('aix-ask');
         document.getElementById('aix-title').textContent='Include session retro?';
         document.getElementById('aix-sub').textContent=ses.name||'';
         document.getElementById('aix-body').innerHTML='<div class="aix-ask-btns">'
           +'<button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="aixClose()">Cancel</button>'
-          +'<button type="button" class="btn btn-sm" onclick="aixOpen(\'history\',null,false)">Trades only</button>'
-          +'<button type="button" class="btn btn-primary btn-sm" onclick="aixOpen(\'history\',null,true)">Include retro</button></div>';
+          +'<button type="button" class="btn btn-sm" onclick="aixOpen(\'history\',null,false,'+!!force+')">Trades only</button>'
+          +'<button type="button" class="btn btn-primary btn-sm" onclick="aixOpen(\'history\',null,true,'+!!force+')">Include retro</button></div>';
         return;
       }
     }
-    var job=await(where==='review'?aixReviewJob():aixHistoryJob(sessionId,withRetro));
+    var job=made||await(where==='review'?aixReviewJob():aixHistoryJob(sessionId,withRetro));
     if(_aix.job!==token)return;
     _aix.job=job;
     document.getElementById('aix-title').textContent=job.title;
     document.getElementById('aix-sub').textContent=job.sub;
-    aixRun();
+    if(where==='history'&&withRetro!==undefined)job.ask=true;
+    var saved=!force&&_aixSaved.get(job.key);
+    if(!saved){aixRun();return;}
+    document.getElementById('aix-sub').textContent=job.sub+' · Previously generated';
+    aiPickRefresh();aiLimitsRefresh();
+    aixShow(job,saved.text,saved.cut,true);
+    _aix.label='Analysis ready';aixSync();
   }catch(e){if(_aix.job===token)document.getElementById('aix-body').innerHTML='<div class="ai-error-box">'+escHtml(e.message)+'</div>';}
 }
 async function aixRun(){
@@ -38285,8 +38326,15 @@ async function aixRun(){
     if(ctl.signal.aborted)return;
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
   aiLimitsRefresh();aixPageBtns(false);
-  _aix.text=text;_aix.done=true;copy.style.display=again.style.display=document.getElementById('aix-min').style.display='';
-  [body,aixPage()].forEach(function(el){ // same report in the popup and on the AI Analyzer page
+  if(job.key)_aixSaved.set(job.key,{text:text,cut:cut});
+  aixShow(job,text,cut,true);
+  aixFinished('Analysis ready');
+}
+function aixShow(job,text,cut,page){
+  var body=document.getElementById('aix-body');
+  _aix.job=job;_aix.text=text;_aix.done=true;_aix.last={job:job,text:text,cut:cut};
+  ['aix-copy','aix-again','aix-min'].forEach(function(id){document.getElementById(id).style.display='';});
+  (page?[body,aixPage()]:[body]).forEach(function(el){ // same report in the popup and on the AI Analyzer page
     try{
       aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,job.count||0,job.typeF||'taken',{container:el,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
       var coach=el.querySelector('.ai-coach-body');
@@ -38297,9 +38345,9 @@ async function aixRun(){
       aixTabs(el);aixLink(el,job.refs);
     }
     if(cut)el.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
+    if(el!==body)el.insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-ghost btn-sm" style="display:flex;gap:6px;align-items:center" onclick="aixPopOut()">'+AIX_ICON_EXPAND+'Pop out</button></div>');
   });
   body.scrollTop=0;
-  aixFinished('Analysis ready');
 }
 </script>
 </body>
