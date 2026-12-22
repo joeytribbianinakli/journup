@@ -30175,7 +30175,11 @@ async function aiAnalyzeAll(stats,blocks,depth,hasSkipped,signal,progress){
 }
 // ── Main analysis runner ─────────────────────────────────
 var _aiAbortController = null;
-function stopAiAnalysis(){aixClose();}
+function stopAiAnalysis(){
+  var btn=document.getElementById('ai-run-btn'),gathering=!_aix.ctl&&!!(btn&&btn.disabled);
+  aixClose();
+  if(gathering){aixPageBtns(false);aixPage().innerHTML='<div class="ai-result-area"><div class="ai-error-box">Analysis stopped.</div></div>';}
+}
 function aixPage(){return document.getElementById('ai-result-container');}
 function aixPageBtns(running){
   var b=document.getElementById('ai-run-btn'),st=document.getElementById('ai-stop-btn');
@@ -30190,6 +30194,7 @@ async function runAiAnalysis(){
   if(btn){btn.disabled=true;btn.style.display='none';}
   if(stopBtn)stopBtn.style.display='flex';
   var token=_aix.job={};
+  _aix.label='';_aix.done=false;aixSync(); // a new run replaces the previous report
   // Show loading
   container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">Gathering your trade data…<br><span style="font-size:11px;margin-top:4px;display:block;color:var(--text3)">This may take 20–60 seconds depending on your AI provider</span></div></div>';
   try{
@@ -38128,7 +38133,7 @@ function aixFull(init){
   b.innerHTML=on?AIX_ICON_SHRINK:AIX_ICON_EXPAND;
 }
 function aixSettings(){
-  aixDismiss();stgOpen('ai'); // a running analysis is minimized, never stopped
+  if(_aix.ctl||_aix.done)aixMin();else aixClose();stgOpen('ai'); // a running or finished analysis is minimized, never dropped
 }
 function aiAskStop(){return confirm('Stop this analysis? Its progress will be lost.');}
 function aixStop(){if(_aix.ctl&&!aiAskStop())return;aixClose();}
@@ -38137,7 +38142,7 @@ function aixClose(){
     _aix.ctl.abort();_aix.ctl=_aiAbortController=_aiNotify=null;aixPageBtns(false);
     aixPage().innerHTML='<div class="ai-result-area"><div class="ai-error-box">Analysis stopped.</div></div>';
   }
-  _aix.job=null;_aix.label='';aixModal().classList.remove('open');aixSync();
+  _aix.job=null;_aix.label='';_aix.done=false;aixModal().classList.remove('open');aixSync();
 }
 // Minimize: the request keeps running while the journal stays usable; a small bar shows progress.
 // Closing (X or Esc) minimizes a running analysis; only Stop cancels it.
@@ -38145,13 +38150,51 @@ function aixDismiss(){if(_aix.ctl)aixMin();else aixClose();}
 function aixMin(){aixModal().classList.remove('open');aixSync();}
 function aixRestore(){aixModal().classList.add('open');aixSync();}
 function aixElapsed(){var t=Math.floor((Date.now()-_aix.start)/1000);return Math.floor(t/60)+':'+('0'+t%60).slice(-2);}
-// The bar shows only when neither the popup nor the AI Analyzer page is showing the run.
+// A running or failed run shows the bar only when neither the popup nor the AI Analyzer page shows it.
+// A finished report keeps the bar whenever the popup is closed, until X or Dismiss.
 function aixSeen(){var o=document.getElementById('aix-overlay');return !!(o&&o.classList.contains('open'))||_currentPage==='ai-analyzer';}
 function aixSync(){
-  var seen=aixSeen(),el=document.getElementById('aix-pill');
-  if(seen&&!_aix.ctl)_aix.label='';
+  var el=document.getElementById('aix-pill'),o=document.getElementById('aix-overlay');
+  var seen=_aix.done?!!(o&&o.classList.contains('open')):aixSeen();
+  if(seen&&!_aix.ctl&&!_aix.done)_aix.label='';
   if(seen||!_aix.label){if(el)el.remove();return;}
-  aiBar('aix-pill',_aix.label,!!_aix.ctl,_aix.ctl?_aix.label+' '+aixElapsed():_aix.label,aixRestore,aixStop);
+  el=aiBar('aix-pill',_aix.label,!!_aix.ctl,_aix.ctl?_aix.label+' '+aixElapsed():_aix.label,aixRestore,aixStop);
+  aixDrag(el);aixPlace(el);
+}
+// The bar can be dragged anywhere; the spot is remembered.
+var _aixPos=null;try{_aixPos=JSON.parse(localStorage.getItem('tj-aix-pos'));}catch(e){}
+function aixPlace(el){
+  if(!_aixPos)return; // never moved: stays bottom-centre
+  el.style.bottom='auto';el.style.transform='none';
+  el.style.left=Math.max(8,Math.min(_aixPos.x,document.documentElement.clientWidth-el.offsetWidth-8))+'px';
+  el.style.top=Math.max(8,Math.min(_aixPos.y,window.innerHeight-el.offsetHeight-8))+'px';
+}
+function aixDrag(el){
+  if(el._drag)return;el._drag=true;
+  el.style.touchAction='none';el.style.userSelect='none';el.style.cursor='grab';el.title='Click to open, drag to move';
+  var moved=false;
+  el.addEventListener('click',function(e){if(moved){moved=false;e.stopImmediatePropagation();}},true); // a drag is not a click
+  el.addEventListener('pointerdown',function(e){
+    moved=false;
+    if(e.button||e.target.closest('button'))return;
+    var r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,id=e.pointerId;
+    function move(ev){
+      if(ev.pointerId!==id)return;
+      var dx=ev.clientX-sx,dy=ev.clientY-sy;
+      if(!moved&&Math.abs(dx)+Math.abs(dy)<5)return;
+      moved=true;el.style.cursor='grabbing';_aixPos={x:r.left+dx,y:r.top+dy};aixPlace(el);
+    }
+    function up(ev){
+      if(ev.pointerId!==id)return;
+      removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+      el.style.cursor='grab';
+      if(!moved)return;
+      _aixPos={x:parseFloat(el.style.left),y:parseFloat(el.style.top)};
+      try{localStorage.setItem('tj-aix-pos',JSON.stringify(_aixPos));}catch(x){}
+      setTimeout(function(){moved=false;},0);
+    }
+    addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  });
 }
 // The one minimized-run bar. Turns light green when ready, light red when failed.
 function aiBar(id,state,running,text,onOpen,onClose){
@@ -38182,7 +38225,7 @@ function aixLoading(msg){var mb=document.getElementById('aix-min');if(mb)mb.styl
   document.getElementById('aix-body').innerHTML=h;if(_aix.ctl)aixPage().innerHTML=h;}
 async function aixOpen(where,sessionId,withRetro){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
-  _aix.label='';
+  _aix.label='';_aix.done=false;
   var o=aixModal(),token=_aix.job={};
   o.classList.add('open');
   o.firstChild.classList.remove('aix-ask');
@@ -38227,7 +38270,7 @@ async function aixRun(){
     var ctl=_aix.ctl=_aiAbortController=new AbortController();
     _aiNotify=function(m){if(!ctl.signal.aborted)aixLoading(m);};
     _aiCutOff=false;
-    _aix.label='Analyzing…';aixPageBtns(true);
+    _aix.label='Analyzing…';_aix.done=false;aixPageBtns(true);
     aixLoading('Analyzing… this may take a minute');
     try{
       text=await job.run(ctl.signal,function(m){if(!ctl.signal.aborted)aixLoading(m);});
@@ -38242,7 +38285,7 @@ async function aixRun(){
     if(ctl.signal.aborted)return;
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
   aiLimitsRefresh();aixPageBtns(false);
-  _aix.text=text;copy.style.display=again.style.display='';document.getElementById('aix-min').style.display='none';
+  _aix.text=text;_aix.done=true;copy.style.display=again.style.display=document.getElementById('aix-min').style.display='';
   [body,aixPage()].forEach(function(el){ // same report in the popup and on the AI Analyzer page
     try{
       aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,job.count||0,job.typeF||'taken',{container:el,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
