@@ -1054,9 +1054,10 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .backup-card .bc-desc{font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.55}
 /* ── Toast: transient bottom-corner notifications (#toast-wrap) ── */
 .ai-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;display:flex;gap:8px;align-items:center;white-space:nowrap;padding:8px 10px 8px 14px;border-radius:999px;background:var(--bg2,#151515);color:var(--text,#eee);border:1px solid var(--border,#333);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12px}
-.ai-bar.ok{background:#cfeeda;border-color:#6fbf8f;color:#10391f}
-.ai-bar.bad{background:#f7d7d7;border-color:#d99191;color:#5a1515}
-.ai-bar.ok .btn,.ai-bar.bad .btn{background:transparent;color:inherit;border-color:currentColor}
+.ai-bar.ok{background:color-mix(in srgb,var(--green) 9%,var(--bg2,#151515));border-color:color-mix(in srgb,var(--green) 55%,transparent)}
+.ai-bar.ok>span{color:var(--green);font-weight:600}
+.ai-bar.bad{background:color-mix(in srgb,var(--red) 9%,var(--bg2,#151515));border-color:color-mix(in srgb,var(--red) 55%,transparent)}
+.ai-bar.bad>span{color:var(--red);font-weight:600}
 .ai-phase{font-size:11px;color:var(--text3)}.ai-phase:empty{display:none}
 #aix-model.ai-pick{display:block;max-width:min(320px,100%);margin:4px 0;padding:3px 6px;font-size:11px}
 #aix-model.ai-pick:empty{display:none}
@@ -5766,7 +5767,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             </div>
           </div>
           <!-- Cohere config -->
-          <div id="ai-cfg-groq" style="display:none">
+          <div id="ai-cfg-cohere" style="display:none">
             <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.6">
               <a href="https://dashboard.cohere.com" target="_blank" style="color:var(--accent)">Cohere</a> — free trial key, no credit card. About 20 requests a minute and 1,000 a month; meant for testing and non-production use. <a href="https://dashboard.cohere.com/api-keys" target="_blank" style="color:var(--accent)">Get key →</a>
             </div>
@@ -29405,9 +29406,9 @@ function aiPickRender(){
   Object.keys(AI_PICK_NAMES).forEach(function(p){
     if(!cfg[p+'Key'])return;
     var list=aiPickOptions(p).map(function(o){return[o.value,o.text];}),saved=cfg[p+'Model'];
-    if(saved&&!list.some(function(x){return x[0]===saved;}))list.unshift([saved,saved+(aiDead(p,saved)?' (failed recently)':_aiListed[p]&&_aiListed[p].indexOf(saved)<0?' (not in current list)':'')]);
+    if(saved&&!list.some(function(x){return x[0]===saved;}))list.push([saved,saved+(aiDead(p,saved)?' (failed recently)':_aiListed[p]&&_aiListed[p].indexOf(saved)<0?' (not in current list)':'')]);
     if(list.length)html+='<optgroup label="'+AI_PICK_NAMES[p]+'">'+list.map(function(x){
-      return'<option value="'+escHtml(p+'|'+x[0])+'">'+escHtml(AI_PICK_NAMES[p]+' · '+x[1].replace(/^\d+\. /,''))+'</option>';
+      return'<option value="'+escHtml(p+'|'+x[0])+'">'+escHtml(AI_PICK_NAMES[p]+' · '+x[1])+'</option>';
     }).join('')+'</optgroup>';
   });
   document.querySelectorAll('.ai-pick').forEach(function(s){s.innerHTML=html;s.value=now;});
@@ -29562,7 +29563,7 @@ function aiRankModels(rawList, provider, limit){
       .replace(/[-_]/g,' ')
       .replace(/\b(\w)/g,function(_,c){return c.toUpperCase();})
       .trim();
-    return {id:m.id, label:label};
+    return {id:m.id, label:(i+1)+'. '+label};
   });
 }
 async function aiFetchModels(provider){
