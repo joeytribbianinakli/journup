@@ -29333,7 +29333,7 @@ async function aiLimitsRefresh(send){
   try{
     if(x.p==='openrouter'){
       show('checking…');
-      var r=await fetch('https://openrouter.ai/api/v1/key',{headers:{'Authorization':'Bearer '+x.key},signal:AbortSignal.timeout(10000)});
+      var r=await fetch('https://openrouter.ai/api/v1/key',{cache:'no-store',headers:{'Authorization':'Bearer '+x.key},signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw new Error('HTTP '+r.status);
       var d=(await r.json()).data||{},f=d.free_model_daily_requests,t;
       if(/:free$/.test(x.model))t=f?f.remaining+' of '+f.limit+' free left today · Resets '+new Date(new Date().setUTCHours(24,0,0,0)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'free request count not reported by OpenRouter';
@@ -37798,7 +37798,8 @@ setTimeout(reviewUpdateNavBadge,2500);
 .aix-btn svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}
 .aix-box{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:min(880px,100%);max-height:88vh;display:flex;flex-direction:column;color:var(--text)}
 .aix-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border)}
-.aix-head>div{margin-right:auto}
+.aix-head>div{flex:1 1 320px;min-width:0}
+@media(max-width:600px){.aix-head{position:relative}.aix-head>div{flex-basis:100%;padding-right:40px}#aix-x{position:absolute;top:10px;right:10px}}
 #aix-title{font-size:14px;font-weight:700}
 #aix-sub{font-size:11px;color:var(--text3)}
 #aix-model{font-size:10.5px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:2px;overflow-wrap:anywhere}
@@ -38087,7 +38088,7 @@ async function aixRun(){
       text=await job.run(ctl.signal,function(m){if(!ctl.signal.aborted)aixLoading(m);});
     }catch(e){
       if(ctl.signal.aborted)return;
-      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';
+      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';aiLimitsRefresh();
       body.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'<br><br>Check your provider, API key and model in Settings → AI Provider.</div>';
       return;
     }
