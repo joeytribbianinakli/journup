@@ -5686,6 +5686,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <button class="ai-model-tab active" data-provider="openrouter" onclick="aiSetProvider('openrouter',this)">🌐 OpenRouter</button>
             <button class="ai-model-tab" data-provider="groq" onclick="aiSetProvider('groq',this)">⚡ Groq</button>
             <button class="ai-model-tab" data-provider="gemini" onclick="aiSetProvider('gemini',this)">✨ Gemini</button>
+            <button class="ai-model-tab" data-provider="cohere" onclick="aiSetProvider('cohere',this)">🔶 Cohere</button>
           </div>
           <!-- Global best-pick banner — shown once models have been fetched from any provider -->
           <div id="ai-global-best-pick" style="display:none;align-items:center;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(77,127,255,.08);border:1px solid rgba(77,127,255,.25);border-radius:6px;font-size:11px;color:var(--text2)">
@@ -5767,6 +5768,31 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
               💡 Ultra-fast LPU inference (500+ tok/s). Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 for trading analysis. Avoid Whisper/audio models — the scorer filters them out automatically.
+            </div>
+          </div>
+          <!-- Cohere config -->
+          <div id="ai-cfg-groq" style="display:none">
+            <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.6">
+              <a href="https://dashboard.cohere.com" target="_blank" style="color:var(--accent)">Cohere</a> — free trial key, no credit card. About 20 requests a minute and 1,000 a month; meant for testing and non-production use. <a href="https://dashboard.cohere.com/api-keys" target="_blank" style="color:var(--accent)">Get key →</a>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <div style="flex:2;min-width:180px">
+                <div class="ai-filter-label" style="margin-bottom:4px">API Key</div>
+                <div style="display:flex;gap:6px"><input type="password" id="ai-cohere-key" style="flex:1;font-size:11px;padding:5px 8px" placeholder="Cohere trial key"><button class="btn btn-ghost btn-sm" onclick="toggleKeyVis('ai-cohere-key')" title="Show/hide key" style="flex-shrink:0;padding:5px 9px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="btn btn-ghost btn-sm" onclick="copyKeyVis('ai-cohere-key')" title="Copy key" style="flex-shrink:0;padding:5px 9px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
+              </div>
+              <div style="flex:2;min-width:200px">
+                <div class="ai-filter-label" style="margin-bottom:4px;display:flex;align-items:center;gap:6px">Model <span id="ai-cohere-model-status" style="font-size:10px;color:var(--text3)"></span></div>
+                <select id="ai-cohere-model" style="width:100%;font-size:11px;padding:5px 8px">
+                  <option value="">— enter key to load models —</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:flex-end;gap:6px">
+                <button class="btn btn-sm" onclick="aiFetchModels('cohere')" title="Reload model list">↺</button>
+                <button class="btn btn-primary btn-sm" onclick="aiSaveConfig()">Save</button>
+              </div>
+            </div>
+            <div class="ai-tip-box" style="margin-top:10px">
+              💡 Press <strong>↺</strong> to load models, then Save.
             </div>
           </div>
           <!-- Gemini config -->
@@ -25397,6 +25423,7 @@ async function ghBuildConfigPayload(){
     openrouterModel:aiRaw.openrouterModel||'',
     groqModel:aiRaw.groqModel||'',
     geminiModel:aiRaw.geminiModel||'',
+    cohereModel:aiRaw.cohereModel||'',
   };
   // Cloudinary config — cloud name + upload preset are safe to store (non-secret)
   var cloudinaryConfig=cloudinaryGetConfig();
@@ -29226,17 +29253,18 @@ function aiLoadConfig(){
     if(cfg.openrouterKey){document.getElementById('ai-openrouter-key').value=cfg.openrouterKey;}
     if(cfg.groqKey){document.getElementById('ai-groq-key').value=cfg.groqKey;}
     if(cfg.geminiKey){document.getElementById('ai-gemini-key').value=cfg.geminiKey;}
+    if(cfg.cohereKey){document.getElementById('ai-cohere-key').value=cfg.cohereKey;}
     // Activate the right tab
     document.querySelectorAll('.ai-model-tab').forEach(function(b){b.classList.toggle('active',b.dataset.provider===_aiProvider);});
-    ['nvidia','openrouter','groq','gemini'].forEach(function(p){
+    ['nvidia','openrouter','groq','gemini','cohere'].forEach(function(p){
       var el=document.getElementById('ai-cfg-'+p);
       if(el)el.style.display=(p===_aiProvider)?'':'none';
     });
     // Model dropdowns are populated live via ↺ — restore saved selection if present
-    ['nvidia','openrouter','groq','gemini'].forEach(function(p){
+    ['nvidia','openrouter','groq','gemini','cohere'].forEach(function(p){
       var sel=document.getElementById('ai-'+p+'-model');
       if(!sel)return;
-      var savedModel={nvidia:cfg.nvidiaModel,openrouter:cfg.openrouterModel,groq:cfg.groqModel,gemini:cfg.geminiModel}[p];
+      var savedModel={nvidia:cfg.nvidiaModel,openrouter:cfg.openrouterModel,groq:cfg.groqModel,gemini:cfg.geminiModel,cohere:cfg.cohereModel}[p];
       if(savedModel){
         // Restore saved selection as a single option so the value survives until user hits ↺
         sel.innerHTML='<option value="'+escHtml(savedModel)+'">'+escHtml(savedModel)+'</option>';
@@ -29246,7 +29274,7 @@ function aiLoadConfig(){
       }
     });
     // Auto-fetch models for the active provider if a key is saved
-    var activeKeyMap={nvidia:cfg.nvidiaKey,openrouter:cfg.openrouterKey,groq:cfg.groqKey,gemini:cfg.geminiKey};
+    var activeKeyMap={nvidia:cfg.nvidiaKey,openrouter:cfg.openrouterKey,groq:cfg.groqKey,gemini:cfg.geminiKey,cohere:cfg.cohereKey};
     if(activeKeyMap[_aiProvider]){
       aiFetchModels(_aiProvider);
     }
@@ -29263,6 +29291,8 @@ function aiSaveConfig(){
     groqModel:(document.getElementById('ai-groq-model')||{}).value||'',
     geminiKey:(document.getElementById('ai-gemini-key')||{}).value||'',
     geminiModel:(document.getElementById('ai-gemini-model')||{}).value||'',
+    cohereKey:(document.getElementById('ai-cohere-key')||{}).value||'',
+    cohereModel:(document.getElementById('ai-cohere-model')||{}).value||'',
   };
   localStorage.setItem('tj-ai-config',JSON.stringify(cfg));
   aiUpdateProviderStatus();
@@ -29277,6 +29307,7 @@ function aiGetConfig(){
     delete c.cerebrasKey;delete c.cerebrasModel;
     if(c.provider==='mistral')c.provider='openrouter'; // removed: no free API use
     delete c.mistralKey;delete c.mistralModel;
+    if(/^gemini-(1\.|2\.0|2\.5-(pro|flash($|-(?!lite))))/.test(c.geminiModel||''))c.geminiModel='gemini-3.8-flash'; // retired by Google
     return c;
   }catch(e){return{};}
 }
@@ -29287,7 +29318,7 @@ function aiLimitsSel(){
   return {p:p,key:c[p+'Key']||'',model:c[p+'Model']||''};
 }
 function aiLimitsShow(text,button){
-  var links={groq:'https://console.groq.com/settings/limits',gemini:'https://aistudio.google.com/rate-limit',nvidia:'https://build.nvidia.com',openrouter:'https://openrouter.ai/activity'};
+  var links={cohere:'https://dashboard.cohere.com',groq:'https://console.groq.com/settings/limits',gemini:'https://aistudio.google.com/rate-limit',nvidia:'https://build.nvidia.com',openrouter:'https://openrouter.ai/activity'};
   var p=aiLimitsSel().p;
   document.querySelectorAll('.ai-limits').forEach(function(el){
     el.innerHTML='<a href="'+links[p]+'" target="_blank" rel="noopener" title="Open provider dashboard" style="color:var(--accent);text-decoration:underline">Limits</a>: '+escHtml(text)
@@ -29337,7 +29368,7 @@ async function aiLimitsRefresh(send){
       var c=_aiLimits[id];
       show(c?c.text+' · As of '+c.at:'not checked',c?'Check again':'Check limits (sends one tiny request)');
     } else {
-      show((x.p==='gemini'?'Gemini':'NVIDIA')+' does not report them through its API');
+      show((x.p==='gemini'?'Gemini':x.p==='cohere'?'Cohere':'NVIDIA')+' does not report them through its API');
     }
   }catch(e){show('check failed: '+(e.message||'network error'),'Try again');}
 }
@@ -29353,12 +29384,13 @@ function aiUpdateProviderStatus(){
   else if(provider==='openrouter')ok=!!cfg.openrouterKey;
   else if(provider==='groq')ok=!!cfg.groqKey;
   else if(provider==='gemini')ok=!!cfg.geminiKey;
+  else if(provider==='cohere')ok=!!cfg.cohereKey;
   badge.className='ai-provider-badge '+(ok?'connected':'disconnected');
-  var labels={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini'};
+  var labels={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'};
   badge.textContent=ok?(labels[provider]+' ✓'):'Not configured';
   // Show currently selected model name
   if(modelLabel){
-    var modelKey={nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel'};
+    var modelKey={nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cohere:'cohereModel'};
     var modelVal=cfg[modelKey[provider]]||'';
     // Strip org prefix (e.g. "meta-llama/Llama-3..." → "Llama-3...") for brevity
     var shortModel=modelVal?modelVal.replace(/^[^\/]+\//,''):'';
@@ -29367,7 +29399,7 @@ function aiUpdateProviderStatus(){
   }
 }
 // Model picker shown on the analyzer page and in the analysis window; it changes the global setting.
-var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini'},_aiPickBusy={};
+var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'},_aiPickBusy={};
 function aiPickOptions(p){
   var sel=document.getElementById('ai-'+p+'-model');
   return sel?[].filter.call(sel.options,function(o){return o.value;}):[];
@@ -29417,7 +29449,7 @@ function aiPickModel(v){
 function aiSetProvider(provider,btn){
   _aiProvider=provider;
   document.querySelectorAll('.ai-model-tab').forEach(function(b){b.classList.toggle('active',b===btn);});
-  ['nvidia','openrouter','groq','gemini'].forEach(function(p){
+  ['nvidia','openrouter','groq','gemini','cohere'].forEach(function(p){
     var el=document.getElementById('ai-cfg-'+p);
     if(el)el.style.display=(p===provider)?'':'none';
   });
@@ -29444,6 +29476,10 @@ function toggleAiConfig(){
 function aiScoreModel(id, provider){
   var s=id.toLowerCase();
   var score=0;
+  if(provider==='cohere'){
+    if(!/^command/.test(s)||/translate|vision/.test(s))return -9999;
+    return /a-plus/.test(s)?170:/a-reasoning/.test(s)?150:/^command-a-\d/.test(s)?130:60;
+  }
   // ── Hard disqualifiers — not useful for text/trade analysis ──
   var disqualify=[
     'whisper','tts','embed','guard','moderation','vision','audio','image',
@@ -29455,13 +29491,11 @@ function aiScoreModel(id, provider){
   for(var i=0;i<disqualify.length;i++){if(s.indexOf(disqualify[i])!==-1)return -9999;}
   // ── Gemini: only keep generateContent-compatible free chat models ──
   if(provider==='gemini'){
-    var geminiOk=['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash','gemini-1.5-flash','gemini-1.5-pro'];
-    var anyOk=false;
-    for(var g=0;g<geminiOk.length;g++){if(s.indexOf(geminiOk[g])!==-1){anyOk=true;break;}}
-    if(!anyOk)return -9999;
-    // Block anything that isn't a standard chat endpoint
-    var geminiNope=['vision','audio','tts','image','001','computer-use','drawing','live','realtime'];
-    for(var gn=0;gn<geminiNope.length;gn++){if(s.indexOf(geminiNope[gn])!==-1)return -9999;}
+    // Flash models only (Pro is not free): version 3 and up, plus 2.5 Flash-Lite
+    if(/^gemini-flash(-lite)?-latest$/.test(s))return 50;
+    var gm=s.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?(-preview[\w-]*)?$/);
+    if(!gm||(+gm[1]<3&&!(gm[1]==='2.5'&&gm[2])))return -9999;
+    return Math.round(+gm[1]*30)+(gm[2]?0:40)-(gm[3]?10:0);
   }
   // ── NVIDIA: keep only known free chat-capable model families ──
   if(provider==='nvidia'){
@@ -29597,6 +29631,13 @@ async function aiFetchModels(provider){
     } else if(provider==='groq'){
       r=await fetch('https://api.groq.com/openai/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
       if(r.ok){d=await r.json();rawList=d.data||[];}
+    } else if(provider==='cohere'){
+      r=await fetch('https://api.cohere.ai/compatibility/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
+      if(r.ok){
+        d=await r.json();
+        rawList=(d.data||d.models||[]).map(function(m){return{id:m.id||m.name};}).filter(function(m){return aiScoreModel(m.id||'',provider)>-9999;});
+        if(!rawList.length)rawList=[{id:'command-a-plus-05-2026'},{id:'command-a-03-2025'}];
+      }
     } else if(provider==='gemini'){
       r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(key)+'&pageSize=200',{signal:AbortSignal.timeout(12000)});
       if(r.ok){d=await r.json();rawList=(d.models||[]).map(function(m){return{id:m.name.replace('models/',''),name:m.displayName||m.name};});}
@@ -29622,7 +29663,7 @@ async function aiFetchModels(provider){
   }).join('');
   // Restore previously saved model if it's in the list; otherwise default to top
   var savedCfg=aiGetConfig();
-  var savedModel={nvidia:savedCfg.nvidiaModel,openrouter:savedCfg.openrouterModel,groq:savedCfg.groqModel,gemini:savedCfg.geminiModel}[provider]||'';
+  var savedModel={nvidia:savedCfg.nvidiaModel,openrouter:savedCfg.openrouterModel,groq:savedCfg.groqModel,gemini:savedCfg.geminiModel,cohere:savedCfg.cohereModel}[provider]||'';
   var matchInList=top5.some(function(m){return m.id===savedModel;});
   if(savedModel&&matchInList){sel.value=savedModel;}
   else if(top5.length){sel.value=top5[0].id;}
@@ -29653,7 +29694,7 @@ function aiUpdateBestPick(provider, model){
   var provEl=document.getElementById('ai-global-best-pick-provider');
   if(!banner||!nameEl||!provEl)return;
   nameEl.textContent=_aiBestPickGlobal.label;
-  var provLabels={nvidia:'via NVIDIA NIM',openrouter:'via OpenRouter',groq:'via Groq',gemini:'via Gemini'};
+  var provLabels={nvidia:'via NVIDIA NIM',openrouter:'via OpenRouter',groq:'via Groq',gemini:'via Gemini',cohere:'via Cohere'};
   provEl.textContent='('+( provLabels[_aiBestPickGlobal.provider]||_aiBestPickGlobal.provider)+')';
   banner.style.display='flex';
 }
@@ -29805,6 +29846,18 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!resp3.ok){var gerr=await resp3.json().catch(function(){return{};});throw new Error((gerr.error&&gerr.error.message)||'Groq error: HTTP '+resp3.status);}
     var d3=await aiReadReply(resp3);if(d3.error)throw new Error(d3.error.message||'Groq error');
     _aiFinish=d3.choices&&d3.choices[0]&&d3.choices[0].finish_reason;return (d3.choices&&d3.choices[0]&&d3.choices[0].message&&d3.choices[0].message.content)||'';
+  } else if(provider==='cohere'){
+    var ckey=cfg.cohereKey;
+    if(!ckey)throw new Error('Cohere API key not set. Configure it in Settings → AI Provider.');
+    var cmodel=cfg.cohereModel;
+    if(!cmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
+    var cresp=await aiPostFit('https://api.cohere.ai/compatibility/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+ckey},[8192,4096],function(n){
+      return {model:cmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:n,stream:true};
+    },abortSig);
+    aiNoteLimits('cohere',cmodel,cresp);
+    if(!cresp.ok){var cerr=await cresp.json().catch(function(){return{};});throw new Error('Cohere error (HTTP '+cresp.status+'): '+(cerr.message||(cerr.error&&cerr.error.message)||'request failed'));}
+    var cd=await aiReadReply(cresp);if(cd.error)throw new Error(cd.error.message||'Cohere error');
+    _aiFinish=cd.choices&&cd.choices[0]&&cd.choices[0].finish_reason;return (cd.choices&&cd.choices[0]&&cd.choices[0].message&&cd.choices[0].message.content)||'';
   } else if(provider==='gemini'){
     var gmkey=cfg.geminiKey;
     if(!gmkey)throw new Error('Gemini API key not set. Configure it in Settings → AI Provider.');
@@ -38098,8 +38151,8 @@ function aixModal(){
 }
 function aiModelLabel(){
   var cfg=aiGetConfig(),p=cfg.provider||'openrouter';
-  var names={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini'};
-  var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel'}[p]]||'';
+  var names={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'};
+  var mdl=cfg[{nvidia:'nvidiaModel',openrouter:'openrouterModel',groq:'groqModel',gemini:'geminiModel',cohere:'cohereModel'}[p]]||'';
   return (names[p]||p)+' · '+(mdl||'no model selected');
 }
 var AIX_ICON_EXPAND='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg>',AIX_ICON_SHRINK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
