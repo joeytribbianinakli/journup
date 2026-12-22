@@ -5689,12 +5689,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <button class="ai-model-tab" data-provider="cohere" onclick="aiSetProvider('cohere',this)">🔶 Cohere</button>
           </div>
           <!-- Global best-pick banner — shown once models have been fetched from any provider -->
-          <div id="ai-global-best-pick" style="display:none;align-items:center;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(77,127,255,.08);border:1px solid rgba(77,127,255,.25);border-radius:6px;font-size:11px;color:var(--text2)">
-            <span style="font-size:14px">🏆</span>
-            <span>Best model for trading analysis:</span>
-            <strong id="ai-global-best-pick-name" style="color:var(--accent)"></strong>
-            <span id="ai-global-best-pick-provider" style="font-size:10px;color:var(--text3);margin-left:2px"></span>
-          </div>
+          
           <!-- NVIDIA NIM config -->
           <div id="ai-cfg-nvidia" style="display:none">
             <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.6">
@@ -5717,13 +5712,13 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               </div>
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
-              💡 Free tier included (1000 credits). Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 for trading analysis. Uses OpenAI-compatible endpoint at <code style="background:rgba(77,127,255,.1);padding:1px 5px;border-radius:3px">integrate.api.nvidia.com</code>.
+              💡 Press <strong>↺</strong> to reload the provider’s model list (best suited for analysis first), then Save.
             </div>
           </div>
           <!-- OpenRouter config -->
           <div id="ai-cfg-openrouter" style="display:none">
             <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.6">
-              <a href="https://openrouter.ai" target="_blank" style="color:var(--accent)">OpenRouter</a> — 25+ free models (Llama, DeepSeek, Mistral, Qwen and more). No credit card. Model list loads live from their API. <a href="https://openrouter.ai/keys" target="_blank" style="color:var(--accent)">Get key →</a>
+              <a href="https://openrouter.ai" target="_blank" style="color:var(--accent)">OpenRouter</a> — 25+ free models. No credit card. Model list loads live from their API. <a href="https://openrouter.ai/keys" target="_blank" style="color:var(--accent)">Get key →</a>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
               <div style="flex:2;min-width:180px">
@@ -5742,7 +5737,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               </div>
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
-              💡 Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 best suited for trading analysis. Rate limit: 20 req/min, 200 req/day.
+              💡 Press <strong>↺</strong> to reload the provider’s model list (best suited for analysis first), then Save.
             </div>
           </div>
           <!-- Groq config -->
@@ -5767,7 +5762,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               </div>
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
-              💡 Ultra-fast LPU inference (500+ tok/s). Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 for trading analysis. Avoid Whisper/audio models — the scorer filters them out automatically.
+              💡 Press <strong>↺</strong> to reload the provider’s model list (best suited for analysis first), then Save.
             </div>
           </div>
           <!-- Cohere config -->
@@ -5792,7 +5787,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               </div>
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
-              💡 Press <strong>↺</strong> to load models, then Save.
+              💡 Press <strong>↺</strong> to reload the provider’s model list (best suited for analysis first), then Save.
             </div>
           </div>
           <!-- Gemini config -->
@@ -5817,7 +5812,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               </div>
             </div>
             <div class="ai-tip-box" style="margin-top:10px">
-              💡 Frontier-class models, 1500 req/day free. Press <strong>↺</strong> to fetch all available models and auto-rank the top 5 for trading analysis. Embedding and vision-only models are filtered out automatically.
+              💡 Press <strong>↺</strong> to reload the provider’s model list (best suited for analysis first), then Save.
             </div>
           </div>
         </div>
@@ -29195,7 +29190,7 @@ function calShowDayDetail(key){
 //   aiAnalyzeAll()      — sends it, in batches if too large; aiComputeScores() scores it
 //   aiRenderResults()   — renders metric cards + the AI's narrative sections
 // runAiAnalysis() ties these together and is what the "Run Analysis" button
-// calls. To add a new provider: extend aiFetchModels()/aiCallLLM()/aiScoreModel()
+// calls. To add a new provider: extend aiFetchModels()/aiCallLLM()/aiUsableModel()
 // and the provider tab markup in the page-ai-analyzer HTML above. To add a
 // new score/metric: extend aiComputeMetrics(), aiStatsText() / aiComputeScores(),
 // and the relevant card in aiRenderResults().
@@ -29307,7 +29302,6 @@ function aiGetConfig(){
     delete c.cerebrasKey;delete c.cerebrasModel;
     if(c.provider==='mistral')c.provider='openrouter'; // removed: no free API use
     delete c.mistralKey;delete c.mistralModel;
-    if(/^gemini-(1\.|2\.0|2\.5-(pro|flash($|-(?!lite))))/.test(c.geminiModel||''))c.geminiModel='gemini-3.8-flash'; // retired by Google
     return c;
   }catch(e){return{};}
 }
@@ -29402,7 +29396,7 @@ function aiUpdateProviderStatus(){
 var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'},_aiPickBusy={};
 function aiPickOptions(p){
   var sel=document.getElementById('ai-'+p+'-model');
-  return sel?[].filter.call(sel.options,function(o){return o.value;}):[];
+  return sel?[].filter.call(sel.options,function(o){return o.value&&!aiDead(p,o.value);}):[];
 }
 function aiPickRender(){
   var cfg=aiGetConfig(),cur=cfg.provider||'openrouter';
@@ -29411,7 +29405,7 @@ function aiPickRender(){
   Object.keys(AI_PICK_NAMES).forEach(function(p){
     if(!cfg[p+'Key'])return;
     var list=aiPickOptions(p).map(function(o){return[o.value,o.text];}),saved=cfg[p+'Model'];
-    if(saved&&!list.some(function(x){return x[0]===saved;}))list.unshift([saved,saved]);
+    if(saved&&!list.some(function(x){return x[0]===saved;}))list.unshift([saved,saved+(aiDead(p,saved)?' (failed recently)':_aiListed[p]&&_aiListed[p].indexOf(saved)<0?' (not in current list)':'')]);
     if(list.length)html+='<optgroup label="'+AI_PICK_NAMES[p]+'">'+list.map(function(x){
       return'<option value="'+escHtml(p+'|'+x[0])+'">'+escHtml(AI_PICK_NAMES[p]+' · '+x[1].replace(/^\d+\. /,''))+'</option>';
     }).join('')+'</optgroup>';
@@ -29461,7 +29455,7 @@ function aiSetProvider(provider,btn){
   if(hasKey&&!hasRanked){
     aiFetchModels(provider);
   } else if(sel&&(!sel.options.length||sel.options[0].value==='')){
-    sel.innerHTML='<option value="">— press ↺ to load &amp; rank models —</option>';
+    sel.innerHTML='<option value="">— press ↺ to load models —</option>';
   }
 }
 function toggleAiConfig(){
@@ -29473,75 +29467,18 @@ function toggleAiConfig(){
   if(chevron)chevron.style.transform=open?'':'rotate(180deg)';
 }
 // ── Heuristic model scorer — no hardcoding, works on any provider's live list ──
-function aiScoreModel(id, provider){
-  var s=id.toLowerCase();
-  var score=0;
-  if(provider==='cohere'){
-    if(!/^command/.test(s)||/translate|vision/.test(s))return -9999;
-    return /a-plus/.test(s)?170:/a-reasoning/.test(s)?150:/^command-a-\d/.test(s)?130:60;
-  }
-  // ── Hard disqualifiers — not useful for text/trade analysis ──
-  var disqualify=[
-    'whisper','tts','embed','guard','moderation','vision','audio','image',
-    'diffusion','dall-e','stable-diffusion','rerank','reward','safety',
-    'clf','classify','aqa','retrieval','interleaved','interaction',
-    'tuned','legacy','bison','gecko','Palm','code-','coder','-ocr',
-    'translation','translate','learnlm'
-  ];
-  for(var i=0;i<disqualify.length;i++){if(s.indexOf(disqualify[i])!==-1)return -9999;}
-  // ── Gemini: only keep generateContent-compatible free chat models ──
-  if(provider==='gemini'){
-    // Flash models only (Pro is not free): version 3 and up, plus 2.5 Flash-Lite
-    if(/^gemini-flash(-lite)?-latest$/.test(s))return 50;
-    var gm=s.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?(-preview[\w-]*)?$/);
-    if(!gm||(+gm[1]<3&&!(gm[1]==='2.5'&&gm[2])))return -9999;
-    return Math.round(+gm[1]*30)+(gm[2]?0:40)-(gm[3]?10:0);
-  }
-  // ── NVIDIA: keep only known free chat-capable model families ──
-  if(provider==='nvidia'){
-    var nvidiaOk=['llama','mistral','deepseek','qwen','nemotron','phi','gemma','falcon','yi-'];
-    var nvOk=false;
-    for(var nv=0;nv<nvidiaOk.length;nv++){if(s.indexOf(nvidiaOk[nv])!==-1){nvOk=true;break;}}
-    if(!nvOk)return -9999;
-    // Exclude non-chat or paid-only model types on NVIDIA
-    var nvNope=['vision','vl','vlm','nemo','protect','canary','parakeet','megatron','dragonfly','steerlm','cotact','cosmos','ediff','nv-embed','picasso'];
-    for(var nn=0;nn<nvNope.length;nn++){if(s.indexOf(nvNope[nn])!==-1)return -9999;}
-  }
-  // ── Parameter size — bigger = better for analysis up to a point ──
-  var paramMatch=s.match(/(\d+(?:\.\d+)?)x?b/);
-  if(paramMatch){
-    var b=parseFloat(paramMatch[1]);
-    if(b>=200)score+=90;
-    else if(b>=100)score+=80;
-    else if(b>=65)score+=70;
-    else if(b>=30)score+=55;
-    else if(b>=13)score+=35;
-    else if(b>=7)score+=20;
-    else score+=5;
-  }
-  // ── Reasoning / analysis boosters ──
-  var boostHigh=['r1','reasoning','nemotron','thinking','pro'];
-  var boostMed=['instruct','chat','versatile','it','preview','turbo','flash'];
-  var boostLow=['super','plus','ultra','max','large','maverick','scout'];
-  boostHigh.forEach(function(k){if(s.indexOf(k)!==-1)score+=40;});
-  boostMed.forEach(function(k){if(s.indexOf(k)!==-1)score+=15;});
-  boostLow.forEach(function(k){if(s.indexOf(k)!==-1)score+=8;});
-  // ── Recency — reward newer model generations ──
-  if(s.indexOf('2025')!==-1)score+=30;
-  else if(s.indexOf('2024')!==-1)score+=20;
-  var verMatch=s.match(/[-_v](\d+)[._-](\d+)/);
-  if(verMatch)score+=Math.min(parseInt(verMatch[1])*3+parseInt(verMatch[2]),25);
-  // ── Known strong model families for analysis ──
-  var families=['deepseek','llama','qwen','gemini','mistral','gpt','nemotron','glm','command'];
-  families.forEach(function(f){if(s.indexOf(f)!==-1)score+=10;});
-  // ── Penalise small/fast fallback models ──
-  if(s.indexOf('instant')!==-1)score-=10;
-  if(s.indexOf('mini')!==-1)score-=15;
-  if(s.indexOf('nano')!==-1)score-=20;
-  if(s.indexOf('haiku')!==-1)score-=10;
-  if(s.indexOf('lite')!==-1)score-=10;
-  return score;
+// No model names or versions here: the provider's list and details decide what is shown.
+// These words are model types that cannot write a text report.
+var AI_NOT_TEXT=/(^|[-_\/.:])(tts|transcribe|speech|audio|image|video|embed\w*|rerank|retriever|guard|safety|moderation|live|realtime|translate|ocr|parse|detector|reward|robotics|computer-use|code|coder|coding)(?=$|[-_\/.:\d])/i;
+function aiUsableModel(m,provider){
+  var id=m.id||m.name||'',price=m.pricing,out=m.architecture&&m.architecture.output_modalities,ctx=m.context_window||m.context_length;
+  if(!id||AI_NOT_TEXT.test(id)||m.active===false||(ctx&&ctx<8000))return false;
+  if(out&&(out.indexOf('text')<0||out.length>1))return false;
+  if(m.supportedGenerationMethods&&m.supportedGenerationMethods.indexOf('generateContent')<0)return false;
+  if(provider==='openrouter'&&!(price?+price.prompt===0&&+price.completion===0:/:free$/.test(id)))return false;
+  return true;
 }
+function aiModelVer(id){var v=id.split('/').pop().match(/\d+(\.\d+)?/);return v?parseFloat(v[0]):0;}
 // ── OpenRouter model health ──────────────────────────────
 // GET /models/{author}/{slug}/endpoints reports each host's status (0 = healthy, negative = degraded)
 // and uptime. It costs no inference quota. If the check itself fails the model counts as "unknown" and
@@ -29588,17 +29525,35 @@ async function aiHealthyTop(ranked,key,want){
   }
   return out;
 }
+// Suitability for analysing a trade log, from model details only: reasons before answering,
+// large, room for a long log and report. Small/fast variants rank lower.
+function aiSuitScore(m){
+  var id=m.id||m.name||'',par=m.supported_parameters,score=0;
+  if(m.thinking===true||(par&&par.indexOf('reasoning')>=0)||/reason|think/i.test(id))score+=40;
+  var size=id.match(/(\d+(?:\.\d+)?)b(?![a-z])/i);if(size)score+=Math.min(+size[1],200)/4;
+  var ctx=m.context_window||m.context_length||m.inputTokenLimit||0;score+=ctx>=100000?15:ctx>=32000?8:0;
+  var out=m.max_completion_tokens||(m.top_provider&&m.top_provider.max_completion_tokens)||m.outputTokenLimit||0;score+=out>=16000?15:out>=8000?8:0;
+  if(/(^|[-_\/.:])(lite|mini|nano|micro|tiny|small|instant)(?=$|[-_\/.:])/i.test(id))score-=40;
+  if(/preview|experimental|[-_]exp\b/i.test(id))score-=5;
+  return score;
+}
+var _aiListed={}; // provider -> every usable id in its last fetched list
+// A model the provider refused as retired, missing or not on the free plan (remembered 7 days).
+function aiDead(provider,id){return !!aiRemember('dead|'+provider+'|'+id);}
+function aiNoteDead(msg){
+  if(!/limit:\s*0(?![\d.])|no longer (available|supported)|decommissioned|deprecated|does not exist|model[^.]{0,80}not (found|supported)|not (found|supported) for/i.test(msg))return false;
+  var cfg=aiGetConfig(),p=cfg.provider||'openrouter';
+  aiRemember('dead|'+p+'|'+cfg[p+'Model'],1);
+  return true;
+}
 function aiRankModels(rawList, provider, limit){
-  // For OpenRouter, only consider free models
-  if(provider==='openrouter'){
-    rawList=rawList.filter(function(m){return (m.id||'').indexOf(':free')!==-1;});
-  }
-  var scored=rawList.map(function(m){
-    var id=m.id||m.name||'';
-    var score=aiScoreModel(id, provider);
-    return {id:id, score:score};
-  }).filter(function(m){return m.score>-9999;});
-  scored.sort(function(a,b){return b.score-a.score;});
+  var usable=rawList.filter(function(m){return aiUsableModel(m,provider);});
+  _aiListed[provider]=usable.map(function(m){return m.id||m.name;});
+  var scored=usable.map(function(m){
+    return {id:m.id||m.name,created:m.created||0,score:aiSuitScore(m)};
+  }).filter(function(m){return !aiDead(provider,m.id);});
+  // best suited first; ties go to the newer model
+  scored.sort(function(a,b){return b.score-a.score||b.created-a.created||aiModelVer(b.id)-aiModelVer(a.id)||a.id.localeCompare(b.id);});
   var top=scored.slice(0,limit||5);
   return top.map(function(m,i){
     var label=m.id
@@ -29607,7 +29562,7 @@ function aiRankModels(rawList, provider, limit){
       .replace(/[-_]/g,' ')
       .replace(/\b(\w)/g,function(_,c){return c.toUpperCase();})
       .trim();
-    return {id:m.id, label:(i+1)+'. '+label};
+    return {id:m.id, label:label};
   });
 }
 async function aiFetchModels(provider){
@@ -29635,12 +29590,11 @@ async function aiFetchModels(provider){
       r=await fetch('https://api.cohere.ai/compatibility/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
       if(r.ok){
         d=await r.json();
-        rawList=(d.data||d.models||[]).map(function(m){return{id:m.id||m.name};}).filter(function(m){return aiScoreModel(m.id||'',provider)>-9999;});
-        if(!rawList.length)rawList=[{id:'command-a-plus-05-2026'},{id:'command-a-03-2025'}];
+        rawList=(d.data||d.models||[]).map(function(m){return{id:m.id||m.name,created:m.created,context_length:m.context_length};});
       }
     } else if(provider==='gemini'){
       r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(key)+'&pageSize=200',{signal:AbortSignal.timeout(12000)});
-      if(r.ok){d=await r.json();rawList=(d.models||[]).map(function(m){return{id:m.name.replace('models/',''),name:m.displayName||m.name};});}
+      if(r.ok){d=await r.json();rawList=(d.models||[]).map(function(m){return{id:m.name.replace('models/',''),supportedGenerationMethods:m.supportedGenerationMethods,thinking:m.thinking,inputTokenLimit:m.inputTokenLimit,outputTokenLimit:m.outputTokenLimit};});}
     }
   }catch(e){/* network error — rawList stays empty */}
   if(!rawList.length){
@@ -29667,37 +29621,14 @@ async function aiFetchModels(provider){
   var matchInList=top5.some(function(m){return m.id===savedModel;});
   if(savedModel&&matchInList){sel.value=savedModel;}
   else if(top5.length){sel.value=top5[0].id;}
-  if(top5.length){aiUpdateBestPick(provider, top5[0]);}
   var downNote=provider==='openrouter'&&savedModel&&!matchInList&&(_aiHealth[savedModel]===false||aiBadModels()[savedModel]);
-  if(status)status.textContent=downNote?'⚠ your saved model is down — showing the top working one, press Save to switch':'✓ top '+top5.length+' working'+(skipN>0?' ('+skipN+' down, skipped)':'')+' of '+rawList.length+' models';
+  if(status)status.textContent=downNote?'⚠ your saved model is down — showing the top working one, press Save to switch':'✓ top '+top5.length+' for analysis'+(skipN>0?' ('+skipN+' down, skipped)':'')+' of '+rawList.length+' models';
   setTimeout(function(){if(status)status.textContent='';},downNote?10000:4000);
   sel.disabled=false;
-  sel.onchange=function(){
-    var idx=sel.selectedIndex;
-    aiUpdateBestPick(provider, idx===0&&top5.length?top5[0]:null);
-  };
   return true;
 }
 // ── Global best-pick tracker ─────────────────────────────
 // Stores the highest-scoring model seen across all providers so far this session
-var _aiBestPickGlobal = null; // {provider, modelId, label, score}
-function aiUpdateBestPick(provider, model){
-  if(!model)return;
-  // Get the raw score for this model so we can compare across providers
-  var rawScore=aiScoreModel(model.id, provider);
-  if(!_aiBestPickGlobal || rawScore > _aiBestPickGlobal.score){
-    _aiBestPickGlobal={provider:provider, modelId:model.id, label:model.label.replace(/^\d+\. /,''), score:rawScore};
-  }
-  // Update the single global banner
-  var banner=document.getElementById('ai-global-best-pick');
-  var nameEl=document.getElementById('ai-global-best-pick-name');
-  var provEl=document.getElementById('ai-global-best-pick-provider');
-  if(!banner||!nameEl||!provEl)return;
-  nameEl.textContent=_aiBestPickGlobal.label;
-  var provLabels={nvidia:'via NVIDIA NIM',openrouter:'via OpenRouter',groq:'via Groq',gemini:'via Gemini',cohere:'via Cohere'};
-  provEl.textContent='('+( provLabels[_aiBestPickGlobal.provider]||_aiBestPickGlobal.provider)+')';
-  banner.style.display='flex';
-}
 // ── API call ──────────────────────────────────────────────
 // OpenRouter wraps upstream failures as a generic "Provider returned error"; the real cause (rate limit,
 // context length, privacy setting, unsupported option) is in error.metadata. Include it so it is visible
@@ -30173,6 +30104,7 @@ async function aiCallOnce(prompt,signal,system){
       var msg=String(e.message||'');
       if(!signal.aborted&&e&&e.name==='TimeoutError')throw new Error('The model did not reply within 7 minutes (it may be overloaded). Try another model.');
       var empty=/empty reply/i.test(msg);
+      if(!signal.aborted&&aiNoteDead(msg)){aiPickRender();throw new Error(msg+' — this model is now hidden; pick another one.');}
       // daily limits will not clear by waiting, so stop at once; empty replies get one retry, busy errors three
       if(signal.aborted||aiTooLarge(msg)||/per.?day|daily/i.test(msg)||i>=(empty?1:3)||!/429|503|rate.?limit|too many requests|quota|overloaded|empty reply/i.test(msg))throw e;
       if(!aiSpare())throw e;
