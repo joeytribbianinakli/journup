@@ -1053,7 +1053,8 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .backup-card .bc-title{font-size:13px;font-weight:600;margin-bottom:4px}
 .backup-card .bc-desc{font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.55}
 /* ── Toast: transient bottom-corner notifications (#toast-wrap) ── */
-.ai-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;display:flex;gap:8px;align-items:center;white-space:nowrap;padding:8px 10px 8px 14px;border-radius:999px;background:var(--bg2,#151515);color:var(--text,#eee);border:1px solid var(--border,#333);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12px}
+.ai-bar:hover{border-color:var(--accent)!important}
+.ai-bar{cursor:pointer;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;display:flex;gap:8px;align-items:center;white-space:nowrap;padding:8px 10px 8px 14px;border-radius:999px;background:var(--bg2,#151515);color:var(--text,#eee);border:1px solid var(--border,#333);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12px}
 .ai-bar.ok{background:color-mix(in srgb,var(--green) 9%,var(--bg2,#151515));border-color:color-mix(in srgb,var(--green) 55%,transparent)}
 .ai-bar.ok>span{color:var(--green);font-weight:600}
 .ai-bar.bad{background:color-mix(in srgb,var(--red) 9%,var(--bg2,#151515));border-color:color-mix(in srgb,var(--red) 55%,transparent)}
@@ -1061,6 +1062,9 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .ai-phase{font-size:11px;color:var(--text3)}.ai-phase:empty{display:none}
 #aix-model.ai-pick{display:block;max-width:min(320px,100%);margin:4px 0;padding:3px 6px;font-size:11px}
 #aix-model.ai-pick:empty{display:none}
+.rv-pat{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12px}.rv-pat>b{min-width:90px}
+.rv-pat-note{font-size:11px;color:var(--text3);margin-top:10px}
+.rv-pat-t{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.rv-pat-t th,.rv-pat-t td{text-align:left;vertical-align:top;padding:6px 10px 6px 0;border-top:1px solid var(--border)}
 .toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 /* ── Scroll-to-top: appears once you've scrolled past the first screen ── */
 #scroll-top-btn{position:fixed;bottom:80px;right:22px;width:40px;height:40px;border-radius:50%;background:var(--bg4);border:1px solid var(--border2);color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);transition:opacity .2s ease,transform .2s ease,background .15s,color .15s,border-color .15s;z-index:80;box-shadow:0 2px 10px rgba(0,0,0,.18)}
@@ -30171,14 +30175,12 @@ async function aiAnalyzeAll(stats,blocks,depth,hasSkipped,signal,progress){
 }
 // ── Main analysis runner ─────────────────────────────────
 var _aiAbortController = null;
-function stopAiAnalysis(){
-  if(_aiAbortController){_aiAbortController.abort();_aiAbortController=null;}
-  var btn=document.getElementById('ai-run-btn');
-  var stopBtn=document.getElementById('ai-stop-btn');
-  var container=document.getElementById('ai-result-container');
-  if(btn){btn.disabled=false;btn.style.display='';}
-  if(stopBtn)stopBtn.style.display='none';
-  if(container)container.innerHTML='<div class="ai-result-area"><div class="ai-error-box">Analysis stopped.</div></div>';
+function stopAiAnalysis(){aixClose();}
+function aixPage(){return document.getElementById('ai-result-container');}
+function aixPageBtns(running){
+  var b=document.getElementById('ai-run-btn'),st=document.getElementById('ai-stop-btn');
+  if(b){b.disabled=running;b.style.display=running?'none':'';}
+  if(st)st.style.display=running?'flex':'none';
 }
 async function runAiAnalysis(){
   if(_aix.ctl){toast('An analysis is already running. Stop it or wait for it to finish.');aixRestore();return;}
@@ -30187,9 +30189,7 @@ async function runAiAnalysis(){
   var container=document.getElementById('ai-result-container');
   if(btn){btn.disabled=true;btn.style.display='none';}
   if(stopBtn)stopBtn.style.display='flex';
-  _aiAbortController=new AbortController();_aiSpare=3;_aiRunSmall={};
-  var signal=_aiAbortController.signal;
-  _aiNotify=function(m){if(!signal.aborted)container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(m)+'</div></div>';};
+  var token=_aix.job={};
   // Show loading
   container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">Gathering your trade data…<br><span style="font-size:11px;margin-top:4px;display:block;color:var(--text3)">This may take 20–60 seconds depending on your AI provider</span></div></div>';
   try{
@@ -30237,30 +30237,17 @@ async function runAiAnalysis(){
     var byTime=function(a,z){return(aiDate(a)||0)-(aiDate(z)||0);};
     var sent=metrics.trades.concat(typeF==='taken'?metrics.skipped:[]).sort(byTime);
     var blocks=sent.map(function(t){return aiTradeBlock(t,ctx);});
-    _aiCutOff=false;
-    var aiResponse=await aiAnalyzeAll(aiStatsText(metrics,ctx,sessionInfo),blocks,depth,sent.some(function(t){return t.skipped;}),signal,function(msg){
-      if(signal.aborted)return;
-      container.innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(msg)+'<br><span style="font-size:11px;margin-top:4px;display:block;color:var(--text3)">Large histories are read in batches and can take a few minutes</span></div></div>';
-    });
-    if(signal.aborted)return;
-    if(signal.aborted)return;
-    var scores=aiComputeScores(metrics);
-    // Render results
-    aiRenderResults(metrics,scores,aiResponse,sessionInfo,trades.length,typeF);
-    var coach=container.querySelector('.ai-coach-body');
-    aixTabs(coach);aixLink(coach,aiRefMap(sent,ctx.names));
-    if(_aiCutOff)container.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
+    if(_aix.job!==token){if(!_aix.ctl)aixPageBtns(false);return;} // another run was started meanwhile
+    aixModal().firstChild.classList.remove('aix-ask');
+    document.getElementById('aix-title').textContent='AI analysis';
+    document.getElementById('aix-sub').textContent=trades.length+' trades';
+    _aix.job={m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
+      run:function(signal,progress){return aiAnalyzeAll(aiStatsText(metrics,ctx,sessionInfo),blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
+    aixRun();
   }catch(e){
-    if(signal.aborted)return; // Stop already reset the page
-    container.innerHTML='<div class="ai-result-area"><div class="ai-error-box">'+
-      '<strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'<br><br>'+
-      'Make sure your AI provider is configured and accessible. Check your API key and model selection in Settings → AI Provider.'+
-      '</div></div>';
+    container.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'</div>';
+    aixPageBtns(false);
   }
-  if(btn){btn.disabled=false;btn.style.display='';}
-  if(stopBtn)stopBtn.style.display='none';
-  _aiAbortController=null;_aiNotify=null;
-  aiLimitsRefresh();
 }
 // Map AI color word to CSS variable
 function aiColor(c){return c==='green'?'var(--green)':c==='red'?'var(--red)':'var(--amber)';}
@@ -37525,7 +37512,7 @@ async function reviewRender(){
   trades.sort(function(a,b){return _loggedMsOf(a)-_loggedMsOf(b);});
   var fees={};
   for(var i=0;i<trades.length;i++){try{var fr=await computeTradeFeesAsync(trades[i]);fees[trades[i].id]=(fr&&fr.total)||0;}catch(e){fees[trades[i].id]=0;}}
-  var rd=await getReviewsData();
+  var rd=await getReviewsData(),emoTags=await getEmotionTags();
   if(tok!==_rv.tok)return; // a newer render started while fees were computing
   _rv.reviews=rd.reviews;
   _rv.all=allTrades.filter(function(t){return sessMap[t.sessionId]&&!isNaN(_loggedMsOf(t));}).map(function(t){return{day:rvYmd(new Date(_loggedMsOf(t))),done:!!t.reviewed};});
@@ -37537,7 +37524,7 @@ async function reviewRender(){
   var nActive=['type','ccy','ses','asset','pair','dir','strat','res'].filter(function(k){return F[k];}).length;
   rvEl('rv-fsum').textContent=(nActive?nActive+' filter'+(nActive>1?'s':'')+' active':'All sessions · all trades')+' · '+trades.length+' taken, '+skipped.length+' skipped';
   _rv.ai={mode:mode,from:from,to:to,trades:trades,skipped:skipped,sessions:sessions,F:F,fees:fees,reviews:rd.reviews};
-  root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades,skipped,_rv.pending)+rvFormHtml(_rv.cur,prev,trades,st);
+  root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvPatternsHtml(mode,trades,emoTags)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades,skipped,_rv.pending)+rvFormHtml(_rv.cur,prev,trades,st);
   if(_rv.pending.length){var det=root.querySelector('details.rv-det');if(det)det.open=true;}
   rvRenderStrip();rvUpdateStatusUI();
 }
@@ -37603,6 +37590,47 @@ function rvStatsHtml(trades,fees,sessMap){
     +'<div class="rv-tables">'+grp('By strategy',function(t){return tradeStrategyName(t);})+grp('By pair',function(t){return t.pair;})+grp('By session',function(t){return t.sessionId;},function(k){return sessMap[k]?(sessMap[k].name||k):k;},true)+'</div></div>';
 }
 function rvHasText(h){return !!(h&&String(h).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').trim());}
+// Mistakes tagged and emotion tags for the period, counted from taken trades (no AI involved).
+function rvTally(list,tags){
+  var r={mk:{},emo:[{},{},{}],any:{},flagged:0};
+  list.forEach(function(t){
+    var errs=tradeActiveErrors(t),seen={};
+    if(errs.length)r.flagged++;
+    errs.forEach(function(e){var x=r.mk[e]||(r.mk[e]={n:0,w:0,l:0});x.n++;if(t.winLoss===1)x.w++;else if(t.winLoss===0)x.l++;});
+    [t.emoBefore,t.emoAfter,t.emoComplete].forEach(function(v,i){
+      _emoParse(v,tags).tags.forEach(function(g){r.emo[i][g]=(r.emo[i][g]||0)+1;seen[g]=1;});
+    });
+    Object.keys(seen).forEach(function(g){r.any[g]=(r.any[g]||0)+1;});
+  });
+  return r;
+}
+function rvChips(o,cls,withResult){
+  var k=Object.keys(o).sort(function(a,b){return (o[b].n||o[b])-(o[a].n||o[a]);});
+  return k.length?k.map(function(g){
+    var x=o[g];
+    return'<span class="rv-chip '+cls+'">'+escHtml(g)+' ×'+(x.n||x)+(withResult?' ('+x.w+'W '+x.l+'L)':'')+'</span>';
+  }).join(' '):'<span style="color:var(--text3)">None tagged</span>';
+}
+function rvPatternsHtml(mode,trades,tags){
+  var head='<div class="rv-card"><div class="rv-h">Mistakes and emotions</div>';
+  if(!trades.length)return head+'<div class="rv-empty">No taken trades in this period.</div></div>';
+  var all=rvTally(trades,tags),row=function(l,h){return'<div class="rv-pat"><b>'+l+'</b>'+h+'</div>';};
+  var child=REVIEW_CHILD[mode],unit=!child?'day':!REVIEW_CHILD[child]?'week':'month',groups={};
+  trades.forEach(function(t){
+    var ds=rvYmd(new Date(_loggedMsOf(t)));
+    var key=unit==='day'?ds:unit==='week'?rvContaining('weekly',ds,_rv.settings.weekStart).from:ds.slice(0,7)+'-01';
+    (groups[key]||(groups[key]=[])).push(t);
+  });
+  var rows=Object.keys(groups).sort().map(function(k){
+    var g=rvTally(groups[k],tags);
+    var label=unit==='day'?rvFmt(k,true):unit==='week'?'Week of '+rvFmt(k,true):rvFmt(k).slice(2);
+    return'<tr><td>'+label+'</td><td>'+groups[k].length+'</td><td>'+rvChips(g.mk,'bad')+'</td><td>'+rvChips(g.any,'')+'</td></tr>';
+  }).join('');
+  return head+row('Mistakes',rvChips(all.mk,'bad',true))
+    +row('Before entry',rvChips(all.emo[0],''))+row('After entry',rvChips(all.emo[1],''))+row('After exit',rvChips(all.emo[2],''))
+    +'<div class="rv-pat-note">'+all.flagged+' of '+trades.length+' taken trades had a mistake tagged. Emotion counts use selected tags, not written notes.</div>'
+    +'<details open><summary class="rv-pat-note">By '+unit+'</summary><div style="overflow-x:auto"><table class="rv-pat-t"><tr><th>'+unit.charAt(0).toUpperCase()+unit.slice(1)+'</th><th>Trades</th><th>Mistakes</th><th>Emotions</th></tr>'+rows+'</table></div></details></div>';
+}
 function rvRollupHtml(mode,from,to,trades,sessions,F,reviews){
   var child=REVIEW_CHILD[mode];
   if(child){
@@ -38100,25 +38128,30 @@ function aixFull(init){
   b.innerHTML=on?AIX_ICON_SHRINK:AIX_ICON_EXPAND;
 }
 function aixSettings(){
-  if(_aix.ctl&&!confirm('An analysis is running. Opening settings will stop it. Continue?'))return;
-  aixClose();stgOpen('ai');
+  aixDismiss();stgOpen('ai'); // a running analysis is minimized, never stopped
 }
 function aiAskStop(){return confirm('Stop this analysis? Its progress will be lost.');}
 function aixStop(){if(_aix.ctl&&!aiAskStop())return;aixClose();}
 function aixClose(){
-  if(_aix.ctl){_aix.ctl.abort();_aix.ctl=null;_aiAbortController=null;}
-  _aix.job=null;aixPill();aixModal().classList.remove('open');
+  if(_aix.ctl){
+    _aix.ctl.abort();_aix.ctl=_aiAbortController=_aiNotify=null;aixPageBtns(false);
+    aixPage().innerHTML='<div class="ai-result-area"><div class="ai-error-box">Analysis stopped.</div></div>';
+  }
+  _aix.job=null;_aix.label='';aixModal().classList.remove('open');aixSync();
 }
 // Minimize: the request keeps running while the journal stays usable; a small bar shows progress.
 // Closing (X or Esc) minimizes a running analysis; only Stop cancels it.
 function aixDismiss(){if(_aix.ctl)aixMin();else aixClose();}
-function aixMin(){aixModal().classList.remove('open');aixPill('Analyzing…');}
-function aixRestore(){aixPill();aixModal().classList.add('open');}
+function aixMin(){aixModal().classList.remove('open');aixSync();}
+function aixRestore(){aixModal().classList.add('open');aixSync();}
 function aixElapsed(){var t=Math.floor((Date.now()-_aix.start)/1000);return Math.floor(t/60)+':'+('0'+t%60).slice(-2);}
-function aixPill(label){
-  var el=document.getElementById('aix-pill');
-  if(label===undefined){if(el)el.remove();return;}
-  aiBar('aix-pill',label,!!_aix.ctl,_aix.ctl?label+' '+aixElapsed():label,aixRestore,aixStop).dataset.label=label;
+// The bar shows only when neither the popup nor the AI Analyzer page is showing the run.
+function aixSeen(){var o=document.getElementById('aix-overlay');return !!(o&&o.classList.contains('open'))||_currentPage==='ai-analyzer';}
+function aixSync(){
+  var seen=aixSeen(),el=document.getElementById('aix-pill');
+  if(seen&&!_aix.ctl)_aix.label='';
+  if(seen||!_aix.label){if(el)el.remove();return;}
+  aiBar('aix-pill',_aix.label,!!_aix.ctl,_aix.ctl?_aix.label+' '+aixElapsed():_aix.label,aixRestore,aixStop);
 }
 // The one minimized-run bar. Turns light green when ready, light red when failed.
 function aiBar(id,state,running,text,onOpen,onClose){
@@ -38130,41 +38163,26 @@ function aiBar(id,state,running,text,onOpen,onClose){
   }
   el.className='ai-bar'+(running?'':/failed/.test(state)?' bad':/ready/.test(state)?' ok':'');
   if(running&&_aiPhase)text+=' · '+_aiPhase.replace('…','').toLowerCase();
-  el.children[0].textContent=text;el.children[1].onclick=onOpen;
+  el.children[0].textContent=text;
+  el.onclick=function(e){if(e.target!==el.children[2])onOpen();}; // anywhere but Stop/Dismiss opens
   el.children[2].onclick=onClose;el.children[2].textContent=running?'Stop':'Dismiss';
   return el;
 }
 setInterval(function(){
-  if(!_aix.ctl)return;
-  var t=document.getElementById('aix-time'),el=document.getElementById('aix-pill');
-  if(t)t.textContent=aixElapsed();
-  if(el)aixPill(el.dataset.label);
-},1000);
-// Same bar for a run started on the AI Analyzer page: shown only while you are on another page.
-var _aip=null;
-function aipRunning(){var b=document.getElementById('ai-stop-btn');return !!b&&b.style.display==='flex';}
-function aipWatch(){
-  var box=document.getElementById('ai-result-container'),el=document.getElementById('aip-pill');if(!box)return;
-  var run=aipRunning(),away=!box.offsetParent,label='';
-  if(run){if(!_aip||!_aip.start)_aip={start:Date.now()};var t=Math.floor((Date.now()-_aip.start)/1000);label='Analyzing… '+Math.floor(t/60)+':'+('0'+t%60).slice(-2);}
-  else if(_aip){_aip.start=0;label=box.querySelector('.ai-coach-body')?'Analysis ready':/Analysis failed/.test(box.textContent)?'Analysis failed':'';}
-  if(!away||!label){if(el)el.remove();if(!run)_aip=null;return;}
-  el=aiBar('aip-pill',label,run,label,
-    function(){nav('ai-analyzer',document.querySelector('.nav-item[onclick*="ai-analyzer"]'));aipWatch();},
-    function(){if(aipRunning()){if(!aiAskStop())return;stopAiAnalysis();}_aip=null;var b=document.getElementById('aip-pill');if(b)b.remove();});
-  el.style.bottom='calc('+(document.getElementById('aix-pill')?64:16)+'px + env(safe-area-inset-bottom,0px))';
-}
-setInterval(aipWatch,500);
+  if(_aix.ctl)document.querySelectorAll('.aix-time').forEach(function(t){t.textContent=aixElapsed();});
+  aixSync();
+},500);
 // No model switching in the middle of a run.
-setInterval(function(){var busy=!!_aix.ctl||aipRunning();document.querySelectorAll('.ai-pick').forEach(function(s){s.disabled=busy;});},500);
-function aixFinished(label){if(document.getElementById('aix-pill')){aixPill(label);toast(label,/failed/.test(label)?'err':'ok');}}
-window.addEventListener('beforeunload',function(e){if(_aix.ctl||aipRunning()){e.preventDefault();e.returnValue='';}});
-function aixLoading(msg){var mb=document.getElementById('aix-min');if(mb)mb.style.display=_aix.ctl?'':'none';document.getElementById('aix-body').innerHTML='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(msg)+'</div>'
-  +(_aix.ctl?'<div style="font-size:11px;color:var(--text3)">Elapsed <span id="aix-time">'+aixElapsed()+'</span> · reasoning models can take several minutes</div>'
-  +'<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" onclick="aixStop()">Stop</button></div>':'')+'</div>';}
+setInterval(function(){var busy=!!_aix.ctl;document.querySelectorAll('.ai-pick').forEach(function(s){s.disabled=busy;});},500);
+function aixFinished(label){_aix.label=label;if(!aixSeen())toast(label,/failed/.test(label)?'err':'ok');aixSync();}
+window.addEventListener('beforeunload',function(e){if(_aix.ctl){e.preventDefault();e.returnValue='';}});
+function aixLoading(msg){var mb=document.getElementById('aix-min');if(mb)mb.style.display=_aix.ctl?'':'none';var h='<div class="ai-loading"><div class="ai-loading-spinner"></div><div class="ai-loading-text">'+escHtml(msg)+'</div>'
+  +(_aix.ctl?'<div style="font-size:11px;color:var(--text3)">Elapsed <span class="aix-time">'+aixElapsed()+'</span> · reasoning models can take several minutes</div>'
+  +'<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" onclick="aixStop()">Stop</button></div>':'')+'</div>';
+  document.getElementById('aix-body').innerHTML=h;if(_aix.ctl)aixPage().innerHTML=h;}
 async function aixOpen(where,sessionId,withRetro){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
-  aixPill();
+  _aix.label='';
   var o=aixModal(),token=_aix.job={};
   o.classList.add('open');
   o.firstChild.classList.remove('aix-ask');
@@ -38204,37 +38222,39 @@ async function aixRun(){
   aiPickRefresh();
   aiLimitsRefresh();
   copy.style.display=again.style.display='none';
-    var page=document.getElementById('ai-run-btn');
-    if(page&&page.disabled){body.innerHTML='<div class="ai-error-box">An analysis is already running on the AI Analyzer page. Stop it or wait for it to finish.</div>';return;}
     _aix.start=Date.now();
     _aiSpare=3;_aiRunSmall={};
     var ctl=_aix.ctl=_aiAbortController=new AbortController();
     _aiNotify=function(m){if(!ctl.signal.aborted)aixLoading(m);};
     _aiCutOff=false;
+    _aix.label='Analyzing…';aixPageBtns(true);
     aixLoading('Analyzing… this may take a minute');
     try{
       text=await job.run(ctl.signal,function(m){if(!ctl.signal.aborted)aixLoading(m);});
     }catch(e){
       if(ctl.signal.aborted)return;
-      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';document.getElementById('aix-min').style.display='none';aiLimitsRefresh();
+      _aix.ctl=_aiAbortController=_aiNotify=null;again.style.display='';document.getElementById('aix-min').style.display='none';aiLimitsRefresh();aixPageBtns(false);
       body.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'<br><br>Check your provider, API key and model in Settings → AI Provider.</div>';
+      aixPage().innerHTML=body.innerHTML;
       aixFinished('Analysis failed');
       return;
     }
     if(ctl.signal.aborted)return;
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
-  aiLimitsRefresh();
+  aiLimitsRefresh();aixPageBtns(false);
   _aix.text=text;copy.style.display=again.style.display='';document.getElementById('aix-min').style.display='none';
-  try{
-    aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,0,job.typeF||'taken',{container:body,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
-    var coach=body.querySelector('.ai-coach-body');
-    aixTabs(coach);aixLink(coach,job.refs);
-  }catch(e){
-    console.error('AI report render failed, showing plain text',e);
-    body.innerHTML=aiParseResponse(text).map(function(s){return'<section>'+(s.title?'<h4>'+escHtml(s.title)+'</h4>':'')+'<div>'+escHtml(s.body)+'</div></section>';}).join('');
-    aixTabs(body);aixLink(body,job.refs);
-  }
-  if(cut)body.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
+  [body,aixPage()].forEach(function(el){ // same report in the popup and on the AI Analyzer page
+    try{
+      aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,job.count||0,job.typeF||'taken',{container:el,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
+      var coach=el.querySelector('.ai-coach-body');
+      aixTabs(coach);aixLink(coach,job.refs);
+    }catch(e){
+      console.error('AI report render failed, showing plain text',e);
+      el.innerHTML=aiParseResponse(text).map(function(x){return'<section>'+(x.title?'<h4>'+escHtml(x.title)+'</h4>':'')+'<div>'+escHtml(x.body)+'</div></section>';}).join('');
+      aixTabs(el);aixLink(el,job.refs);
+    }
+    if(cut)el.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
+  });
   body.scrollTop=0;
   aixFinished('Analysis ready');
 }
