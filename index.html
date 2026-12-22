@@ -1385,7 +1385,7 @@ tr[data-drill]{cursor:pointer}tr[data-drill]:hover td{background:var(--bg3)}
 .ai-result-card.collapsed{border-bottom:none}
 .ai-result-card-header .ai-result-card-title{flex:1}
 /* Expand/Collapse all toolbar */
-.ai-collapse-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-bottom:10px}
+.ai-collapse-toolbar{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-bottom:10px}
 .ai-collapse-toolbar-label{font-size:10px;color:var(--text3);margin-right:2px}
 .ai-coach-body{padding:12px;display:flex;flex-direction:column;gap:8px}
 /* ── Pairs tab bar: instrument tab strip used in Price Alerts / Calculator ── */
@@ -38345,7 +38345,12 @@ function aixShow(job,text,cut,page){
       aixTabs(el);aixLink(el,job.refs);
     }
     if(cut)el.insertAdjacentHTML('afterbegin',AI_CUT_NOTE);
-    if(el!==body)el.insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-ghost btn-sm" style="display:flex;gap:6px;align-items:center" onclick="aixPopOut()">'+AIX_ICON_EXPAND+'Pop out</button></div>');
+    if(el!==body){ // Pop out shares the Sections row; it only gets its own row when there is no toolbar (plain-text fallback)
+      var pop='<button type="button" class="btn btn-ghost btn-sm" style="display:flex;gap:6px;align-items:center" onclick="aixPopOut()">'+AIX_ICON_EXPAND+'Pop out</button>';
+      var tools=el.querySelector('.ai-collapse-toolbar');
+      if(tools)tools.insertAdjacentHTML('beforeend',pop);
+      else el.insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin-bottom:8px">'+pop+'</div>');
+    }
   });
   body.scrollTop=0;
 }
