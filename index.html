@@ -30436,7 +30436,7 @@ function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF,opts){
     html+='</div></div>'; // close parent card body + card
   }
   if(!((opts&&opts.planRe)||/ACTION PLAN/i).test(aiText))html+='<div class="ai-error-box">The reply may be cut off (no Action Plan). Run again or pick a model with a longer output.</div>';
-  html+='<div style="font-size:10px;color:var(--text3);text-align:right;padding:4px 2px">'+((opts&&opts.footer)?escHtml(opts.footer):(m?'All '+(m.totalTrades+(typeF==='taken'?m.skippedCount:0))+' matching trades analyzed'+(m.pending?' ('+m.pending+' pending)':''):''))+'. Analysis generated at '+new Date().toLocaleTimeString()+'</div>';
+  html+='<div style="font-size:10px;color:var(--text3);text-align:right;padding:4px 2px">'+((opts&&opts.footer)?escHtml(opts.footer):(m?'All '+(m.totalTrades+(typeF==='taken'?m.skippedCount:0))+' matching trades analyzed'+(m.pending?' ('+m.pending+' pending)':''):''))+'. Analysis generated at '+new Date((opts&&opts.at)||Date.now()).toLocaleTimeString()+'</div>';
   html+='</div>';
   container.innerHTML=html;
   // Post-process: inject chevron SVG + toggle click into every card header
@@ -38327,16 +38327,46 @@ async function aixRun(){
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
   aiLimitsRefresh();aixPageBtns(false);
   if(job.key)_aixSaved.set(job.key,{text:text,cut:cut});
+  job.at=Date.now();
   aixShow(job,text,cut,true);
   aixFinished('Analysis ready');
 }
+// The latest report on the AI Analyzer page survives a refresh. sessionStorage is per tab and emptied when it closes.
+// One slot only, so a new report replaces the old one. Trade records are left out: only totals and scores are kept.
+var AIX_KEEP='tj-aix-report';
+function aixKeep(job,text,cut){
+  try{
+    sessionStorage.removeItem(AIX_KEEP);
+    var m=null,scores=null;
+    if(job.m){
+      scores=job.scores||aiComputeScores(job.m);
+      m=Object.assign({},job.m);delete m.trades;delete m.skipped;delete m.closed;
+    }
+    sessionStorage.setItem(AIX_KEEP,JSON.stringify({text:text,cut:cut,job:{
+      m:m,scores:scores,at:job.at,title:job.title,sub:job.sub,count:job.count,typeF:job.typeF,refs:job.refs,
+      ses:job.ses?{name:job.ses.name}:null,overviewTitle:job.overviewTitle,footer:job.footer,
+      planRe:job.planRe?[job.planRe.source,job.planRe.flags]:null}}));
+  }catch(e){console.warn('AI report not kept for refresh',e);}
+}
+function aixRestoreReport(){
+  try{
+    var s=JSON.parse(sessionStorage.getItem(AIX_KEEP));
+    if(!s||_aix.job)return; // nothing kept, or an analysis was already started
+    if(s.job.planRe)s.job.planRe=new RegExp(s.job.planRe[0],s.job.planRe[1]);
+    aixModal();
+    aixShow(s.job,s.text,s.cut,true);
+  }catch(e){console.warn('AI report could not be restored',e);}
+}
+window.addEventListener('load',aixRestoreReport);
 function aixShow(job,text,cut,page){
   var body=document.getElementById('aix-body');
   _aix.job=job;_aix.text=text;_aix.done=true;_aix.last={job:job,text:text,cut:cut};
   ['aix-copy','aix-again','aix-min'].forEach(function(id){document.getElementById(id).style.display='';});
+  if(!job.run)document.getElementById('aix-again').style.display='none'; // a restored report has no trade data to re-run
+  if(!job.at)job.at=Date.now();
   (page?[body,aixPage()]:[body]).forEach(function(el){ // same report in the popup and on the AI Analyzer page
     try{
-      aiRenderResults(job.m||null,job.m?aiComputeScores(job.m):null,text,job.ses||null,job.count||0,job.typeF||'taken',{container:el,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
+      aiRenderResults(job.m||null,job.scores||(job.m?aiComputeScores(job.m):null),text,job.ses||null,job.count||0,job.typeF||'taken',{container:el,at:job.at,overviewTitle:job.overviewTitle,planRe:job.planRe,footer:job.footer});
       var coach=el.querySelector('.ai-coach-body');
       aixTabs(coach);aixLink(coach,job.refs);
     }catch(e){
@@ -38352,6 +38382,7 @@ function aixShow(job,text,cut,page){
       else el.insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin-bottom:8px">'+pop+'</div>');
     }
   });
+  if(page)aixKeep(job,text,cut);
   body.scrollTop=0;
 }
 </script>
