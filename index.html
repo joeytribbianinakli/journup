@@ -22321,7 +22321,7 @@ if(!window._tjKeydownListenerRegistered){
     }
   }
   var aix=document.getElementById('aix-overlay');
-  if(aix&&aix.classList.contains('open'))aixDismiss();
+  if(aix&&aix.classList.contains('open')){if(_aix.done)aixMin();else aixDismiss();} // Esc keeps a finished report minimized
   });
 } // end _tjKeydownListenerRegistered guard
 // ══ Auto-numbered list textareas ══════════════════
@@ -38272,7 +38272,7 @@ async function aixOpen(where,sessionId,withRetro,force){
       if(!force&&ses&&rvHasText(ses.retrospective))for(var w of [true,false]){ // already analysed, with or without the retro?
         var j=await aixHistoryJob(null,w);
         if(_aix.job!==token)return;
-        if(_aixSaved.has(j.key)){made=j;made.ask=true;break;}
+        if(aixSavedFor(j)){made=j;made.ask=true;break;}
       }
       if(!made&&ses&&rvHasText(ses.retrospective)){
         o.firstChild.classList.add('aix-ask');
@@ -38291,10 +38291,11 @@ async function aixOpen(where,sessionId,withRetro,force){
     document.getElementById('aix-title').textContent=job.title;
     document.getElementById('aix-sub').textContent=job.sub;
     if(where==='history'&&withRetro!==undefined)job.ask=true;
-    var saved=!force&&_aixSaved.get(job.key);
+    var saved=!force&&aixSavedFor(job);
     if(!saved){aixRun();return;}
     document.getElementById('aix-sub').textContent=job.sub+' · Previously generated';
     aiPickRefresh();aiLimitsRefresh();
+    job.at=saved.at;
     aixShow(job,saved.text,saved.cut,true);
     _aix.label='Analysis ready';aixSync();
   }catch(e){if(_aix.job===token)document.getElementById('aix-body').innerHTML='<div class="ai-error-box">'+escHtml(e.message)+'</div>';}
@@ -38326,14 +38327,25 @@ async function aixRun(){
     if(ctl.signal.aborted)return;
     _aix.ctl=_aiAbortController=_aiNotify=null;cut=_aiCutOff;
   aiLimitsRefresh();aixPageBtns(false);
-  if(job.key)_aixSaved.set(job.key,{text:text,cut:cut});
   job.at=Date.now();
+  if(job.key)_aixSaved.set(job.key,{text:text,cut:cut,at:job.at});
   aixShow(job,text,cut,true);
   aixFinished('Analysis ready');
 }
 // The latest report on the AI Analyzer page survives a refresh. sessionStorage is per tab and emptied when it closes.
 // One slot only, so a new report replaces the old one. Trade records are left out: only totals and scores are kept.
 var AIX_KEEP='tj-aix-report';
+// A short fingerprint of the analysed data, so the kept report is reused only for exactly the same input.
+function aixHash(k){var h=5381,i=k.length;while(i)h=(h*33^k.charCodeAt(--i))>>>0;return k.length+':'+h;}
+// A finished report for this job: from this page load, else the one kept through a refresh.
+function aixSavedFor(job){
+  var hit=_aixSaved.get(job.key);if(hit)return hit;
+  try{
+    var s=JSON.parse(sessionStorage.getItem(AIX_KEEP));
+    if(s&&s.job.kh===aixHash(job.key))return{text:s.text,cut:s.cut,at:s.job.at};
+  }catch(e){}
+  return null;
+}
 function aixKeep(job,text,cut){
   try{
     sessionStorage.removeItem(AIX_KEEP);
@@ -38343,7 +38355,7 @@ function aixKeep(job,text,cut){
       m=Object.assign({},job.m);delete m.trades;delete m.skipped;delete m.closed;
     }
     sessionStorage.setItem(AIX_KEEP,JSON.stringify({text:text,cut:cut,job:{
-      m:m,scores:scores,at:job.at,title:job.title,sub:job.sub,count:job.count,typeF:job.typeF,refs:job.refs,
+      kh:job.key?aixHash(job.key):job.kh,m:m,scores:scores,at:job.at,title:job.title,sub:job.sub,count:job.count,typeF:job.typeF,refs:job.refs,
       ses:job.ses?{name:job.ses.name}:null,overviewTitle:job.overviewTitle,footer:job.footer,
       planRe:job.planRe?[job.planRe.source,job.planRe.flags]:null}}));
   }catch(e){console.warn('AI report not kept for refresh',e);}
