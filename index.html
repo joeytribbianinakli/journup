@@ -22299,6 +22299,8 @@ if(!window._tjKeydownListenerRegistered){
       return;
     }
   }
+  var aix=document.getElementById('aix-overlay');
+  if(aix&&aix.classList.contains('open'))aixClose();
   });
 } // end _tjKeydownListenerRegistered guard
 // ══ Auto-numbered list textareas ══════════════════
@@ -29303,7 +29305,7 @@ function aiLimitsShow(text,button){
   var links={groq:'https://console.groq.com/settings/limits',gemini:'https://aistudio.google.com/rate-limit',nvidia:'https://build.nvidia.com',mistral:'https://console.mistral.ai',openrouter:'https://openrouter.ai/activity'};
   var p=aiLimitsSel().p;
   document.querySelectorAll('.ai-limits').forEach(function(el){
-    el.innerHTML=escHtml(text)+(button?' <button type="button" class="btn btn-ghost btn-sm" onclick="aiLimitsRefresh(true)">'+button+'</button>':'')
+    el.innerHTML='Limits: '+escHtml(text)+(button?' <button type="button" class="btn btn-ghost btn-sm" onclick="aiLimitsRefresh(true)">'+button+'</button>':'')
       +' <a href="'+links[p]+'" target="_blank" rel="noopener" style="color:var(--accent)">Provider dashboard</a>';
   });
 }
@@ -29319,7 +29321,7 @@ function aiNoteLimits(p,model,resp){
       parts.push(what+': '+Number(left).toLocaleString()+' left'+(max!=null?' of '+Number(max).toLocaleString():''));
     });
   }catch(e){}
-  if(parts.length)_aiLimits[p+'|'+model]={text:parts.join(' | '),at:new Date().toLocaleTimeString(),key:aiGetConfig()[p+'Key']};
+  if(parts.length)_aiLimits[p+'|'+model]={text:parts.join(' · '),at:new Date().toLocaleTimeString(),key:aiGetConfig()[p+'Key']};
   return parts.length>0;
 }
 async function aiLimitsRefresh(send){
@@ -29330,29 +29332,29 @@ async function aiLimitsRefresh(send){
   if(!x.key||!x.model){document.querySelectorAll('.ai-limits').forEach(function(el){el.textContent='';});return;}
   try{
     if(x.p==='openrouter'){
-      show('Checking limits…');
+      show('checking…');
       var r=await fetch('https://openrouter.ai/api/v1/key',{headers:{'Authorization':'Bearer '+x.key},signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw new Error('HTTP '+r.status);
       var d=(await r.json()).data||{},f=d.free_model_daily_requests,t;
-      if(/:free$/.test(x.model))t=f?'Free requests today: '+f.remaining+' left, '+f.used+' used of '+f.limit+' (shared by all free models, resets 00:00 UTC)':'OpenRouter did not report a free request count';
-      else t=d.limit_remaining==null?'No spending cap on this key. Used today: $'+Number(d.usage_daily||0).toFixed(4):'Key cap: $'+Number(d.limit_remaining).toFixed(2)+' left of $'+Number(d.limit).toFixed(2);
+      if(/:free$/.test(x.model))t=f?f.remaining+' of '+f.limit+' free left today · Resets '+new Date(new Date().setUTCHours(24,0,0,0)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'free request count not reported by OpenRouter';
+      else t=d.limit_remaining==null?'no spending cap on this key · $'+Number(d.usage_daily||0).toFixed(4)+' used today':'$'+Number(d.limit_remaining).toFixed(2)+' left of $'+Number(d.limit).toFixed(2)+' key cap';
       show(t,'Refresh');
     } else if(x.p==='groq'||x.p==='mistral'){
       if(send){
-        show('Checking limits…');
+        show('checking…');
         var u=x.p==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
         var m=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+x.key},body:JSON.stringify({model:x.model,messages:[{role:'user',content:'Hi'}],max_tokens:1}),signal:AbortSignal.timeout(20000)});
         if(!aiNoteLimits(x.p,x.model,m)){
-          show(m.status===429?'Limit reached for this model right now':m.ok?'This provider does not let the browser read its limits':'Could not check limits (HTTP '+m.status+')','Check again');
+          show(m.status===429?'reached for this model right now':m.ok?'not readable from the browser':'check failed (HTTP '+m.status+')','Check again');
           return;
         }
       }
       var c=_aiLimits[id];
-      show(c?c.text+' (as of '+c.at+')':'Checking sends one tiny request to this model.',c?'Check again':'Check limits');
+      show(c?c.text+' · As of '+c.at:'not checked (checking sends one tiny request)',c?'Check again':'Check limits');
     } else {
-      show((x.p==='gemini'?'Gemini':'NVIDIA')+' does not report remaining limits through its API.');
+      show((x.p==='gemini'?'Gemini':'NVIDIA')+' does not report them through its API');
     }
-  }catch(e){show('Could not check limits: '+(e.message||'network error'),'Try again');}
+  }catch(e){show('check failed: '+(e.message||'network error'),'Try again');}
 }
 function aiUpdateProviderStatus(){
   aiLimitsRefresh();
@@ -37868,7 +37870,7 @@ async function aixHistoryJob(sessionId,withRetro){
   var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
   if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+', '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' and your retro':''):sent.length+' trade'+(sent.length===1?'':'s')+' from the current table filters (all pages)'+(retro?' and your session retro':ses&&!rvHasText(ses.retrospective)?' (no retro written for this session)':''),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
+  return{title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':''):sent.length+' trade'+(sent.length===1?'':'s')+' · Current table filters · All pages'+(retro?' · Retro included':ses&&!rvHasText(ses.retrospective)?' · No retro written':''),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
 async function aixReviewJob(){
@@ -37924,7 +37926,7 @@ async function aixReviewJob(){
     '\n\n'+items.join('\n\n')+(own?'\n\nMY OWN REVIEW OF THIS '+noun.toUpperCase()+':\n'+own:'');
   var rm=null;
   try{rm=aiComputeMetrics(await _trdNetCopies(c.trades),c.sessions);}catch(e){rm=null;}
-  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+', based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
+  return{title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+' · Based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
     run:async function(signal){
       return aiCallRetry(prompt,signal,AIX_SYSTEM);
     }};
@@ -38072,7 +38074,7 @@ async function aixRun(){
   var job=_aix.job;if(!job||!job.run)return;
   var body=document.getElementById('aix-body'),copy=document.getElementById('aix-copy'),again=document.getElementById('aix-again');
   var text,cut;
-  document.getElementById('aix-model').textContent='Model: '+aiModelLabel();
+  document.getElementById('aix-model').textContent=aiModelLabel();
   aiLimitsRefresh();
   copy.style.display=again.style.display='none';
     var page=document.getElementById('ai-run-btn');
