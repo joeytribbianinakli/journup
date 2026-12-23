@@ -157,6 +157,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);fon
 .stat-label{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:7px}
 .stat-value{font-size:22px;font-weight:600;font-family:DM Mono,monospace;line-height:1;letter-spacing:-.02em}
 .stat-value.pos{color:var(--green)}.stat-value.neg{color:var(--red)}
+@media(max-width:900px){.dash-tri{grid-template-columns:minmax(0,1fr)!important}}
+.page #trd-volume-tabs{flex:0 0 auto;margin-left:auto}
+/* segmented toggles never clip their labels; card headers wrap on narrow screens */
+.cal-view-tabs{min-width:max-content}
+.page .cal-view-tabs button.cal-view-tab{min-width:max-content!important}
+@media(max-width:900px){.card-header{flex-wrap:wrap;gap:6px}}
+@media(max-width:900px){.page [style*="grid-template-columns"]:has(>.card .chart-wrap){grid-template-columns:minmax(0,1fr)!important}}
+.page #trd-volume-tabs button{flex:0 0 auto;min-height:28px!important;padding:4px 10px}
 .stat-sub{font-size:10px;color:var(--text3);margin-top:5px;font-family:'DM Mono',monospace}
 /* ── Edge Analyzer: verdict banner ── */
 .edge-verdict{border-radius:var(--radius-xl);padding:20px 22px;margin-bottom:18px;border:1px solid var(--border);background:var(--bg2);display:flex;gap:16px;align-items:flex-start}
@@ -199,11 +207,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);fon
 .meth-callout.caveat{background:var(--bg3);border:1px solid var(--border);color:var(--text3);margin-bottom:14px}
 /* ── Cards: generic .card/.card-header/.card-body container used across every page ── */
 .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
-.card-header{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--border)}
+.card-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px;border-bottom:1px solid var(--border)}
 .card-title{font-size:12px;font-weight:600;color:var(--text2)}
 .card-body{padding:14px}
 .charts-grid{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:18px}
 .chart-wrap{position:relative;width:100%;height:200px}
+.dash-tri>.dash-fill{display:flex;flex-direction:column}
+.dash-tri>.dash-fill>.card-body{flex:1;display:flex;flex-direction:column}
+.dash-tri>.dash-fill .chart-wrap{flex:1 0 200px;height:auto}
+.dash-tri>.dash-fill .chart-wrap>canvas{position:absolute;inset:0}
+.dash-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:10px 8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);text-align:center}
+.dash-foot:empty{display:none}
+.dash-foot-l{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px}
+.dash-foot-v{font-size:15px;font-weight:700;color:var(--text);font-family:'DM Mono',monospace;white-space:nowrap}
 /* ── Loading skeleton: covers the blank-flash gap between a page becoming
    visible and its charts/tables actually being populated (e.g. the
    Trade Analytics async populate→render chain, or initial data load).
@@ -2319,15 +2335,15 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <div class="stat-card" id="dash-stat-rr" style="padding:10px 12px;overflow:visible"></div>
         <div class="stat-card" id="dash-stat-hold" style="padding:10px 12px"></div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:18px">
+      <div class="dash-tri" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:18px">
         <div class="card"><div class="card-header"><span class="card-title" id="dash-pair-card-title">By pair</span><div style="display:flex;align-items:center;gap:8px"><div class="dash-mode-toggle" id="dash-pair-mode-toggle"><button type="button" class="dash-mode-btn is-active" data-mode="pair" onclick="dashSetPairChartMode('pair')">Pair</button><button type="button" class="dash-mode-btn" data-mode="assetType" onclick="dashSetPairChartMode('assetType')">Asset</button></div><span id="dash-pair-filter-label"></span></div></div><div class="card-body"><div class="chart-wrap" style="height:200px"><canvas id="chart-pair"></canvas></div></div></div>
-        <div class="card">
+        <div class="card dash-fill">
           <div class="card-header"><span class="card-title">Win / Loss</span><span id="dash-wl-filter-label"></span></div>
-          <div class="card-body"><div class="chart-wrap" style="height:200px"><canvas id="chart-winloss"></canvas></div></div>
+          <div class="card-body"><div class="chart-wrap"><canvas id="chart-winloss"></canvas></div><div class="dash-foot" id="dash-winloss-foot"></div></div>
         </div>
-        <div class="card">
+        <div class="card dash-fill">
           <div class="card-header"><span class="card-title">Exit criteria</span><span id="dash-exit-filter-label"></span></div>
-          <div class="card-body"><div class="chart-wrap" style="height:200px"><canvas id="chart-exit"></canvas></div></div>
+          <div class="card-body"><div class="chart-wrap"><canvas id="chart-exit"></canvas></div><div class="dash-foot" id="dash-exit-foot"></div></div>
         </div>
       </div>
       <div id="dash-r-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px"></div>
@@ -2482,7 +2498,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       <div class="analytics-group-label first">Overview</div>
       <div class="trd-tab-head" style="display:none"><div class="trd-tab-summary" id="trd-sum-overview" style="margin:0;padding:0;border:0"></div></div>
       <div class="stats-grid" id="trd-ov-kpis"></div>
-      <div class="card" style="margin-bottom:22px"><div class="card-header"><span class="card-title">Net P/L by entry month (after estimated fees, last 24 months)</span></div><div class="card-body"><div class="chart-wrap" style="height:220px"><canvas id="chart-ov-monthly"></canvas></div></div></div>
+      <div class="card" style="margin-bottom:22px"><div class="card-header"><span class="card-title" id="trd-ov-monthly-title">Net P/L by entry month</span></div><div class="card-body"><div class="chart-wrap" style="height:220px"><canvas id="chart-ov-monthly"></canvas></div></div></div>
       <div class="card" style="margin-bottom:22px"><div class="card-header"><span class="card-title">Monthly performance (grouped by entry month)</span></div><div class="table-wrap" id="trd-ov-monthly-table"></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
         <div class="card"><div class="card-header"><span class="card-title">Where you make money</span></div><div class="table-wrap" id="trd-ov-strengths"></div></div>
@@ -2871,14 +2887,16 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         .viz-hc.viz-empty{color:var(--text3);font-weight:400;background:var(--bg3);opacity:.45}
         .viz-hc.viz-marg{background:var(--bg3);border:1px solid var(--border)}
         .viz-hl{display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:10.5px;font-weight:700;color:var(--text2)}
-        .viz-cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
-        .viz-cp{border:1px solid var(--border);border-radius:8px;padding:12px 12px 8px}
+        .viz-cgrid{display:flex;flex-wrap:wrap;gap:14px}
+        .viz-cp{flex:1 1 320px;min-width:0;border:1px solid var(--border);border-radius:8px;padding:12px 12px 8px}
+        .viz-cp.viz-wide{flex-basis:560px}
+        .viz-wide .viz-bl{white-space:normal}
         .viz-cpt{font-size:12px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
         .viz-cpt span{font-size:9.5px;font-weight:500;color:var(--text3)}
         .viz-cbars{display:flex;align-items:flex-end;gap:6px;min-height:150px}
         .viz-bc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
         .viz-bv{font-size:10px;font-weight:700;color:var(--text);font-family:'DM Mono',ui-monospace,monospace;margin-bottom:3px;white-space:nowrap;min-height:12px}
-        .viz-bb{width:100%;max-width:46px;border-radius:4px 4px 0 0}
+        .viz-bb{width:100%;max-width:56px;border-radius:4px 4px 0 0}
         .viz-bl{font-size:9.5px;color:var(--text3);margin-top:5px;text-align:center;font-weight:600;white-space:nowrap}
         .viz-hgrid{position:relative;isolation:isolate}
         .viz-coltint{position:absolute;inset:0;margin:-4px -3px;border-radius:9px;pointer-events:none;z-index:1;mix-blend-mode:screen;background:var(--viz-hl)}
@@ -10524,8 +10542,8 @@ function _loggedPagePredicate(prefix,sessions){
     mc:{ses:'mc-session',type:'mc-sessiontype-filter',skip:'mc-skipped-filter'}
   }[prefix];
   var arch=new Set(sessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demo=new Set(sessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
-  var demoOn=prefix==='flt'?!!_histDemoMode:(prefix==='ai'?!!_aiDemoMode:!!_dashDemoMode);
+  var demoOn=prefix==='flt'?!!_histDemoMode:(prefix==='ai'?!!_aiDemoMode:(prefix==='mc'?_isDemoType('mc-sessiontype-filter'):!!_dashDemoMode));
+  var demo=new Set(sessions.filter(function(s){return s.isDemo||(demoOn&&s.type==='demo');}).map(function(s){return s.id;}));
   var sesId=gv(ids.ses),typeIds=sessionIdsMatchingType(sessions,ids.type),skip=gv(ids.skip)||'taken';
   var extra=null;
   if(prefix==='dash'){
@@ -11057,9 +11075,9 @@ function _plDsBase(label,plData,arrs,c,kind){
 }
 function avgPLtxt(arr,v){
   if(v==null)return'\u2014';
-  if(!isMixedCcy(arr))return _viewSym+v.toFixed(0);
+  if(!isMixedCcy(arr))return _viewSym+v.toFixed(2);
   var b=plByCcy(arr);
-  return['USD','CAD'].filter(function(c){return b.n[c];}).map(function(c){return ccySym(c)+(b[c]/b.n[c]).toFixed(0)+' '+c;}).join(' \u00b7 ');
+  return['USD','CAD'].filter(function(c){return b.n[c];}).map(function(c){return ccySym(c)+(b[c]/b.n[c]).toFixed(2)+' '+c;}).join(' \u00b7 ');
 }
 function calPlFmtM(arr,v){
   if(!isMixedCcy(arr))return calPlFmt(v);
@@ -11390,7 +11408,7 @@ async function editSessionById(id){
   var hasTrades=trades.some(function(t){return t.sessionId===id;});
   openEditSessionModal(sess,hasTrades);
 }
-function closeSessionModal(){document.getElementById('session-modal').classList.remove('open');}
+function closeSessionModal(){document.getElementById('session-modal').classList.remove('open');_savingSession=false;}
 // ══ Demo Session ══════════════════════════════════
 // The "Demo" session type doubles as the demo-data generator: whenever a *new* session's
 // type is set to Demo (via the type pills), this panel appears so you can configure and
@@ -11946,12 +11964,19 @@ async function generateDemoTrades(sessionId,sessionStartDate,sessionEndDate,star
 // additionally calls generateDemoTrades() above, assigns sequential trade numbers, derives the
 // session's start/end dates from the generated trades' actual timestamps (rather than trusting
 // the form's date inputs), and updates currentEquity to the simulated final equity.
+var _savingSession=false;
 async function saveSession(){
+  if(_savingSession)return;
+  _savingSession=true;
+  try{await _saveSessionNow();}finally{_savingSession=false;}
+}
+async function _saveSessionNow(){
   var startDate=document.getElementById('sm-start').value;
   if(!startDate){toast('Start date required','err');return;}
   var sessions=await dbGetAll('sessions');
   var rawName=document.getElementById('sm-name').value.trim();
   var endDate=document.getElementById('sm-end').value;
+  if(endDate&&endDate<startDate){toast('End date cannot be before the start date','err');return;}
   var startingEquity=parseFloat(document.getElementById('sm-equity').value)||5000;
   var defaultRisk=parseFloat(document.getElementById('sm-default-risk').value)||1;
   var archived=document.getElementById('sm-archived').checked;
@@ -12002,6 +12027,14 @@ async function saveSession(){
   if(!SESSION_TYPE_META[sessionType])sessionType='live';
   // Always guarantee the saved name follows the "[N] [Type] Month Day - Month Day/Present [Year]" format for sessionType.
   var name=await ensureSessionNamePrefix(rawName,sessionType,startDate,endDate);
+  var isDemoFlag=isDemoSession;
+  if(existing){
+    isDemoFlag=!!existing.isDemo;
+    if(!isDemoFlag&&sessionType==='demo'){
+      var own=(await dbGetAll('trades')).filter(function(t){return t.sessionId===existing.id;});
+      isDemoFlag=own.length>0&&own.every(function(t){return /_(demo|skip)\d+$/.test(t.id);});
+    }
+  }
   var sess={
     id:editingSessionId||(Date.now().toString(36)+Math.random().toString(36).slice(2)),
     name,type:sessionType,startDate,endDate,
@@ -12017,9 +12050,10 @@ async function saveSession(){
     notes:(existing&&existing.notes)||'',
     retrospective:(function(){var ed=document.getElementById('retro-editor');return ed?ed.innerHTML:document.getElementById('sm-retrospective').value||'';}()),
     archived:archived,
-    isDemo:isDemoSession||false,
+    isDemo:isDemoFlag,
     createdAt:(existing&&existing.createdAt)||new Date().toISOString()
   };
+  if(existing)sess=Object.assign({},existing,sess);
   await dbPut('sessions',sess);
   if(isDemoSession){
     // Show progress
@@ -12089,6 +12123,7 @@ function applyLogLock(){
   if(!page)return;
   var locked=!_logFormUnlocked&&!editingId;
   page.classList.toggle('log-readonly',locked);
+  page.querySelectorAll('.form-step').forEach(function(el){el.inert=locked;});
   var banner=document.getElementById('log-locked-banner');
   if(banner)banner.style.display=locked?'flex':'none';
 }
@@ -12475,7 +12510,7 @@ async function viewSessionTrades(sessionId){
     if(!!_dashDemoMode!==wantDemo){_dashDemoMode=wantDemo;_histDemoMode=wantDemo;_syncDemoButtons(wantDemo);}
     // Session type / Currency: leave alone unless the current value would hide this session
     var tEl=document.getElementById('flt-sessiontype');
-    if(tEl&&tEl.value&&tEl.value!==sessionTypeOf(ses))setFilter('flt-sessiontype',sessionTypeOf(ses),saveSessionTypeFilterPref);
+    if(tEl&&(tEl.value||wantDemo)&&tEl.value!==sessionTypeOf(ses))setFilter('flt-sessiontype',sessionTypeOf(ses),saveSessionTypeFilterPref);
     var cEl=document.getElementById('flt-ccy');
     if(cEl&&cEl.value&&cEl.value!==sessionCcyOf(ses))setFilter('flt-ccy','',saveSessionTypeFilterPref);
     // Clear anything that would show only a subset of the session's trades
@@ -12501,6 +12536,7 @@ async function populateSessionSelects(restoreSessionId){
   // dropdown — otherwise a page that hasn't caught up yet would filter against its own stale
   // value and end up with a session list that doesn't match the type shown in the dropdown.
   applyGlobalFilterGroup('sessiontype');applyGlobalFilterGroup('ccy');
+  _syncDemoFromType();
   var sessions=await dbGetAllCached('sessions');
   sessions.sort(function(a,b){return new Date(b.startDate)-new Date(a.startDate)});
   // Non-archived sessions only for trade form / filters
@@ -12550,7 +12586,7 @@ async function populateSessionSelects(restoreSessionId){
   // Dashboard session filter: show demo sessions when demo mode is ON, real sessions otherwise
   var demoOn=!!_dashDemoMode;
   var dashFilterSessions=demoOn
-    ? activeSessions.filter(function(s){return !!s.isDemo;})
+    ? activeSessions.filter(function(s){return _isDemoScope(s);})
     : filterSessions;
   var dashDefaultSession=demoOn
     ? (dashFilterSessions[0]||null)
@@ -12611,7 +12647,7 @@ async function populateSessionSelects(restoreSessionId){
   if(hF){
     var hv=hF.value;
     var histDemoSessions=!!_histDemoMode
-      ?activeSessions.filter(function(s){return !!s.isDemo;})
+      ?activeSessions.filter(function(s){return _isDemoScope(s);})
       :filterSessions;
     var histDefaultSession=!!_histDemoMode
       ?(histDemoSessions[0]||null)
@@ -12630,12 +12666,13 @@ async function populateSessionSelects(restoreSessionId){
   var mcF=document.getElementById('mc-session');
   if(mcF){
     var mcv=mcF.value;
-    var mcSessions=demoOn
-      ? activeSessions.filter(function(s){return !!s.isDemo;})
+    var mcDemo=_isDemoType('mc-sessiontype-filter');
+    var mcSessions=mcDemo
+      ? activeSessions.filter(function(s){return s.isDemo||s.type==='demo';})
       : filterSessions;
     var mcTypeVal=getSessionTypeFilterVal('mc-sessiontype-filter');
     var mcSessionsTyped=mcSessions.filter(function(s){return (!mcTypeVal||sessionTypeOf(s)===mcTypeVal)&&sessionMatchesCcy(s,'mc-sessiontype-filter');});
-    var mcDefault=demoOn?(mcSessions[0]||null):defaultFilterSession;
+    var mcDefault=mcDemo?(mcSessions[0]||null):defaultFilterSession;
     var mcDefaultTyped=(mcDefault&&mcSessionsTyped.find(function(s){return s.id===mcDefault.id;}))?mcDefault:(mcSessionsTyped[0]||null);
     mcF.innerHTML='<option value="">All sessions</option>'+mcSessionsTyped.map(function(s){return'<option value="'+s.id+'">'+escHtml(s.name)+'</option>'}).join('');
     if(mcv&&mcSessionsTyped.find(function(s){return s.id===mcv;})){mcF.value=mcv;}
@@ -15064,6 +15101,8 @@ async function clearForm(skipCancelEdit){
   document.getElementById('f-method-val').value='';
   document.getElementById('f-ltf-val').value='';
   document.getElementById('f-trail-val').value='';
+  document.getElementById('f-tpchg-val').value='';
+  document.querySelectorAll('.opt-pill[onclick*="f-tpchg-val"]').forEach(function(p){p.classList.remove('selected')});
   document.getElementById('f-error-val').value='';
   document.getElementById('tp-criteria-val').value='';
   document.getElementById('tp-slplace-val').value='';
@@ -16020,16 +16059,36 @@ function setPairCharts(on){
   var g=document.getElementById('pairs-charts');
   if(g)g.style.display=on?'grid':'none';document.querySelectorAll('#pairs-charts-ctl [data-c]').forEach(function(x){x.classList.toggle('active',x.getAttribute('data-c')===(on?'1':'0'));});
 }
+if(window.Chart)Chart.defaults.datasets.bar.maxBarThickness=56;
 function _hbar(cv,labels,data,colors,pick,keep){
   var rows=labels.map(function(l,i){return{l:l,v:data[i],c:colors[i],i:i};}).filter(function(r){return r.v>0||(keep&&r.v===null);});
   if(!keep)rows.sort(function(a,b){return b.v-a.v;});
   var c=chartColors(),head=function(x){return rows[x.index]&&rows[x.index].v===null;},tall=false;
-  if(keep){var w=cv.parentNode,h=Math.max(200,rows.length*22+30);tall=h>340;w.style.height=h+'px';w.parentNode.style.maxHeight='360px';w.parentNode.style.overflowY='auto';}
-  return safeChart(cv.getContext('2d'),{type:'bar',data:{labels:rows.map(function(r){return r.l;}),datasets:[{label:'Trades',data:rows.map(function(r){return r.v;}),backgroundColor:rows.map(function(r){return r.c;}),borderRadius:5,maxBarThickness:28}]},
+  if(keep){var w=cv.parentNode,h=Math.max(200,rows.length*26+30);tall=h>340;w.style.height=h+'px';w.parentNode.style.maxHeight='360px';w.parentNode.style.overflowY='auto';}
+  return safeChart(cv.getContext('2d'),{type:'bar',data:{labels:rows.map(function(r){return r.l;}),datasets:[{label:'Trades',data:rows.map(function(r){return r.v;}),backgroundColor:rows.map(function(r){return r.c;}),borderRadius:5,maxBarThickness:36}]},
     options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{position:tall?'top':'bottom',beginAtZero:true,grid:{display:true,color:'rgba(140,140,150,.28)'},ticks:{precision:0,maxTicksLimit:13,color:c.tick,font:{size:10}}},y:{ticks:{autoSkip:false,color:function(x){return head(x)?c.accent:c.legend;},font:function(x){return head(x)?{size:11,weight:'700'}:{size:11};}},grid:{display:false}}},
       onClick:function(e,els){if(pick&&els.length)pick(rows[els[0].index].i);},onHover:function(e,els){if(pick&&e.native)e.native.target.style.cursor=els.length?'pointer':'default';}},
     plugins:[{id:'barVals',afterDatasetsDraw:function(ch){var x=ch.ctx;x.save();x.font='600 11px "DM Sans",sans-serif';x.fillStyle='#111';x.textAlign='right';x.textBaseline='middle';
       ch.getDatasetMeta(0).data.forEach(function(b,i){x.fillStyle=String(rows[i].c).indexOf('rgba')===0?c.legend:'#111';if(b.x-b.base>18)x.fillText(rows[i].v,b.x-6,b.y);});x.restore();}}]});
+}
+function _dashTriFoot(trades,exitTypes){
+  var sg=function(v){return(v>0?'+':'')+v.toFixed(2)+'R';},tone=function(v){return v>0?'var(--green)':v<0?'var(--red)':'var(--text)';};
+  var cell=function(l,v,col){return'<div><div class="dash-foot-l">'+l+'</div><div class="dash-foot-v"'+(col?' style="color:'+col+'"':'')+'>'+v+'</div></div>';};
+  var closed=trades.filter(function(t){return t.winLoss!=null;}).sort(function(a,b){return String(a.exitTime||a.entryTime||'').localeCompare(String(b.exitTime||b.entryTime||''));});
+  var has=function(t){return t.actualRR!=null&&isFinite(t.actualRR);};
+  var rs=closed.filter(has).map(function(t){return +t.actualRR;});
+  var best=rs.length?Math.max.apply(null,rs):null,worst=rs.length?Math.min.apply(null,rs):null;
+  var w=0,l=0,mw=0,ml=0;
+  closed.forEach(function(t){w=t.winLoss===1?w+1:0;l=t.winLoss===0?l+1:0;mw=Math.max(mw,w);ml=Math.max(ml,l);});
+  var a=document.getElementById('dash-winloss-foot');
+  if(a)a.innerHTML=closed.length?cell('Best trade',best==null?'—':sg(best),best==null?'':tone(best))+cell('Worst trade',worst==null?'—':sg(worst),worst==null?'':tone(worst))+cell('Longest runs',mw+'W · '+ml+'L'):'';
+  var b=document.getElementById('dash-exit-foot');
+  var cnt=function(k){return closed.filter(function(t){return t.tpExitA===k;}).length;};
+  if(b)b.innerHTML=exitTypes.slice().sort(function(a,b){return cnt(b)-cnt(a);}).map(function(k){
+    var x=closed.filter(function(t){return t.tpExitA===k&&has(t);});if(!x.length)return'';
+    var sum=x.reduce(function(q,t){return q+(+t.actualRR);},0);
+    return cell(k+' net',sg(sum),tone(sum));
+  }).join('');
 }
 function _dashCumR(cv,sorted){
   var labels=['Start'],data=[0],cum=0,peak=0,dd=0,gw=0,gl=0,n=0;
@@ -16040,21 +16099,22 @@ function _dashCumR(cv,sorted){
   });
   var sg=function(v){return(v>=0?'+':'')+v.toFixed(2)+'R';},c=chartColors();
   var lb=document.getElementById('dash-r-label');if(lb)lb.textContent=n?'Net: '+sg(cum)+' · Peak: '+sg(peak):'';
-  var card=function(l,v,s){return'<div class="stat-card" style="padding:10px 12px"><div class="stat-label">'+l+'</div><div class="stat-value" style="font-size:18px">'+v+'</div><div class="stat-sub">'+s+'</div></div>';};
+  var tone=function(x){return x>0?' pos':x<0?' neg':'';};
+  var card=function(l,v,s,t){return'<div class="stat-card" style="padding:10px 12px"><div class="stat-label">'+l+'</div><div class="stat-value'+t+'" style="font-size:18px">'+v+'</div><div class="stat-sub">'+s+'</div></div>';};
   var st=document.getElementById('dash-r-stats');
-  if(st)st.innerHTML=card('Expectancy',n?sg(cum/n):'—','per trade, '+n+' with R')+card('Profit factor (R)',gl>0?(gw/gl).toFixed(2):(gw>0?'∞':'—'),'R won ÷ R lost')+card('Max drawdown (R)',n?'-'+dd.toFixed(2)+'R':'—','peak to trough');
+  if(st)st.innerHTML=card('Expectancy',n?sg(cum/n):'—','per trade, '+n+' with R',n?tone(cum):'')+card('Profit factor (R)',gl>0?(gw/gl).toFixed(2):(gw>0?'∞':'—'),'R won ÷ R lost',gl>0?tone(gw-gl):tone(gw))+card('Max drawdown (R)',n?'-'+dd.toFixed(2)+'R':'—','peak to trough',tone(-dd));
   return safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:[{label:'Cum. R',data:data,borderColor:c.accent,backgroundColor:c.accentBg,borderWidth:2,pointRadius:curvePointRadius(data.length),pointHoverRadius:curvePointHoverRadius(data.length),fill:true,tension:0.3}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:10,color:c.tick,font:{size:10}}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'R';}}}}}});
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:10,color:c.tick,font:{size:10}}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'R';}}}}}});
 }
 function _tjCombine(ctx,cfg){
   var sets=cfg&&cfg.data&&cfg.data.datasets,arrs=sets&&sets[0]&&sets[0]._arrs;if(!arrs)return;
   var c=chartColors(true),o=cfg.options,h=o.indexAxis==='y',v=h?'x':'y',key=v+'AxisID',sc=o.scales=o.scales||{},m=_tjMetric;
   var font={color:chartColors().tick,font:{size:10}};
-  var axis=function(suf,extra){return{axis:v,position:h?'top':'right',grid:{display:false},ticks:Object.assign({callback:function(x){return x+suf;}},font),...extra};};
+  var axis=function(suf,extra){return{axis:v,position:h?'top':'right',grid:{display:false},ticks:Object.assign({callback:function(x){return +(+x).toFixed(4)+suf;}},font),...extra};};
   var add=function(d,id){d[key]=id;sets.push(d);};
   if(m!=='pl'){
     var R=arrs.map(function(a){var x=avgRRof(a);return x==null?null:+x.toFixed(2);});
-    if(m==='r'){sets.length=0;sc[v]={beginAtZero:true,ticks:Object.assign({callback:function(x){return x+'R';}},font)};}
+    if(m==='r'){sets.length=0;sc[v]={beginAtZero:true,grid:{display:true,color:c.grid},ticks:Object.assign({callback:function(x){return +(+x).toFixed(4)+'R';}},font)};}
     else sc[v+'R']=axis('R',{beginAtZero:true});
     add({label:'Avg R',data:R,_n:arrs.map(function(a){return a.length;}),_u:'R',borderRadius:4,backgroundColor:m==='both'?c.accent:R.map(function(x){return x>=0?c.green:c.red;})},m==='both'?v+'R':v);
   }
@@ -16098,6 +16158,7 @@ function safeChart(ctx, config){
   }
   try{_tjCombine(ctx,config);}catch(e){console.warn('Combine failed',e);}
   try{_enhanceCatChart(config);}catch(e){}
+  try{if(config.options&&config.options.indexAxis==='y'){config.options.datasets=config.options.datasets||{};config.options.datasets.bar=Object.assign({maxBarThickness:36},config.options.datasets.bar);}}catch(e){}
   var chart = new Chart(ctx, config);
   _clearChartSkeleton(ctx && ctx.canvas);
   return chart;
@@ -16781,8 +16842,8 @@ function _dashRenderStreaksMini(trades){
   var maxLossStreak=lossStreaks.length?Math.max.apply(null,lossStreaks):0;
   var curLabel=curType?(curLen+' '+(curType==='W'?(curLen>1?'wins':'win'):(curLen>1?'losses':'loss'))):'—';
   curEl.innerHTML='<div class="stat-label">Current streak</div><div class="stat-value '+(curType==='W'?'pos':(curType==='L'?'neg':''))+'" style="font-size:18px">'+curLabel+'</div>';
-  bestEl.innerHTML='<div class="stat-label">Best win streak</div><div class="stat-value '+(maxWinStreak?'pos':'')+'" style="font-size:18px">'+(maxWinStreak||'—')+(maxWinStreak?' wins':'')+'</div>';
-  worstEl.innerHTML='<div class="stat-label">Worst loss streak</div><div class="stat-value '+(maxLossStreak?'neg':'')+'" style="font-size:18px">'+(maxLossStreak||'—')+(maxLossStreak?' losses':'')+'</div>';
+  bestEl.innerHTML='<div class="stat-label">Best win streak</div><div class="stat-value '+(maxWinStreak?'pos':'')+'" style="font-size:18px">'+(maxWinStreak||'—')+(maxWinStreak?(maxWinStreak>1?' wins':' win'):'')+'</div>';
+  worstEl.innerHTML='<div class="stat-label">Worst loss streak</div><div class="stat-value '+(maxLossStreak?'neg':'')+'" style="font-size:18px">'+(maxLossStreak||'—')+(maxLossStreak?(maxLossStreak>1?' losses':' loss'):'')+'</div>';
 }
 // ── Dashboard: small month calendar, green/red/yellow days only ────
 function _dashRenderMiniCal(trades){
@@ -16850,7 +16911,7 @@ async function _renderHistoryImpl(){
   var sessMap={};sessions.forEach(function(s){sessMap[s.id]=s;});
   var archivedIds=new Set(sessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
   // Demo-aware: show real or demo trades depending on _histDemoMode
-  var demoIds=new Set(sessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(sessions.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var histDemoOn=!!_histDemoMode;
   // Attach session name to each trade; exclude archived; filter to correct mode
   trades=trades.filter(function(t){
@@ -18243,7 +18304,7 @@ async function _renderDashboardImpl(){
   // Build set of archived session IDs
   var archivedIds=new Set(allSess.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
   // Build sets of demo / real session IDs for mode-aware filtering
-  var demoIds=new Set(allSess.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(allSess.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var demoOn=!!_dashDemoMode;
   var sesF=document.getElementById('dash-session-filter').value;
   var dashTypeIds=sessionIdsMatchingType(allSess,'dash-sessiontype-filter');
@@ -18293,7 +18354,7 @@ async function _renderDashboardImpl(){
   }
   // Compute baseline equity early so stat card P/L% is correct
   // Only consider sessions matching current demo mode
-  var allSessForBase=allSess.filter(function(s){return !s.archived&&(demoOn?!!s.isDemo:!s.isDemo)&&(!dashTypeIds||dashTypeIds.has(s.id));});
+  var allSessForBase=allSess.filter(function(s){return !s.archived&&(demoOn?_isDemoScope(s):!s.isDemo)&&(!dashTypeIds||dashTypeIds.has(s.id));});
   var baselineForStats;
   if(sesF){
     var thisSessB=allSessForBase.find(function(s){return s.id===sesF;});
@@ -18459,6 +18520,7 @@ async function _renderDashboardImpl(){
   if(charts.exit)charts.exit.destroy();
   var _cvExit=document.getElementById('chart-exit');
   if(_cvExit)charts.exit=_hbar(_cvExit,exitLabelsD,exitDataD,exitColorArrD);
+  _dashTriFoot(wlTrades,exitTypesD);
   var sM={};trades.forEach(function(t){var s=(tradeStrategyName(t)||'?').split('(')[0].trim();if(!sM[s])sM[s]={w:0,l:0,b:0};if(t.winLoss===1)sM[s].w++;else if(t.winLoss===0)sM[s].l++;else if(t.winLoss===0.5)sM[s].b++;});
   var sk=Object.keys(sM);
   if(charts.strat)charts.strat.destroy();
@@ -18516,6 +18578,19 @@ async function _renderDashboardImpl(){
 // ══ Shared trade-stat helpers ═══════════════════════
 // Used by all trade-analytics renderers below (quality/category/direction/time).
 // Kept in one place instead of redefined per-renderer so a fix here applies everywhere.
+// "Best" and "Weakest" cards: both ranked by one measure (avg R, or avg P/L when "Profit as" is $), among groups with 3+ trades.
+function _bestWorst(buckets){
+  var all=[].concat.apply([],buckets),useR=_tjMetric!=='pl'||isMixedCcy(all),f=useR?avgRRof:avgPLof;
+  var best=-1,worst=-1,hi=-Infinity,lo=Infinity,count=0;
+  buckets.forEach(function(b,i){var v=b.length>=3?f(b):null;if(v==null)return;count++;if(v>hi){hi=v;best=i;}if(v<lo){lo=v;worst=i;}});
+  if(best===worst||hi===lo)worst=-1;
+  return{best:best,worst:worst,why:count>1?'no difference between groups':'needs a second group with 3+ trades',
+    text:function(i){
+      var b=buckets[i],v=f(b),wr=winRate(b);
+      var val=(v>0?'+':v<0?'-':'')+(useR?Math.abs(v).toFixed(2)+'R':_viewSym+Math.abs(v).toFixed(2));
+      return val+(useR?' avg':' avg P/L')+(wr!=null?' · '+wr.toFixed(0)+'% win rate':'')+' · '+b.length+' trades';
+    }};
+}
 function winRate(arr){arr=arr.filter(function(t){return t.winLoss!=null;});return arr.length?(arr.filter(function(t){return t.winLoss===1;}).length/arr.length*100):null;}
 function avgRRof(arr){var f=arr.filter(function(t){return t.winLoss!=null&&t.actualRR!=null;});return f.length?f.reduce(function(a,t){return a+t.actualRR;},0)/f.length:null;}
 function avgPLof(arr){arr=arr.filter(function(t){return t.winLoss!=null;});return arr.length?arr.reduce(function(a,t){return a+(t.plDollar||0);},0)/arr.length:null;}
@@ -18622,7 +18697,7 @@ function _renderQualityAnalytics(trades){
   var wrColors=[1,2,3,4,5].map(function(n){return wrGradientColor(winRate(ratingBuckets[n]));});
   if(charts.ratingPerf)charts.ratingPerf.destroy();
   var _cvRP=document.getElementById('chart-rating-perf');
-  if(_cvRP)charts.ratingPerf=safeChart(_cvRP.getContext('2d'),{type:'bar',data:{labels:ratingLabels,datasets:[{label:'Win rate %',_n:[1,2,3,4,5].map(function(n){return (ratingBuckets[n]||[]).length;}),data:wrByRating,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex+1;return ctx.parsed.y+'% win rate ('+ratingBuckets[n].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11408')]});
+  if(_cvRP)charts.ratingPerf=safeChart(_cvRP.getContext('2d'),{type:'bar',data:{labels:ratingLabels,datasets:[{label:'Win rate %',_n:[1,2,3,4,5].map(function(n){return (ratingBuckets[n]||[]).length;}),data:wrByRating,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex+1;return ctx.parsed.y+'% win rate ('+ratingBuckets[n].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11408')]});
   // ── Setup rating distribution / win rate (bar) — tiers come from Setup rating
   // criteria (Checklist settings), best → worst, colored per-tier same as their
   // badges elsewhere in the app. A trade whose checklist state doesn't clear any
@@ -18649,7 +18724,7 @@ function _renderQualityAnalytics(trades){
   var srWRColors=srBuckets.map(function(arr){return wrGradientColor(winRate(arr));});
   if(charts.setupRatingPerf)charts.setupRatingPerf.destroy();
   var _cvSRP=document.getElementById('chart-setuprating-perf');
-  if(_cvSRP)charts.setupRatingPerf=safeChart(_cvSRP.getContext('2d'),{type:'bar',data:{labels:srLabels,datasets:[{label:'Win rate %',_n:srBuckets.map(function(a){return a.length;}),data:srWR,backgroundColor:srWRColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+srBuckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11435')]});
+  if(_cvSRP)charts.setupRatingPerf=safeChart(_cvSRP.getContext('2d'),{type:'bar',data:{labels:srLabels,datasets:[{label:'Win rate %',_n:srBuckets.map(function(a){return a.length;}),data:srWR,backgroundColor:srWRColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+srBuckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL11435')]});
   // ── Avg P/L by error type (bar, Clean shown first as baseline) ──
   var errPLLabels=['Clean'].concat(errKeys);
   var errPLArrs=[cleanTrades].concat(errKeys.map(function(k){return errorBuckets[k];}));
@@ -18659,7 +18734,7 @@ function _renderQualityAnalytics(trades){
   var _cvEP=document.getElementById('chart-error-pl');
   // One row per error type: give each bar ~24px so every label fits (min 160px, the original height)
   if(_cvEP&&_cvEP.parentElement)_cvEP.parentElement.style.height=Math.max(160,errPLLabels.length*24+50)+'px';
-  if(_cvEP)charts.errorPL=safeChart(_cvEP.getContext('2d'),{type:'bar',data:{labels:errPLLabels,datasets:plDs('Avg P/L',errPLData,errPLArrs,c,'avg')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10},autoSkip:false},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL11443')]});
+  if(_cvEP)charts.errorPL=safeChart(_cvEP.getContext('2d'),{type:'bar',data:{labels:errPLLabels,datasets:plDs('Avg P/L',errPLData,errPLArrs,c,'avg')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10},autoSkip:false},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL11443')]});
   // ── Error type impact table ──
   // Row order and the two right-most columns answer the questions a raw average
   // can't:
@@ -18811,7 +18886,7 @@ function _ptMiniGrid(el,prefix,defs,periodKeys,labels,ns,c){
     if(!cv)return;
     var ds=[{label:d.name,data:vals,borderColor:d.color,backgroundColor:d.color,fill:false,tension:0,pointRadius:2.5,pointHoverRadius:5,borderWidth:2,borderDash:d.dash||[]}];
     if(tl)ds.push({label:'Trend',data:tl,borderColor:c.tick,backgroundColor:c.tick,fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[5,4]});
-    var sc={x:{ticks:{color:c.tick,font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:d.wide?10:6},grid:{display:false}},y:{min:0,suggestedMax:100,ticks:{color:c.tick,font:{size:9},stepSize:50,callback:function(v){return v+'%';}},grid:{color:c.grid}}};
+    var sc={x:{ticks:{color:c.tick,font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:d.wide?10:6},grid:{display:false}},y:{min:0,suggestedMax:100,ticks:{color:c.tick,font:{size:9},stepSize:50,callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid}}};
     var lb=_ptBarDecor(labels,ns,ds,sc,c);
     var key=prefix+'Mini'+i;_miniKeys[prefix].push(key);
     charts[key]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:lb,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
@@ -18890,7 +18965,7 @@ function _renderErrorEvo(trades){
   // ── % of period's trades (top chart) ──
   if(charts.errorEvo)charts.errorEvo.destroy();
   var _cvEE=document.getElementById('chart-error-evo');
-  var dsPct=buildDatasets('pct'),scPct={x:{ticks:tick(),grid:{display:false}},y:{ticks:tick({callback:function(v){return v+'%';}}),grid:{color:c.grid},min:0,suggestedMax:100}};
+  var dsPct=buildDatasets('pct'),scPct={x:{ticks:tick(),grid:{display:false}},y:{ticks:tick({callback:function(v){return +(+v).toFixed(4)+'%';}}),grid:{color:c.grid},min:0,suggestedMax:100}};
   var lblPct=_ptBarDecor(evoLabels,evoNs,dsPct,scPct,c);
   if(_cvEE)charts.errorEvo=safeChart(_cvEE.getContext('2d'),{type:'line',data:{labels:lblPct,datasets:dsPct},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',onClick:isolateLegendClick,onHover:legendHoverCursor,onLeave:legendLeaveCursor,labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},tooltip:{callbacks:{title:evoTitle,label:function(ctx){if(ctx.dataset.type==='bar')return ctx.dataset.label+': '+ctx.parsed.y;return ctx.dataset.label+': '+ctx.parsed.y+'% of trades that '+(isMonth?'month':'year');}}}},scales:scPct}});
   // ── Raw trade count (bottom chart) ──
@@ -19053,13 +19128,53 @@ function _renderOverviewAnalytics(trades,nm){
   });
   var tEl=document.getElementById('trd-ov-monthly-table');
   if(tEl)tEl.innerHTML=_ovTable(['Month','Trades','Win rate','Avg R','Profit factor','Net P/L','Cumulative'],rows.reverse());
-  var shown=keys.slice(-24);
-  var vals=shown.map(function(k){return parseFloat(_ovStats(byM[k],nm).net.toFixed(2));});
+  // Every month in the current filter. Follows the "Profit as" (R / $ / Both) and "Win-rate line" switches.
+  var stats=keys.map(function(k){return _ovStats(byM[k],nm);});
+  var netPL=stats.map(function(m){return +m.net.toFixed(2);});
+  var netR=keys.map(function(k){
+    var a=byM[k].filter(function(t){return t.actualRR!=null&&isFinite(t.actualRR);});
+    return a.length?+a.reduce(function(s,t){return s+(+t.actualRR);},0).toFixed(2):null;
+  });
+  var showPL=_tjMetric!=='r',showR=_tjMetric!=='pl',both=showPL&&showR;
+  var font={color:c.tick,font:{size:10}};
+  function sign(v){return v==null?null:(v>=0?c.green:c.red);}
+  function axis(fmt,extra){return Object.assign({ticks:Object.assign({includeBounds:false,callback:function(v){return fmt(+(+v).toFixed(4));}},font),grid:{color:c.grid}},extra||{});}
+  function money(v){return _viewSym+v;}
+  function rUnit(v){return v+'R';}
+  var sets=[],scales={x:{ticks:font,grid:{display:false}}};
+  if(showPL){
+    sets.push({label:'Net P/L',data:netPL,backgroundColor:netPL.map(sign),borderRadius:4,yAxisID:'y'});
+    scales.y=axis(money,{beginAtZero:true});
+  }
+  if(showR){
+    sets.push({label:'Net R',data:netR,backgroundColor:both?c.accent:netR.map(sign),borderRadius:4,yAxisID:both?'yR':'y'});
+    if(both)scales.yR=axis(rUnit,{position:'right',beginAtZero:true,grid:{display:false}});
+    else scales.y=axis(rUnit,{beginAtZero:true});
+  }
+  if(both&&keys.length){
+    // Put $0 and 0R on the same line so the two sets of bars compare fairly
+    var rng=[netPL,netR].map(function(d){var v=d.filter(function(x){return x!=null;});return{lo:Math.min.apply(null,v.concat(0)),hi:Math.max.apply(null,v.concat(0))};});
+    var f=Math.min(0.9,Math.max.apply(null,rng.map(function(r){return r.hi>r.lo?-r.lo/(r.hi-r.lo):0;})));
+    if(f>0)[scales.y,scales.yR].forEach(function(ax,i){
+      var hi=Math.max(rng[i].hi,-rng[i].lo*(1-f)/f)*1.05||1;
+      ax.max=hi;ax.min=-hi*f/(1-f);
+    });
+  }
+  if(_tjLine){
+    sets.push({type:'line',label:'Win rate %',data:stats.map(function(m){return m.wr==null?null:+m.wr.toFixed(1);}),borderColor:c.amber,backgroundColor:c.amber,borderWidth:2,pointRadius:3,clip:false,spanGaps:true,order:-1,yAxisID:'yW'});
+    scales.yW=axis(function(v){return v+'%';},{position:'right',min:0,max:100,display:!both,grid:{display:false}});
+  }
+  var ttl=document.getElementById('trd-ov-monthly-title');
+  if(ttl)ttl.textContent=(both?'Net P/L and net R':showR?'Net R':'Net P/L')+' by entry month'+
+    (keys.length?' ('+ml(keys[0])+(keys.length>1?' – '+ml(keys[keys.length-1]):'')+(showPL?', P/L after estimated fees':'')+')':'');
   if(charts.ovMonthly)charts.ovMonthly.destroy();
   var cv=document.getElementById('chart-ov-monthly');
-  if(cv)charts.ovMonthly=safeChart(cv.getContext('2d'),{type:'bar',data:{labels:shown.map(ml),datasets:[{label:'Net P/L',data:vals,backgroundColor:vals.map(function(v){return v>=0?c.green:c.red;}),borderRadius:4}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(x){return _ovMoney(x.parsed.y,true)+' · '+byM[shown[x.dataIndex]].length+' trades';}}}},
-      scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}}});
+  if(cv)charts.ovMonthly=safeChart(cv.getContext('2d'),{type:'bar',data:{labels:keys.map(ml),datasets:sets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:both||_tjLine,labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{
+        label:function(x){var v=x.parsed.y,l=x.dataset.label;return l+': '+(l==='Net P/L'?_ovMoney(v,true):l==='Net R'?(v>0?'+':'')+v+'R':v+'%');},
+        footer:function(items){var m=stats[items[0].dataIndex];return m.n+' trades'+(m.rr!=null?' · avg '+m.rr.toFixed(2)+'R':'');}}}},
+      scales:scales}});
   // ── Strengths & leaks across every dimension ──
   var b={},dow=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   function add(dim,label,t){if(!label)return;var k=dim+'||'+label;(b[k]=b[k]||{dim:dim,label:label,arr:[]}).arr.push(t);}
@@ -19271,7 +19386,7 @@ function _ptDrawLine(chartKey,canvasId,labels,datasets,ns,unitWord){
   var c=chartColors(true);
   cv.style.display='';
   var ds=datasets.map(function(d){return d;});
-  var scales={x:{ticks:{color:c.tick,font:{size:10},maxRotation:0,autoSkip:true},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},min:0,suggestedMax:100}};
+  var scales={x:{ticks:{color:c.tick,font:{size:10},maxRotation:0,autoSkip:true},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},min:0,suggestedMax:100}};
   var lbls=_ptBarDecor(labels,ns,ds,scales,c);
   charts[chartKey]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:lbls,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:ds.length>1,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},
@@ -19343,7 +19458,7 @@ function _discChart(key,canvasId,labels,datasets,yMin,tip,c){
   charts[key]=safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:true,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}},
       tooltip:{callbacks:{title:function(items){return tip?tip(items[0].dataIndex):items[0].label;},label:function(ctx){var v=ctx.parsed.y;return v==null?null:ctx.dataset.label+': '+v.toFixed(1)+'%';}}}},
-    scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:8},grid:{display:false}},y:{min:yMin,max:100,ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid}}}}});
+    scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:8},grid:{display:false}},y:{min:yMin,max:100,ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid}}}}});
 }
 function _discYMin(vals){var lo=Math.min.apply(null,vals.filter(function(v){return v!=null;}));if(!isFinite(lo))return 0;return Math.max(0,Math.floor((lo-10)/10)*10);}
 function _discShow(cardId,hasData,msg){
@@ -19522,7 +19637,7 @@ async function _renderTradeAnalyticsImpl(){
   var allTrades=await dbGetAllCached('trades');
   var allSess=await dbGetAllCached('sessions');
   var archivedIds=new Set(allSess.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demoIds=new Set(allSess.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(allSess.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var demoOn=!!_dashDemoMode;
   var sesF=(document.getElementById('trd-session-filter')||{}).value||'';
   var trdTypeIds=sessionIdsMatchingType(allSess,'trd-sessiontype-filter');
@@ -19942,7 +20057,7 @@ async function _renderEdgeAnalyzerImpl(){
   var allTrades=await dbGetAllCached('trades');
   var allSess=await dbGetAllCached('sessions');
   var archivedIds=new Set(allSess.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demoIds=new Set(allSess.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(allSess.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var demoOn=!!_dashDemoMode;
   var sesF=(document.getElementById('edg-session-filter')||{}).value||'';
   var edgTypeIds=sessionIdsMatchingType(allSess,'edg-sessiontype-filter');
@@ -20053,7 +20168,7 @@ function _renderEdgeEquityCurve(stats){
   var labels=data.map(function(_,i){return'#'+(i+1);});
   if(charts.edgeEquity)charts.edgeEquity.destroy();
   var cv=document.getElementById('chart-edge-equity');
-  if(cv)charts.edgeEquity=safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:[{label:'Cumulative R',data:data,borderColor:(cum>=0?c.green:c.red),backgroundColor:(cum>=0?c.greenBg:c.redBg),fill:true,tension:.15,pointRadius:0,pointHoverRadius:4,borderWidth:1.75}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return(ctx.parsed.y>=0?'+':'')+ctx.parsed.y+'R cumulative';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:12},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'R';}},grid:{color:c.grid}}}}});
+  if(cv)charts.edgeEquity=safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:[{label:'Cumulative R',data:data,borderColor:(cum>=0?c.green:c.red),backgroundColor:(cum>=0?c.greenBg:c.redBg),fill:true,tension:.15,pointRadius:0,pointHoverRadius:4,borderWidth:1.75}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return(ctx.parsed.y>=0?'+':'')+ctx.parsed.y+'R cumulative';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:12},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'R';}},grid:{color:c.grid}}}}});
 }
 function _renderEdgeRollingExpectancy(stats){
   var c=chartColors();
@@ -20074,7 +20189,7 @@ function _renderEdgeRollingExpectancy(stats){
   if(cv)charts.edgeRolling=safeChart(cv.getContext('2d'),{type:'line',data:{labels:labels,datasets:[
     {label:'Rolling 20-trade avg R',data:data,borderColor:c.accent,backgroundColor:c.accentBg,fill:false,tension:.2,pointRadius:0,pointHoverRadius:4,borderWidth:1.75,spanGaps:false},
     {label:'Zero',data:labels.map(function(){return 0;}),borderColor:c.tick,borderDash:[5,3],borderWidth:1,pointRadius:0,fill:false}
-  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:rs.length>=win,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}}},scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:12},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'R';}},grid:{color:c.grid}}}}});
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:rs.length>=win,position:'bottom',labels:{color:c.tick,font:{size:10},boxWidth:10,padding:8}}},scales:{x:{ticks:{color:c.tick,font:{size:9},maxTicksLimit:12},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'R';}},grid:{color:c.grid}}}}});
   if(rs.length<win){
     var wrap=cv&&cv.parentElement;
     if(wrap&&!wrap.querySelector('.edge-rolling-note')){
@@ -20131,8 +20246,8 @@ function _renderCategoryAnalytics(trades,field,emptyLabel,statsElId,wrChartId,pl
       '<div class="stat-card"><div class="stat-label">'+label+' categories</div><div class="stat-value">'+keys.length+'</div><div class="stat-sub">'+trades.length+' trades in current filter</div></div>'+
       '<div class="stat-card"><div class="stat-label">Most traded</div><div class="stat-value" style="font-size:15px">'+(byVolume?escHtml(byVolume):'—')+'</div><div class="stat-sub">'+(byVolume?buckets[byVolume].length+' trades':'no trades')+'</div></div>'+
       '<div class="stat-card '+(bestWRKey?'green':'')+'"><div class="stat-label">Best win rate</div><div class="stat-value" style="font-size:15px">'+(bestWRKey?escHtml(bestWRKey):'—')+'</div><div class="stat-sub">'+(bestWRKey?bestWR.toFixed(0)+'% · '+buckets[bestWRKey].length+' trade'+(buckets[bestWRKey].length===1?'':'s'):'no trades')+'</div></div>'+
-      '<div class="stat-card '+(bestKey?'green':'')+'"><div class="stat-label">Best avg P/L</div><div class="stat-value" style="font-size:15px">'+(bestKey?escHtml(bestKey):'—')+'</div><div class="stat-sub">'+(bestKey?_viewSym+bestPL.toFixed(0)+' avg · '+buckets[bestKey].length+' trades':'need 3+ trades in a category')+'</div></div>'+
-      '<div class="stat-card '+(worstKey?'red':'')+'"><div class="stat-label">Weakest avg P/L</div><div class="stat-value" style="font-size:15px">'+(worstKey?escHtml(worstKey):'—')+'</div><div class="stat-sub">'+(worstKey?_viewSym+worstPL.toFixed(0)+' avg · '+buckets[worstKey].length+' trades':'need 3+ trades in a category')+'</div></div>';
+      '<div class="stat-card '+(bestKey?'green':'')+'"><div class="stat-label">Best avg P/L</div><div class="stat-value" style="font-size:15px">'+(bestKey?escHtml(bestKey):'—')+'</div><div class="stat-sub">'+(bestKey?_viewSym+bestPL.toFixed(2)+' avg · '+buckets[bestKey].length+' trades':'need 3+ trades in a category')+'</div></div>'+
+      '<div class="stat-card '+(worstKey?'red':'')+'"><div class="stat-label">Weakest avg P/L</div><div class="stat-value" style="font-size:15px">'+(worstKey?escHtml(worstKey):'—')+'</div><div class="stat-sub">'+(worstKey?_viewSym+worstPL.toFixed(2)+' avg · '+buckets[worstKey].length+' trades':'need 3+ trades in a category')+'</div></div>';
   }
   // ── Win rate by category (bar) — horizontal layout (matches Pairs charts) when requested ──
   var wrData=keys.map(function(k){var wr=winRate(buckets[k]);return wr!=null?parseFloat(wr.toFixed(1)):0;});
@@ -20140,12 +20255,12 @@ function _renderCategoryAnalytics(trades,field,emptyLabel,statsElId,wrChartId,pl
   var catLabels=horizontal?keys:keys.map(function(k){return k.length>14?k.slice(0,14)+'…':k;});
   if(charts[wrChartKey])charts[wrChartKey].destroy();
   var _cvWR=document.getElementById(wrChartId);
-  if(_cvWR)charts[wrChartKey]=safeChart(_cvWR.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:horizontal?{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}}:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12201')]});
+  if(_cvWR)charts[wrChartKey]=safeChart(_cvWR.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:horizontal?{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}}:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12201')]});
   // ── Avg P/L by category (bar) ──
   var plData=keys.map(function(k){var v=avgPLof(buckets[k]);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts[plChartKey])charts[plChartKey].destroy();
   var _cvPL=document.getElementById(plChartId);
-  if(_cvPL)charts[plChartKey]=safeChart(_cvPL.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:plDs('Avg P/L',plData,keys.map(function(k){return buckets[k];}),c,'avg')},options:horizontal?{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}}:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12206')]});
+  if(_cvPL)charts[plChartKey]=safeChart(_cvPL.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:plDs('Avg P/L',plData,keys.map(function(k){return buckets[k];}),c,'avg')},options:horizontal?{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}}:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12206')]});
   // ── Breakdown table ──
   var tblHtml=keys.map(function(k){
     var arr=buckets[k],wr=winRate(arr),rr=avgRRof(arr),tp=totalPLof(arr);
@@ -20215,12 +20330,12 @@ function _renderPairAnalytics(trades){
   var wrColors=keys.map(function(k){var wr=winRate(buckets[k].trades);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.pairsWR)charts.pairsWR.destroy();
   var _cvPW=document.getElementById('chart-pairs-wr');
-  if(_cvPW)charts.pairsWR=safeChart(_cvPW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].trades.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].trades.length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVLpairsWR')]});
+  if(_cvPW)charts.pairsWR=safeChart(_cvPW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].trades.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[keys[ctx.dataIndex]].trades.length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVLpairsWR')]});
   // ── Total P/L by pair (bar) ──
   var plData=keys.map(function(k){return parseFloat(totalPLof(buckets[k].trades).toFixed(2));});
   if(charts.pairsPL)charts.pairsPL.destroy();
   var _cvPP=document.getElementById('chart-pairs-pl');
-  if(_cvPP)charts.pairsPL=safeChart(_cvPP.getContext('2d'),{type:'bar',data:{labels:keys,datasets:plDs('Total P/L',plData,keys.map(function(k){return buckets[k].trades;}),c,'total')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVLpairsPL')]});
+  if(_cvPP)charts.pairsPL=safeChart(_cvPP.getContext('2d'),{type:'bar',data:{labels:keys,datasets:plDs('Total P/L',plData,keys.map(function(k){return buckets[k].trades;}),c,'total')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVLpairsPL')]});
   // ── Exit criteria by pair (one proportional-width bar per pair, plain
   // HTML/CSS — see .pev-* rules for why this replaced a Chart.js grouped bar
   // chart). Segment widths are percentages of that pair's OWN trade count,
@@ -20339,8 +20454,8 @@ function _renderVolumeAnalytics(trades){
   var counts=keys.map(function(k){return buckets[k].length;});
   if(charts.volume)charts.volume.destroy();
   var _cvV=document.getElementById('chart-volume');
-  if(_cvV)_cvV.parentNode.style.height=(isWeek?Math.max(200,keys.length*20+40):200)+'px'; // room for every week
-  if(_cvV)charts.volume=safeChart(_cvV.getContext('2d'),{type:'bar',data:{labels:labels,datasets:[{label:'Trades',data:counts,backgroundColor:c.accent,borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+' trade'+(ctx.parsed.x===1?'':'s');}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},stepSize:1,precision:0},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12275')]});
+  if(_cvV)_cvV.parentNode.style.height=Math.max(100,keys.length*(isWeek?20:28)+40)+'px'; // height follows the number of periods
+  if(_cvV)charts.volume=safeChart(_cvV.getContext('2d'),{type:'bar',data:{labels:labels,datasets:[{label:'Trades',data:counts,backgroundColor:c.accent,borderRadius:4,maxBarThickness:18}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+' trade'+(ctx.parsed.x===1?'':'s');}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},stepSize:1,precision:0},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12275')]});
 }
 // ── Exit & outcome breakdown (win / loss / breakeven, TP / SL / TSL / partial / manual) ──
 function _renderOutcomeAnalytics(trades){
@@ -20426,7 +20541,7 @@ function _renderRMultipleAnalytics(trades){
   var payoffData=[avgWinR!=null?parseFloat(avgWinR.toFixed(2)):0,avgLossR!=null?parseFloat(avgLossR.toFixed(2)):0];
   if(charts.rmultiPayoff)charts.rmultiPayoff.destroy();
   var _cvRP=document.getElementById('chart-rmulti-payoff');
-  if(_cvRP)charts.rmultiPayoff=safeChart(_cvRP.getContext('2d'),{type:'bar',data:{labels:['Avg win R','Avg loss R'],datasets:[{label:'R',data:payoffData,backgroundColor:[c.green,c.red],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'R';}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12361')]});
+  if(_cvRP)charts.rmultiPayoff=safeChart(_cvRP.getContext('2d'),{type:'bar',data:{labels:['Avg win R','Avg loss R'],datasets:[{label:'R',data:payoffData,backgroundColor:[c.green,c.red],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'R';}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12361')]});
 }
 // ── Target vs Actual R (trade management efficiency) ──────────
 // Compares each winning trade's actualRR against the targetRR it was planned
@@ -20469,7 +20584,7 @@ function _renderTargetEfficiencyAnalytics(trades){
   });
   if(charts.targetEffR)charts.targetEffR.destroy();
   var _cvTR=document.getElementById('chart-targeteff-r');
-  if(_cvTR)charts.targetEffR=safeChart(_cvTR.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:[{label:'Avg R',data:rData,backgroundColor:catColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'R';}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12403')]});
+  if(_cvTR)charts.targetEffR=safeChart(_cvTR.getContext('2d'),{type:'bar',data:{labels:catLabels,datasets:[{label:'Avg R',data:rData,backgroundColor:catColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'R';}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12403')]});
 }
 // ── Risk-size bucket breakdown (uses riskpct) ──────────
 // Buckets trades by the % of account risked, to reveal whether oversized
@@ -20488,26 +20603,23 @@ function _renderRiskSizeAnalytics(trades){
     buckets[bucketIndex(parseFloat(t.riskpct))].push(t);
   });
   var riskedCount=buckets.reduce(function(a,b){return a+b.length;},0);
-  var bestIdx=-1,bestWR=-1;
-  buckets.forEach(function(b,i){var wr=winRate(b);if(b.length>=3&&wr!=null&&wr>bestWR){bestWR=wr;bestIdx=i;}});
-  var worstIdx=-1,worstPL=Infinity;
-  buckets.forEach(function(b,i){var pl=avgPLof(b);if(b.length>=3&&pl!=null&&pl<worstPL){worstPL=pl;worstIdx=i;}});
+  var rank=_bestWorst(buckets),bestIdx=rank.best,worstIdx=rank.worst;
   var statsEl=document.getElementById('dash-risk-stats');
   if(statsEl){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">Trades with risk % logged</div><div class="stat-value">'+riskedCount+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
-      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best risk-size bucket</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?riskLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?bestWR.toFixed(0)+'% win rate · '+buckets[bestIdx].length+' trades':'need 3+ trades in a bucket')+'</div></div>'+
-      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest risk-size bucket</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?riskLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?_viewSym+worstPL.toFixed(0)+' avg P/L · '+buckets[worstIdx].length+' trades':'need 3+ trades in a bucket')+'</div></div>';
+      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best risk-size bucket</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?riskLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?rank.text(bestIdx):'need 3+ trades in a bucket')+'</div></div>'+
+      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest risk-size bucket</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?riskLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?rank.text(worstIdx):bestIdx>=0?rank.why:'need 3+ trades in a bucket')+'</div></div>';
   }
   var wrData=buckets.map(function(b){var wr=winRate(b);return wr!=null?parseFloat(wr.toFixed(1)):0;});
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.riskWR)charts.riskWR.destroy();
   var _cvRW=document.getElementById('chart-risk-wr');
-  if(_cvRW)charts.riskWR=safeChart(_cvRW.getContext('2d'),{type:'bar',data:{labels:riskLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12437')]});
+  if(_cvRW)charts.riskWR=safeChart(_cvRW.getContext('2d'),{type:'bar',data:{labels:riskLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12437')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.riskPL)charts.riskPL.destroy();
   var _cvRPl=document.getElementById('chart-risk-pl');
-  if(_cvRPl)charts.riskPL=safeChart(_cvRPl.getContext('2d'),{type:'bar',data:{labels:riskLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12441')]});
+  if(_cvRPl)charts.riskPL=safeChart(_cvRPl.getContext('2d'),{type:'bar',data:{labels:riskLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12441')]});
 }
 // ── Win/loss streak analysis ──────────────────────────
 // Walks the filtered trades in chronological order (same ordering as the
@@ -20584,7 +20696,7 @@ function _renderDrawdownAnalytics(trades,allSess,feeOf){
   var demoOn=!!_dashDemoMode;
   var sesF=(document.getElementById('dash-session-filter')||{}).value||'';
   var ddTypeIds=sessionIdsMatchingType(allSess,'dash-sessiontype-filter');
-  var allSessForBase=allSess.filter(function(s){return !s.archived&&(demoOn?!!s.isDemo:!s.isDemo)&&(!ddTypeIds||ddTypeIds.has(s.id));});
+  var allSessForBase=allSess.filter(function(s){return !s.archived&&(demoOn?_isDemoScope(s):!s.isDemo)&&(!ddTypeIds||ddTypeIds.has(s.id));});
   var baselineEquity;
   if(sesF){
     var thisSessB=allSessForBase.find(function(s){return s.id===sesF;});
@@ -20619,7 +20731,7 @@ function _renderDrawdownAnalytics(trades,allSess,feeOf){
     var _cvM=document.getElementById('chart-drawdown');
     if(_cvM){
       var _mk=function(lab,data,col){return{label:lab,data:data,borderColor:col,backgroundColor:'transparent',borderWidth:2,pointRadius:curvePointRadius(data.length),pointHoverRadius:curvePointHoverRadius(data.length),fill:false,tension:0.25};};
-      charts.drawdown=safeChart(_cvM.getContext('2d'),{type:'line',data:{labels:_lab,datasets:[_mk('USD drawdown %',_dd.USD.data,c.accent),_mk('CAD drawdown %',_dd.CAD.data,c.amber)]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:10}}}},scales:{x:{ticks:{maxTicksLimit:8,color:c.tick,font:{size:10}},grid:{color:c.grid}},y:{max:0,ticks:{callback:function(v){return v.toFixed(0)+'%';},color:c.tick,font:{size:10}},grid:{color:c.grid}}}}});
+      charts.drawdown=safeChart(_cvM.getContext('2d'),{type:'line',data:{labels:_lab,datasets:[_mk('USD drawdown %',_dd.USD.data,c.accent),_mk('CAD drawdown %',_dd.CAD.data,c.amber)]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:10}}}},scales:{x:{ticks:{maxTicksLimit:8,color:c.tick,font:{size:10}},grid:{color:c.grid}},y:{max:0,ticks:{callback:function(v){return +v.toFixed(2)+'%';},color:c.tick,font:{size:10}},grid:{color:c.grid}}}}});
     }
     return;
   }
@@ -20647,7 +20759,7 @@ function _renderDrawdownAnalytics(trades,allSess,feeOf){
   }
   if(charts.drawdown)charts.drawdown.destroy();
   var _cvDD=document.getElementById('chart-drawdown');
-  if(_cvDD)charts.drawdown=safeChart(_cvDD.getContext('2d'),{type:'line',data:{labels:ddLabels,datasets:[{label:'Drawdown %',data:ddData,borderColor:c.red,backgroundColor:c.redBg,borderWidth:2,pointRadius:curvePointRadius(ddData.length),pointHoverRadius:curvePointHoverRadius(ddData.length),fill:true,tension:0.25}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,color:c.tick,font:{size:10}},grid:{color:c.grid}},y:{max:0,ticks:{callback:function(v){return v.toFixed(0)+'%';},color:c.tick,font:{size:10}},grid:{color:c.grid}}}}});
+  if(_cvDD)charts.drawdown=safeChart(_cvDD.getContext('2d'),{type:'line',data:{labels:ddLabels,datasets:[{label:'Drawdown %',data:ddData,borderColor:c.red,backgroundColor:c.redBg,borderWidth:2,pointRadius:curvePointRadius(ddData.length),pointHoverRadius:curvePointHoverRadius(ddData.length),fill:true,tension:0.25}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,color:c.tick,font:{size:10}},grid:{color:c.grid}},y:{max:0,ticks:{callback:function(v){return +v.toFixed(2)+'%';},color:c.tick,font:{size:10}},grid:{color:c.grid}}}}});
 }
 // ── Checklist adherence vs. performance ──────────────────
 // Buckets trades by what % of their pre-trade checklist was actually checked
@@ -20671,27 +20783,24 @@ function _renderChecklistAnalytics(trades){
   });
   var clCount=buckets.reduce(function(a,b){return a+b.length;},0);
   var avgAdherence=scores.length?scores.reduce(function(a,v){return a+v;},0)/scores.length:null;
-  var bestIdx=-1,bestWR=-1;
-  buckets.forEach(function(b,i){var wr=winRate(b);if(b.length>=3&&wr!=null&&wr>bestWR){bestWR=wr;bestIdx=i;}});
-  var worstIdx=-1,worstPL=Infinity;
-  buckets.forEach(function(b,i){var pl=avgPLof(b);if(b.length>=3&&pl!=null&&pl<worstPL){worstPL=pl;worstIdx=i;}});
+  var rank=_bestWorst(buckets),bestIdx=rank.best,worstIdx=rank.worst;
   var statsEl=document.getElementById('dash-checklist-stats');
   if(statsEl){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">Trades with checklist</div><div class="stat-value">'+clCount+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
       '<div class="stat-card purple"><div class="stat-label">Avg adherence</div><div class="stat-value" style="font-size:20px">'+(avgAdherence!=null?avgAdherence.toFixed(0)+'%':'—')+'</div><div class="stat-sub">'+(clCount?'across '+clCount+' checklisted trades':'no checklists logged')+'</div></div>'+
-      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best adherence bucket</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?clLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?bestWR.toFixed(0)+'% win rate · '+buckets[bestIdx].length+' trades':'need 3+ trades in a bucket')+'</div></div>'+
-      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest adherence bucket</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?clLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?_viewSym+worstPL.toFixed(0)+' avg P/L · '+buckets[worstIdx].length+' trades':'need 3+ trades in a bucket')+'</div></div>';
+      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best adherence bucket</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?clLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?rank.text(bestIdx):'need 3+ trades in a bucket')+'</div></div>'+
+      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest adherence bucket</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?clLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?rank.text(worstIdx):bestIdx>=0?rank.why:'need 3+ trades in a bucket')+'</div></div>';
   }
   var wrData=buckets.map(function(b){var wr=winRate(b);return wr!=null?parseFloat(wr.toFixed(1)):0;});
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.checklistWR)charts.checklistWR.destroy();
   var _cvCW=document.getElementById('chart-checklist-wr');
-  if(_cvCW)charts.checklistWR=safeChart(_cvCW.getContext('2d'),{type:'bar',data:{labels:clLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12590')]});
+  if(_cvCW)charts.checklistWR=safeChart(_cvCW.getContext('2d'),{type:'bar',data:{labels:clLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12590')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.checklistPL)charts.checklistPL.destroy();
   var _cvCP=document.getElementById('chart-checklist-pl');
-  if(_cvCP)charts.checklistPL=safeChart(_cvCP.getContext('2d'),{type:'bar',data:{labels:clLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12594')]});
+  if(_cvCP)charts.checklistPL=safeChart(_cvCP.getContext('2d'),{type:'bar',data:{labels:clLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12594')]});
 }
 // ══ Checklist Item Breakdown by Setup Rating ═══════════════════════
 // _renderChecklistAnalytics (above) only looks at overall adherence % — this drills into
@@ -20831,7 +20940,7 @@ function renderChecklistItemBreakdown(){
   var perItemH=Math.max(22,maxLines*13+6);
   if(wrapEl)wrapEl.style.height=Math.max(220,chartItems.length*perItemH+50)+'px';
   var _cvIB=document.getElementById('chart-itembd-miss');
-  if(_cvIB)charts.itembdMiss=safeChart(_cvIB.getContext('2d'),{type:'bar',data:{labels:chartLabels,datasets:[{label:'Miss rate %',data:chartData,backgroundColor:chartBg,borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var s=chartItems[ctx.dataIndex];return s.missed+' of '+s.total+' trades missed this ('+ctx.parsed.x+'%)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10},autoSkip:false},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12733')]});
+  if(_cvIB)charts.itembdMiss=safeChart(_cvIB.getContext('2d'),{type:'bar',data:{labels:chartLabels,datasets:[{label:'Miss rate %',data:chartData,backgroundColor:chartBg,borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var s=chartItems[ctx.dataIndex];return s.missed+' of '+s.total+' trades missed this ('+ctx.parsed.x+'%)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10},autoSkip:false},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL12733')]});
   // ── Chart: horizontal bar of weight per item, heaviest first — companion to the miss-rate
   // chart above, but answers "which items carry the most of the score" rather than "which get
   // skipped most". Deliberately NOT scoped to the rating-bucket dropdown: weight is a fixed
@@ -20881,8 +20990,8 @@ function renderChecklistItemBreakdown(){
       '<td class="mono">'+(wrC!=null?wrC.toFixed(0)+'%':'—')+'</td>'+
       '<td class="mono">'+(wrM!=null?wrM.toFixed(0)+'%':'—')+'</td>'+
       '<td class="mono" style="color:'+(delta!=null?(delta>0?'var(--green)':(delta<0?'var(--red)':'var(--text2)')):'var(--text3)')+'">'+(delta!=null?(delta>0?'+':'')+delta.toFixed(0)+'pp':'—')+'</td>'+
-      '<td class="mono" style="color:'+(plC!=null?(plC>=0?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(plC!=null?((plC>=0?'+':'-')+_viewSym)+Math.abs(plC).toFixed(0):'—')+'</td>'+
-      '<td class="mono" style="color:'+(plM!=null?(plM>=0?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(plM!=null?((plM>=0?'+':'-')+_viewSym)+Math.abs(plM).toFixed(0):'—')+'</td>'+
+      '<td class="mono" style="color:'+(plC!=null?(plC>=0?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(plC!=null?((plC>=0?'+':'-')+_viewSym)+Math.abs(plC).toFixed(2):'—')+'</td>'+
+      '<td class="mono" style="color:'+(plM!=null?(plM>=0?'var(--green)':'var(--red)'):'var(--text3)')+'">'+(plM!=null?((plM>=0?'+':'-')+_viewSym)+Math.abs(plM).toFixed(2):'—')+'</td>'+
       '</tr>';
   }).join('');
   var tblEl=document.getElementById('dash-itembd-table');
@@ -20954,11 +21063,11 @@ function _renderDirectionAnalytics(trades){
   }
   if(charts.dirWR)charts.dirWR.destroy();
   var _cvDW=document.getElementById('chart-direction-wr');
-  if(_cvDW)charts.dirWR=safeChart(_cvDW.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:[{label:'Win rate %',_n:[longs.length,shorts.length],data:[lWR!=null?parseFloat(lWR.toFixed(1)):0,sWR!=null?parseFloat(sWR.toFixed(1)):0],backgroundColor:[c.green,c.red],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex===0?longs.length:shorts.length;return ctx.parsed.y+'% win rate ('+n+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12855')]});
+  if(_cvDW)charts.dirWR=safeChart(_cvDW.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:[{label:'Win rate %',_n:[longs.length,shorts.length],data:[lWR!=null?parseFloat(lWR.toFixed(1)):0,sWR!=null?parseFloat(sWR.toFixed(1)):0],backgroundColor:[c.green,c.red],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var n=ctx.dataIndex===0?longs.length:shorts.length;return ctx.parsed.y+'% win rate ('+n+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12855')]});
   if(charts.dirPL)charts.dirPL.destroy();
   var _cvDP=document.getElementById('chart-direction-pl');
   var dPLData=[lPL!=null?parseFloat(lPL.toFixed(2)):0,sPL!=null?parseFloat(sPL.toFixed(2)):0];
-  if(_cvDP)charts.dirPL=safeChart(_cvDP.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:plDs('Avg P/L',dPLData,[longs,shorts],c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12859')]});
+  if(_cvDP)charts.dirPL=safeChart(_cvDP.getContext('2d'),{type:'bar',data:{labels:['Long','Short'],datasets:plDs('Avg P/L',dPLData,[longs,shorts],c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:11}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12859')]});
 }
 // ── Entry-time-of-day breakdown (4-hour local-time blocks) ──────────
 // ══ Entry activity heatmap (Trade Analytics → Timing tab) ═══════════════════
@@ -21043,7 +21152,7 @@ function _vizHeatCharts(all,host,lEl){
     var max=1,pv=[];
     bs.forEach(function(b){var n0=b.arr.length;max=Math.max(max,n0);pv.push(M==='count'?(n0||null):sv(b.arr));});
     var SC=_vizScaleOf(M,pv);
-    var h='<div class="viz-cp'+(xc||'')+'"><div class="viz-cpt">'+title+'<span>'+sub+'</span></div><div class="viz-cbars">';
+    var h='<div class="viz-cp'+(xc||'')+(bs.length>7?' viz-wide':'')+'"><div class="viz-cpt">'+title+'<span>'+sub+'</span></div><div class="viz-cbars">';
     bs.forEach(function(b){
       var n=b.arr.length,v=val(b.arr),cn=b.arr.filter(isClosed).length,col,op=1;
       if(M==='count'){var pc=n?_vizPaint('count',n,SC,G,R,A):null;col=pc?pc.c:A;op=pc?.3+.7*pc.t:1;}
@@ -21055,7 +21164,7 @@ function _vizHeatCharts(all,host,lEl){
     });
     return h+'</div></div>';
   }
-  var out=panel('By time of day',tod)+panel('By weekday',dw)+panel('By month (trend)',mo)+panel('By chart timeframe',tf)+panel('By market session',ss,' viz-cps');
+  var out=panel('By time of day',tod)+panel('By weekday',dw)+panel('By chart timeframe',tf)+panel('By month (trend)',mo)+panel('By market session',ss,' viz-cps');
   host.innerHTML=out?'<div class="viz-cgrid">'+out+'</div>':'<div class="empty-state"><p>Not enough data to chart yet</p></div>';
   lEl.innerHTML=M==='count'?'Tallest, brightest bar in each chart = where you take the most entries':'Green = better, red = worse (brighter = stronger vs your own range) \u00b7 slightly dimmer = fewer than 3 closed trades \u00b7 hover a bar for details';
 }
@@ -21235,26 +21344,23 @@ function _renderTimeAnalytics(trades){
     buckets[Math.floor(hour/4)].push(t);
   });
   var timedCount=buckets.reduce(function(a,b){return a+b.length;},0);
-  var bestIdx=-1,bestWR=-1;
-  buckets.forEach(function(b,i){var wr=winRate(b);if(b.length>=3&&wr!=null&&wr>bestWR){bestWR=wr;bestIdx=i;}});
-  var worstIdx=-1,worstPL=Infinity;
-  buckets.forEach(function(b,i){var pl=avgPLof(b);if(b.length>=3&&pl!=null&&pl<worstPL){worstPL=pl;worstIdx=i;}});
+  var rank=_bestWorst(buckets),bestIdx=rank.best,worstIdx=rank.worst;
   var statsEl=document.getElementById('dash-time-stats');
   if(statsEl){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">Trades with entry time</div><div class="stat-value">'+timedCount+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
-      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best time block</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?blockLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?bestWR.toFixed(0)+'% win rate · '+buckets[bestIdx].length+' trades':'need 3+ timed trades in a block')+'</div></div>'+
-      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest time block</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?blockLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?_viewSym+worstPL.toFixed(0)+' avg P/L · '+buckets[worstIdx].length+' trades':'need 3+ timed trades in a block')+'</div></div>';
+      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best time block</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?blockLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?rank.text(bestIdx):'need 3+ timed trades in a block')+'</div></div>'+
+      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest time block</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?blockLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?rank.text(worstIdx):bestIdx>=0?rank.why:'need 3+ timed trades in a block')+'</div></div>';
   }
   var wrData=buckets.map(function(b){var wr=winRate(b);return wr!=null?parseFloat(wr.toFixed(1)):0;});
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.timeWR)charts.timeWR.destroy();
   var _cvTW=document.getElementById('chart-time-wr');
-  if(_cvTW)charts.timeWR=safeChart(_cvTW.getContext('2d'),{type:'bar',data:{labels:blockLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12889')]});
+  if(_cvTW)charts.timeWR=safeChart(_cvTW.getContext('2d'),{type:'bar',data:{labels:blockLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12889')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.timePL)charts.timePL.destroy();
   var _cvTP=document.getElementById('chart-time-pl');
-  if(_cvTP)charts.timePL=safeChart(_cvTP.getContext('2d'),{type:'bar',data:{labels:blockLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12893')]});
+  if(_cvTP)charts.timePL=safeChart(_cvTP.getContext('2d'),{type:'bar',data:{labels:blockLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12893')]});
 }
 // ── Performance by Market Session (named, asset-aware — see getMarketSession) ────────
 // Unlike the raw 4h local-time blocks above, this groups by the actual named session
@@ -21288,17 +21394,17 @@ function _renderMarketSessionAnalytics(trades){
       '<div class="stat-card"><div class="stat-label">Trades with a session</div><div class="stat-value">'+timedCount+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
       '<div class="stat-card"><div class="stat-label">Most traded session</div><div class="stat-value" style="font-size:15px">'+(byVolume?escHtml(byVolume):'—')+'</div><div class="stat-sub">'+(byVolume?buckets[byVolume].length+' trades':'no trades')+'</div></div>'+
       '<div class="stat-card '+(bestKey?'green':'')+'"><div class="stat-label">Best session (win rate)</div><div class="stat-value" style="font-size:15px">'+(bestKey?escHtml(bestKey):'—')+'</div><div class="stat-sub">'+(bestKey?bestWR.toFixed(0)+'% win rate · '+buckets[bestKey].length+' trades':'need 3+ trades in a session')+'</div></div>'+
-      '<div class="stat-card '+(worstKey?'red':'')+'"><div class="stat-label">Weakest session (avg P/L)</div><div class="stat-value" style="font-size:15px">'+(worstKey?escHtml(worstKey):'—')+'</div><div class="stat-sub">'+(worstKey?_viewSym+worstPL.toFixed(0)+' avg · '+buckets[worstKey].length+' trades':'need 3+ trades in a session')+'</div></div>';
+      '<div class="stat-card '+(worstKey?'red':'')+'"><div class="stat-label">Weakest session (avg P/L)</div><div class="stat-value" style="font-size:15px">'+(worstKey?escHtml(worstKey):'—')+'</div><div class="stat-sub">'+(worstKey?_viewSym+worstPL.toFixed(2)+' avg · '+buckets[worstKey].length+' trades':'need 3+ trades in a session')+'</div></div>';
   }
   var wrData=keys.map(function(k){var wr=winRate(buckets[k]);return wr!=null?parseFloat(wr.toFixed(1)):0;});
   var wrColors=keys.map(function(k){var wr=winRate(buckets[k]);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.marketSessionWR)charts.marketSessionWR.destroy();
   var _cvMSW=document.getElementById('chart-marketsession-wr');
-  if(_cvMSW)charts.marketSessionWR=safeChart(_cvMSW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12933')]});
+  if(_cvMSW)charts.marketSessionWR=safeChart(_cvMSW.getContext('2d'),{type:'bar',data:{labels:keys,datasets:[{label:'Win rate %',_n:keys.map(function(k){return buckets[k].length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[keys[ctx.dataIndex]].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL12933')]});
   var plData=keys.map(function(k){var v=avgPLof(buckets[k]);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.marketSessionPL)charts.marketSessionPL.destroy();
   var _cvMSP=document.getElementById('chart-marketsession-pl');
-  if(_cvMSP)charts.marketSessionPL=safeChart(_cvMSP.getContext('2d'),{type:'bar',data:{labels:keys,datasets:plDs('Avg P/L',plData,keys.map(function(k){return buckets[k];}),c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12937')]});
+  if(_cvMSP)charts.marketSessionPL=safeChart(_cvMSP.getContext('2d'),{type:'bar',data:{labels:keys,datasets:plDs('Avg P/L',plData,keys.map(function(k){return buckets[k];}),c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:9}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL12937')]});
   var tblHtml=keys.map(function(k){
     var arr=buckets[k],wr=winRate(arr),rr=avgRRof(arr),tp=totalPLof(arr),badge=SESSION_BADGE_MAP[k]||'badge-gray';
     return '<tr'+drillAttr(arr)+'>'+
@@ -21329,26 +21435,23 @@ function _renderHoldTimeAnalytics(trades){
     buckets[bucketIndex(t.durationMin)].push(t);
   });
   var timedCount=buckets.reduce(function(a,b){return a+b.length;},0);
-  var bestIdx=-1,bestWR=-1;
-  buckets.forEach(function(b,i){var wr=winRate(b);if(b.length>=3&&wr!=null&&wr>bestWR){bestWR=wr;bestIdx=i;}});
-  var worstIdx=-1,worstPL=Infinity;
-  buckets.forEach(function(b,i){var pl=avgPLof(b);if(b.length>=3&&pl!=null&&pl<worstPL){worstPL=pl;worstIdx=i;}});
+  var rank=_bestWorst(buckets),bestIdx=rank.best,worstIdx=rank.worst;
   var statsEl=document.getElementById('dash-hold-stats');
   if(statsEl){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">Trades with duration</div><div class="stat-value">'+timedCount+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
-      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best hold-time bucket</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?holdLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?bestWR.toFixed(0)+'% win rate · '+buckets[bestIdx].length+' trades':'need 3+ timed trades in a bucket')+'</div></div>'+
-      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest hold-time bucket</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?holdLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?_viewSym+worstPL.toFixed(0)+' avg P/L · '+buckets[worstIdx].length+' trades':'need 3+ timed trades in a bucket')+'</div></div>';
+      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best hold-time bucket</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?holdLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?rank.text(bestIdx):'need 3+ timed trades in a bucket')+'</div></div>'+
+      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest hold-time bucket</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?holdLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?rank.text(worstIdx):bestIdx>=0?rank.why:'need 3+ timed trades in a bucket')+'</div></div>';
   }
   var wrData=buckets.map(function(b){var wr=winRate(b);return wr!=null?parseFloat(wr.toFixed(1)):0;});
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.holdWR)charts.holdWR.destroy();
   var _cvHW=document.getElementById('chart-hold-wr');
-  if(_cvHW)charts.holdWR=safeChart(_cvHW.getContext('2d'),{type:'bar',data:{labels:holdLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL13039')]});
+  if(_cvHW)charts.holdWR=safeChart(_cvHW.getContext('2d'),{type:'bar',data:{labels:holdLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.x+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL13039')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.holdPL)charts.holdPL.destroy();
   var _cvHP=document.getElementById('chart-hold-pl');
-  if(_cvHP)charts.holdPL=safeChart(_cvHP.getContext('2d'),{type:'bar',data:{labels:holdLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL13043')]});
+  if(_cvHP)charts.holdPL=safeChart(_cvHP.getContext('2d'),{type:'bar',data:{labels:holdLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}},y:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}}}},plugins:[barValueLabelsPlugin('barVL13043')]});
 }
 // ── Day-of-week breakdown (Sun–Sat, derived from entryTime) ──────────
 function _renderDowAnalytics(trades){
@@ -21363,26 +21466,23 @@ function _renderDowAnalytics(trades){
     buckets[d.getDay()].push(t);
   });
   var datedCount=buckets.reduce(function(a,b){return a+b.length;},0);
-  var bestIdx=-1,bestWR=-1;
-  buckets.forEach(function(b,i){var wr=winRate(b);if(b.length>=3&&wr!=null&&wr>bestWR){bestWR=wr;bestIdx=i;}});
-  var worstIdx=-1,worstPL=Infinity;
-  buckets.forEach(function(b,i){var pl=avgPLof(b);if(b.length>=3&&pl!=null&&pl<worstPL){worstPL=pl;worstIdx=i;}});
+  var rank=_bestWorst(buckets),bestIdx=rank.best,worstIdx=rank.worst;
   var statsEl=document.getElementById('dash-dow-stats');
   if(statsEl){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">Trades with a date</div><div class="stat-value">'+datedCount+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
-      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best day</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?dowLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?bestWR.toFixed(0)+'% win rate · '+buckets[bestIdx].length+' trades':'need 3+ trades on a day')+'</div></div>'+
-      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest day</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?dowLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?_viewSym+worstPL.toFixed(0)+' avg P/L · '+buckets[worstIdx].length+' trades':'need 3+ trades on a day')+'</div></div>';
+      '<div class="stat-card '+(bestIdx>=0?'green':'')+'"><div class="stat-label">Best day</div><div class="stat-value" style="font-size:15px">'+(bestIdx>=0?dowLabels[bestIdx]:'—')+'</div><div class="stat-sub">'+(bestIdx>=0?rank.text(bestIdx):'need 3+ trades on a day')+'</div></div>'+
+      '<div class="stat-card '+(worstIdx>=0?'red':'')+'"><div class="stat-label">Weakest day</div><div class="stat-value" style="font-size:15px">'+(worstIdx>=0?dowLabels[worstIdx]:'—')+'</div><div class="stat-sub">'+(worstIdx>=0?rank.text(worstIdx):bestIdx>=0?rank.why:'need 3+ trades on a day')+'</div></div>';
   }
   var wrData=buckets.map(function(b){var wr=winRate(b);return wr!=null?parseFloat(wr.toFixed(1)):0;});
   var wrColors=buckets.map(function(b){var wr=winRate(b);return wr!=null&&wr>=50?c.green:c.red;});
   if(charts.dowWR)charts.dowWR.destroy();
   var _cvDoW=document.getElementById('chart-dow-wr');
-  if(_cvDoW)charts.dowWR=safeChart(_cvDoW.getContext('2d'),{type:'bar',data:{labels:dowLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return v+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL13017')]});
+  if(_cvDoW)charts.dowWR=safeChart(_cvDoW.getContext('2d'),{type:'bar',data:{labels:dowLabels,datasets:[{label:'Win rate %',_n:buckets.map(function(b){return b.length;}),data:wrData,backgroundColor:wrColors,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ctx.parsed.y+'% win rate ('+buckets[ctx.dataIndex].length+' trades)';}}}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return +(+v).toFixed(4)+'%';}},grid:{color:c.grid},suggestedMax:100}}},plugins:[barValueLabelsPlugin('barVL13017')]});
   var plData=buckets.map(function(b){var v=avgPLof(b);return v!=null?parseFloat(v.toFixed(2)):0;});
   if(charts.dowPL)charts.dowPL.destroy();
   var _cvDoP=document.getElementById('chart-dow-pl');
-  if(_cvDoP)charts.dowPL=safeChart(_cvDoP.getContext('2d'),{type:'bar',data:{labels:dowLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+v;}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL13021')]});
+  if(_cvDoP)charts.dowPL=safeChart(_cvDoP.getContext('2d'),{type:'bar',data:{labels:dowLabels,datasets:plDs('Avg P/L',plData,buckets,c,'avg')},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.tick,font:{size:10}},grid:{display:false}},y:{ticks:{color:c.tick,font:{size:10},callback:function(v){return _viewSym+(+(+v).toFixed(4));}},grid:{color:c.grid}}}},plugins:[barValueLabelsPlugin('barVL13021')]});
 }
 // ══ Sidebar stats ══════════════════════════════════
 // Tiny always-visible summary (trade count + win rate) shown in the nav sidebar on every
@@ -21394,7 +21494,7 @@ async function _updateSidebarStatsImpl(){
   var trades=await dbGetAllCached('trades');
   var sessions=await dbGetAllCached('sessions');
   var archivedIds=new Set(sessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demo=new Set(sessions.filter(function(s){return s.isDemo;}).map(function(s){return s.id;}));
+  var demo=new Set(sessions.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   trades=trades.filter(function(t){return !archivedIds.has(t.sessionId)&&!demo.has(t.sessionId)&&!t.skipped;});
   var wins=trades.filter(function(t){return t.winLoss===1});
   var _sbClosed=trades.filter(function(t){return t.winLoss!=null;}).length; // completed trades only
@@ -21713,6 +21813,8 @@ function updateFilterSessionSummary(selectId,summaryId,skippedId){
   if(!sel||!sum)return;
   var opt=sel.options[sel.selectedIndex];
   var text=opt?opt.text:'All sessions';
+  var typeSel=document.getElementById(selectId==='flt-session'?'flt-sessiontype':selectId.replace('session-filter','sessiontype-filter'));
+  if(!sel.value&&typeSel&&typeSel!==sel&&typeSel.value)text='All '+typeSel.options[typeSel.selectedIndex].text+' sessions';
   if(skippedId){
     var skipSel=document.getElementById(skippedId);
     if(skipSel&&skipSel.options[skipSel.selectedIndex]){
@@ -22111,7 +22213,7 @@ async function populateTrdFilters(){
   var trades=await dbGetAllCached('trades');
   var sessions=await dbGetAllCached('sessions');
   var demoOn=!!_dashDemoMode;
-  var demoIds=new Set(sessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(sessions.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var scoped=trades.filter(function(t){return demoOn?demoIds.has(t.sessionId):!demoIds.has(t.sessionId);});
   var pairs=[...new Set(scoped.map(function(t){return t.pair}).filter(Boolean))].sort();
   // Session select is populated by populateSessionSelects() (demo-aware + defaults to the
@@ -22152,7 +22254,7 @@ async function populateEdgFilters(){
   var trades=await dbGetAllCached('trades');
   var sessions=await dbGetAllCached('sessions');
   var demoOn=!!_dashDemoMode;
-  var demoIds=new Set(sessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(sessions.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var scoped=trades.filter(function(t){return demoOn?demoIds.has(t.sessionId):!demoIds.has(t.sessionId);});
   var pairs=[...new Set(scoped.map(function(t){return t.pair}).filter(Boolean))].sort();
   var pf=document.getElementById('edg-pair-filter');
@@ -22172,6 +22274,26 @@ var _dashMiniCalDate=null;    // pivot date (1st of month) for the dashboard min
 var _dashMiniCalFilterSig=null; // last-seen filter signature, used to re-default the pivot month on filter change
 var _dashLastTrades=[];       // filtered trades from the most recent dashboard render, reused by mini-cal nav
 var _histDemoMode=false;  // alias — kept for backward-compat; always mirrors _dashDemoMode
+// Choosing Session type "Demo" is what turns the demo view on; leaving it turns it off.
+var _demoTypeSeen='';
+function _syncDemoFromType(){
+  var g=getGlobalFilters(),t=('sessiontype' in g)?g.sessiontype:getSessionTypeFilterVal('dash-sessiontype-filter');
+  if(t==='demo')_dashDemoMode=_histDemoMode=true;
+  else if(_demoTypeSeen==='demo')_dashDemoMode=_histDemoMode=false;
+  _demoTypeSeen=t;
+  _syncDemoButtons(_dashDemoMode);
+}
+// In the demo view, sessions typed "Demo" count as demo even without generated data.
+function _isDemoScope(s){return !!s.isDemo||(_dashDemoMode&&s.type==='demo');}
+// Monte Carlo and AI Analyzer have their own Session type filter, which alone decides demo vs real there.
+function _isDemoType(id){return getSessionTypeFilterVal(id)==='demo';}
+var _typeBeforeDemo={};
+function _toggleDemoType(id){
+  var el=document.getElementById(id);if(!el)return;
+  if(el.value==='demo')el.value=id in _typeBeforeDemo?_typeBeforeDemo[id]:'backtest';
+  else{_typeBeforeDemo[id]=el.value;el.value='demo';}
+  saveSessionTypeFilterPref(id);
+}
 var _histStarredOnly=false; // when true, history table only shows starred trades
 // Track auto-selected default session IDs so badge/chips don't count them as active filters
 var _defaultDashSessionId='';
@@ -22186,7 +22308,6 @@ function _syncDemoButtons(on){
     {btn:'dash-demo-toggle',lbl:'dash-demo-label'},
     {btn:'cal-demo-toggle', lbl:'cal-demo-label'},
     {btn:'hist-demo-toggle',lbl:'hist-demo-label'},
-    {btn:'mc-demo-toggle',  lbl:'mc-demo-label'},
     {btn:'trd-demo-toggle', lbl:'trd-demo-label'}
   ];
   ids.forEach(function(pair){
@@ -22195,6 +22316,12 @@ function _syncDemoButtons(on){
     if(btn){btn.style.background=on?'rgba(232,160,48,.22)':'rgba(232,160,48,.08)';btn.style.borderColor=on?'rgba(232,160,48,.6)':'rgba(232,160,48,.35)';}
     if(lbl)lbl.textContent=on?'Demo ON':'Demo OFF';
   });
+  _syncMcDemoButton();
+}
+function _syncMcDemoButton(){
+  var on=_isDemoType('mc-sessiontype-filter'),btn=document.getElementById('mc-demo-toggle'),lbl=document.getElementById('mc-demo-label');
+  if(btn){btn.style.background=on?'rgba(232,160,48,.22)':'rgba(232,160,48,.08)';btn.style.borderColor=on?'rgba(232,160,48,.6)':'rgba(232,160,48,.35)';}
+  if(lbl)lbl.textContent=on?'Demo ON':'Demo OFF';
 }
 function toggleDemoMode(){
   _dashDemoMode=!_dashDemoMode;
@@ -22247,9 +22374,7 @@ async function toggleReviewedTrade(id){
   ghAutoSync();
 }
 function toggleMcDemoMode(){
-  _dashDemoMode=!_dashDemoMode;
-  _histDemoMode=_dashDemoMode;
-  _syncDemoButtons(_dashDemoMode);
+  _toggleDemoType('mc-sessiontype-filter');
   var mcF=document.getElementById('mc-session');if(mcF)mcF.value='';
   populateSessionSelects().then(function(){resetMonteCarloResults();initMonteCarlo();});
 }
@@ -23037,8 +23162,8 @@ async function runMonteCarlo(){
   var allTrades=await dbGetAll('trades');
   var allSess=await dbGetAll('sessions');
   var archivedIds=new Set(allSess.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demoIds=new Set(allSess.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
-  var mcDemoOn=!!_dashDemoMode;
+  var mcDemoOn=_isDemoType('mc-sessiontype-filter');
+  var demoIds=new Set(allSess.filter(function(s){return s.isDemo||(mcDemoOn&&s.type==='demo');}).map(function(s){return s.id;}));
   var mcTypeIds=sessionIdsMatchingType(allSess,'mc-sessiontype-filter');
   var mcSkipF=(document.getElementById('mc-skipped-filter')||{}).value||'taken';
   var pool=sesId
@@ -25251,6 +25376,17 @@ function calcReset(){
 // When margin mode is off, sizing for EVERY instrument type is additionally capped to a 1:1
 // (balance-only) position — posValue is recomputed after the cap so notional/margin stay correct.
 // Also derives R:R, margin usage, and risk-level tag, then writes all of it straight to the DOM.
+function _calcClearOutputs(msg){
+  var $=function(id){return document.getElementById(id);};
+  ['calc-out-size','calc-out-unit-label','calc-rr-loss','calc-rr-loss-pct','calc-rr-win','calc-rr-win-pct','calc-rr-ratio','calc-out-risk-usd','calc-out-risk-pct','calc-risk-tag','calc-out-sl-dist','calc-out-tick-val','calc-out-breakeven','calc-out-tp-usd','calc-out-tp-pct','calc-out-tp-dist','calc-out-tp-breakeven','calc-out-margin','calc-out-margin-pct','calc-out-borrowed','calc-out-int-day','calc-out-int-yr','calc-out-collat','calc-out-free-after'].forEach(function(id){var e=$(id);if(e)e.textContent='—';});
+  ['calc-bk0','calc-bk1','calc-bk2'].forEach(function(id){var e=$(id);if(e)e.textContent='0';});
+  ['calc-warn-cap','calc-warn-margin','calc-rr-box','calc-tp-section','calc-margin-section','calc-borrow-section','calc-collat-section','calc-collat-err','calc-ptp-validation'].forEach(function(id){var e=$(id);if(e)e.style.display='none';});
+  var bar=$('calc-risk-bar');if(bar)bar.style.width='0';
+  var tag=$('calc-risk-tag');if(tag)tag.className='calc-rtag safe';
+  $('calc-out-sub').textContent=msg;
+  calcLastUnits=0;calcLastRR=0;calcLastMarginReq=0;
+  _calcClearPartialBreakdown();
+}
 function calcCalc(){
   calcLastCappedRiskPct=null; // set again below only if this run actually capped the size
   var inst=calcGetInst();
@@ -25270,10 +25406,7 @@ function calcCalc(){
   }
   var leverage=parseInt(document.getElementById('calc-leverage').value)||inst.defLev;
   if(!balance||!riskPct||!entry||!slVal){
-    document.getElementById('calc-out-size').textContent='—';
-    document.getElementById('calc-out-sub').textContent='Enter trade details to calculate';
-    _calcClearPartialBreakdown();
-    var _bsEarly=document.getElementById('calc-borrow-section');if(_bsEarly)_bsEarly.style.display='none';var _csEarly=document.getElementById('calc-collat-section');if(_csEarly)_csEarly.style.display='none';
+    _calcClearOutputs('Enter trade details to calculate');
     return;
   }
   var riskDollar=balance*(riskPct/100);
@@ -25303,7 +25436,7 @@ function calcCalc(){
   var pvp=(inst.pvp!=null?inst.pvp:(inst.contract*pip))*q2a;
   var slDist=Math.abs(entry-slVal);
   var slTicks=slDist/pip;
-  if(slDist===0){_calcClearPartialBreakdown();return;}
+  if(slDist===0){_calcClearOutputs('Stop loss must differ from entry');return;}
   var bType=inst.breakdownType||'lots';
   // Position-value ceiling:
   //   margin OFF                         → your balance (1:1)
@@ -28721,7 +28854,7 @@ async function calJumpToMostRecent(){
   var allTrades=await dbGetAllCached('trades');
   var allSess=await dbGetAllCached('sessions');
   var archivedIds=new Set(allSess.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demoIds=new Set(allSess.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(allSess.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var demoOn=!!_dashDemoMode;
   var sesF=(document.getElementById('cal-session-filter')||{}).value||'';
   var calTypeIds=sessionIdsMatchingType(allSess,'cal-sessiontype-filter');
@@ -28749,9 +28882,10 @@ async function calPopulateSessionFilter(){
   // function runs independently of populateSessionSelects() when the Calendar page is
   // entered directly, so it needs its own sync point too.
   applyGlobalFilterGroup('sessiontype');applyGlobalFilterGroup('ccy');
+  _syncDemoFromType();
   var sessions=await dbGetAll('sessions');
   var demoOn=!!_dashDemoMode;
-  sessions=sessions.filter(function(s){return !s.archived&&(demoOn?!!s.isDemo:!s.isDemo);});
+  sessions=sessions.filter(function(s){return !s.archived&&(demoOn?_isDemoScope(s):!s.isDemo);});
   var calTypeVal=getSessionTypeFilterVal('cal-sessiontype-filter');
   sessions=sessions.filter(function(s){return (!calTypeVal||sessionTypeOf(s)===calTypeVal)&&sessionMatchesCcy(s,'cal-sessiontype-filter');});
   sessions.sort(function(a,b){return new Date(b.startDate)-new Date(a.startDate);});
@@ -28778,7 +28912,7 @@ async function _renderCalendarImpl(){
   var allTrades=await dbGetAllCached('trades');
   var allSess=await dbGetAllCached('sessions');
   var archivedIds=new Set(allSess.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-  var demoIds=new Set(allSess.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(allSess.filter(function(s){return _isDemoScope(s);}).map(function(s){return s.id;}));
   var demoOn=!!_dashDemoMode;
   var sesF=(document.getElementById('cal-session-filter')||{}).value||'';
   var calTypeIds=sessionIdsMatchingType(allSess,'cal-sessiontype-filter');
@@ -28795,7 +28929,7 @@ async function _renderCalendarImpl(){
     return true;
   });
   _calTrades=await _trdNetCopies(enrichSkippedPL(_calTrades));
-  var _bs=allSess.filter(function(x){return !x.archived&&(demoOn?!!x.isDemo:!x.isDemo)&&(sesF?x.id===sesF:(!calTypeIds||calTypeIds.has(x.id)));});
+  var _bs=allSess.filter(function(x){return !x.archived&&(demoOn?_isDemoScope(x):!x.isDemo)&&(sesF?x.id===sesF:(!calTypeIds||calTypeIds.has(x.id)));});
   var _ids=new Set(_bs.map(function(x){return x.id;}));
   var _eq=await _trdNetCopies(allTrades.filter(function(t){return _ids.has(t.sessionId)&&!t.skipped&&t.winLoss!=null;}));
   _calBase={sess:_bs,eq:_eq.map(function(t){return{sid:t.sessionId,ccy:tradeCcy(t),date:calTradeDate(t),net:parseFloat(t.plDollar)||0};})};
@@ -29507,20 +29641,13 @@ var _aiProvider='openrouter'; // 'nvidia' | 'openrouter' | 'groq' | 'gemini'
 var _aiDemoMode=false; // mirrors dashboard/history demo-mode toggle so AI analysis matches what's on screen
 // ── Init ─────────────────────────────────────────────────
 async function aiAnalyzerInit(){
-  // Sync demo mode with dashboard
-  _aiDemoMode=!!_dashDemoMode;
-  aiUpdateDemoToggle();
   await aiPopulateSessionFilter();
   aiLoadConfig();
   aiUpdateProviderStatus();
   aiPickRefresh();
 }
 function aiToggleDemoMode(){
-  _aiDemoMode=!_aiDemoMode;
-  _dashDemoMode=_aiDemoMode;
-  _histDemoMode=_aiDemoMode;
-  aiUpdateDemoToggle();
-  _syncDemoButtons(_aiDemoMode);
+  _toggleDemoType('ai-sessiontype-filter');
   aiPopulateSessionFilter();
 }
 function aiUpdateDemoToggle(){
@@ -29533,9 +29660,11 @@ function aiUpdateDemoToggle(){
 async function aiPopulateSessionFilter(){
   var sel=document.getElementById('ai-session-filter');
   if(!sel)return;
+  _aiDemoMode=_isDemoType('ai-sessiontype-filter');
+  aiUpdateDemoToggle();
   var sessions=await dbGetAll('sessions');
   var demoOn=_aiDemoMode;
-  sessions=sessions.filter(function(s){return !s.archived&&(demoOn?!!s.isDemo:!s.isDemo);});
+  sessions=sessions.filter(function(s){return !s.archived&&(demoOn?(s.isDemo||s.type==='demo'):!s.isDemo);});
   var aiTypeVal=getSessionTypeFilterVal('ai-sessiontype-filter');
   sessions=sessions.filter(function(s){return (!aiTypeVal||sessionTypeOf(s)===aiTypeVal)&&sessionMatchesCcy(s,'ai-sessiontype-filter');});
   sessions.sort(function(a,b){return new Date(b.startDate)-new Date(a.startDate);});
@@ -30499,7 +30628,7 @@ function aixPageBtns(running){
 function aiPageTrades(allTrades,allSessions,typeF){
   var sesF=(document.getElementById('ai-session-filter')||{}).value||'';
   var aiTypeIds=sessionIdsMatchingType(allSessions,'ai-sessiontype-filter');
-  var demoIds=new Set(allSessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var demoIds=new Set(allSessions.filter(function(s){return s.isDemo||(_aiDemoMode&&s.type==='demo');}).map(function(s){return s.id;}));
   var archivedIds=new Set(allSessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
   var demoOn=_aiDemoMode;
   return allTrades.filter(function(t){
@@ -38821,5 +38950,22 @@ function aixShow(job,text,cut,page){
   .cal-cell.week-style .cal-pl-footer>div:first-child{flex-direction:column;align-items:center!important;gap:0!important}
 }
 </style>
+<script>/* The floating Session goal box must not hide the bottom of the sidebar: reserve its height there. */
+(function(){
+  var box=document.getElementById('trade-tracker'),bar=document.querySelector('aside.sidebar');
+  if(!box||!bar)return;
+  function fit(){
+    var b=box.getBoundingClientRect(),r=bar.getBoundingClientRect(),pad=0;
+    if(b.height&&r.right>0&&b.left<r.right-8&&b.right>r.left+8&&b.bottom>r.bottom-80)pad=Math.min(r.bottom-b.top+8,r.height/2);
+    var v=pad>0?Math.round(pad)+'px':'';
+    if(bar.style.paddingBottom!==v)bar.style.paddingBottom=v;
+  }
+  var later=function(){requestAnimationFrame(fit);setTimeout(fit,300);};
+  if(window.ResizeObserver){var ro=new ResizeObserver(later);ro.observe(box);ro.observe(bar);}
+  new MutationObserver(later).observe(box,{attributes:true,attributeFilter:['style','class']});
+  window.addEventListener('resize',later);
+  later();
+})();
+</script>
 </body>
 </html>
