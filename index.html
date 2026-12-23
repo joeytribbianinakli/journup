@@ -1326,10 +1326,10 @@ tr[data-drill]{cursor:pointer}tr[data-drill]:hover td{background:var(--bg3)}
 .ai-filter-bar{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .ai-filter-group{display:flex;flex-direction:column;gap:3px;min-width:140px;flex:1}
 .ai-filter-label{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em}
-.ai-run-btn{min-width:140px;flex-shrink:0;height:32px;font-size:12px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--purple));border:none;color:#fff;border-radius:var(--radius);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:opacity .12s;font-family:inherit}
+.ai-run-btn{min-width:118px;padding:0 12px;flex-shrink:0;height:26px;font-size:11px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--purple));border:none;color:#fff;border-radius:var(--radius);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:opacity .12s;font-family:inherit}
 .ai-run-btn:hover{opacity:.88}
 .ai-run-btn:disabled{opacity:.4;cursor:not-allowed}
-.ai-run-btn svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ai-run-btn svg{width:11px;height:11px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ai-demo-toggle{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid rgba(232,160,48,.35);background:rgba(232,160,48,.08);color:var(--amber);font-family:inherit;letter-spacing:.04em;transition:all .12s}
 .ai-demo-toggle.on{border-color:rgba(232,160,48,.5);background:rgba(232,160,48,.15)}
 .ai-result-area{display:flex;flex-direction:column;gap:14px}
@@ -1763,7 +1763,7 @@ html.jx-theme-fade .toast{transition:opacity .22s ease,transform .3s var(--ease-
   position:relative;
   z-index:2;
 }
-.sidebar-logo{padding-top:22px;padding-bottom:18px}
+.sidebar-logo{padding-top:16px;padding-bottom:15.7px}
 .sidebar-logo .logo-icon{
   box-shadow:0 4px 14px rgba(77,127,255,.24);
   transition:transform .28s var(--jx-spring),box-shadow .28s var(--jx-ease);
@@ -2053,9 +2053,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
 <!-- Sidebar -->
 <aside class="sidebar">
   <div class="sidebar-logo">
-    <div class="logo-mark">
+    <div class="logo-mark" role="button" tabindex="0" title="Go to Dashboard" style="cursor:pointer" onclick="nav('dashboard',document.querySelector('.nav-item[onclick*=dashboard]'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
       <div class="logo-icon"><svg viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div>
-      <div><div class="logo-text">JournUp</div><div class="logo-sub">Trading Journal</div></div>
+      <div><div class="logo-text">JournUp</div></div>
     </div>
     <button type="button" class="sb-toggle" id="sb-toggle" onclick="toggleSidebarCollapsed()" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar"><svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg></button>
   </div>
@@ -3371,7 +3371,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="ai-filter-label">Model</div>
           <select class="ai-pick" aria-label="AI model" onchange="aiPickModel(this.value)" style="font-size:11px;padding:5px 8px"></select>
         </div>
-        <button class="ai-run-btn" id="ai-run-btn" onclick="runAiAnalysis()">
+        <button class="ai-run-btn" id="ai-run-btn" onclick="aiAskPageOptions()">
           <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           Analyze Session
         </button>
@@ -16467,13 +16467,6 @@ function _dashRenderHabitStreak(allTrades){
     var hit=days.has(_dashDayKey(d));
     strip+='<div class="streak-mini-day'+(hit?' hit':'')+(i===0?' today':'')+'" title="'+_dashDayKey(d)+(hit?' — session logged':' — no session')+'"></div>';
   }
-  var msg = s.current===0
-    ? 'Log a session today to start your streak'
-    : (s.todayHit
-        ? 'You\'ve shown up '+s.current+' day'+(s.current===1?'':'s')+' in a row'
-        : s.current+' day'+(s.current===1?'':'s')+' streak — log a session today to keep it alive');
-  var todayCount=_dashTodayTradeCount(allTrades);
-  if(todayCount>0) msg += ' · '+todayCount+' logged today';
   el.innerHTML=
     '<div style="display:flex;align-items:center;gap:14px;min-width:0">'+
       '<svg class="hs-flame" viewBox="0 0 24 24"><path fill="'+(s.current>0?'var(--amber)':'var(--text3)')+'" d="M12 2c1.8 3 .5 4.7-.6 6.4C10.3 9.9 9.5 11.2 9.5 13a2.5 2.5 0 0 0 5 0c0-.9-.3-1.5-.7-2.1.9.4 1.7 1.5 1.7 3.1a5 5 0 0 1-10 0c0-2.6 1.3-4.4 2.8-6.2C9.6 5.8 11 4.2 12 2z"/></svg>'+
@@ -16483,7 +16476,6 @@ function _dashRenderHabitStreak(allTrades){
           '<span style="font-size:12px;color:var(--text2);font-weight:600">day'+(s.current===1?'':'s')+' streak</span>'+
           (s.best>s.current?'<span style="font-size:10px;color:var(--text3)">· best '+s.best+'</span>':'')+
         '</div>'+
-        '<div style="font-size:11px;color:var(--text3);margin-top:2px">'+msg+'</div>'+
       '</div>'+
     '</div>'+
     '<div class="streak-mini-strip" title="Last 14 days">'+strip+'</div>';
@@ -30201,7 +30193,40 @@ function aixPageBtns(running){
   if(b){b.disabled=running;b.style.display=running?'none':'';}
   if(st)st.style.display=running?'flex':'none';
 }
-async function runAiAnalysis(){
+// The AI Analyzer page's filters. typeF: 'taken' or 'skipped'.
+function aiPageTrades(allTrades,allSessions,typeF){
+  var sesF=(document.getElementById('ai-session-filter')||{}).value||'';
+  var aiTypeIds=sessionIdsMatchingType(allSessions,'ai-sessiontype-filter');
+  var demoIds=new Set(allSessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
+  var archivedIds=new Set(allSessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
+  var demoOn=_aiDemoMode;
+  return allTrades.filter(function(t){
+    if(archivedIds.has(t.sessionId))return false;
+    if(demoOn&&!demoIds.has(t.sessionId))return false;
+    if(!demoOn&&demoIds.has(t.sessionId))return false;
+    if(sesF&&t.sessionId!==sesF)return false;
+    if(!sesF&&aiTypeIds&&!aiTypeIds.has(t.sessionId))return false;
+    if(!tradeInLoggedRange(t))return false;
+    if(typeF==='skipped'&&!t.skipped)return false;
+    if(typeF==='taken'&&t.skipped)return false;
+    return true;
+  });
+}
+// Analyze Session button: ask about the session retro and skipped trades first, when either applies.
+async function aiAskPageOptions(){
+  if(_aix.ctl){runAiAnalysis();return;}
+  try{
+    var allTrades=await dbGetAllCached('trades'),allSessions=await dbGetAllCached('sessions');
+    var sesF=(document.getElementById('ai-session-filter')||{}).value||'';
+    var typeF=(document.getElementById('ai-trade-type-filter')||{}).value||'taken';
+    var ses=sesF?allSessions.find(function(s){return s.id===sesF;}):null;
+    var list=aiPageTrades(allTrades,allSessions,typeF),extra=typeF==='taken'&&list.length?aiPageTrades(allTrades,allSessions,'skipped'):[];
+    var retroN=list.length?aixRetros(allSessions,list.concat(extra),true).n:0;
+    if(retroN||extra.length){aixAsk({askRetro:retroN>0,retroN:retroN,skippedN:extra.length,name:ses?ses.name:'All sessions',go:runAiAnalysis});return;}
+  }catch(e){console.warn('AI options',e);}
+  runAiAnalysis();
+}
+async function runAiAnalysis(retro,withSkipped){
   if(_aix.ctl){toast('An analysis is already running. Stop it or wait for it to finish.');aixRestore();return;}
   var btn=document.getElementById('ai-run-btn');
   var stopBtn=document.getElementById('ai-stop-btn');
@@ -30217,24 +30242,14 @@ async function runAiAnalysis(){
     var allTrades=await dbGetAllCached('trades');
     var allSessions=await dbGetAllCached('sessions');
     var sesF=(document.getElementById('ai-session-filter')||{}).value||'';
-    var aiTypeIds=sessionIdsMatchingType(allSessions,'ai-sessiontype-filter');
     var typeF=(document.getElementById('ai-trade-type-filter')||{}).value||'taken';
     var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-    // Filter by demo mode
-    var demoIds=new Set(allSessions.filter(function(s){return !!s.isDemo;}).map(function(s){return s.id;}));
-    var archivedIds=new Set(allSessions.filter(function(s){return s.archived;}).map(function(s){return s.id;}));
-    var demoOn=_aiDemoMode;
-    var trades=allTrades.filter(function(t){
-      if(archivedIds.has(t.sessionId))return false;
-      if(demoOn&&!demoIds.has(t.sessionId))return false;
-      if(!demoOn&&demoIds.has(t.sessionId))return false;
-      if(sesF&&t.sessionId!==sesF)return false;
-      if(!sesF&&aiTypeIds&&!aiTypeIds.has(t.sessionId))return false;
-      if(!tradeInLoggedRange(t))return false;
-      if(typeF==='skipped'&&!t.skipped)return false;
-      if(typeF==='taken'&&t.skipped)return false;
-      return true;
-    });
+    var trades=aiPageTrades(allTrades,allSessions,typeF);
+    var skippedN=0;
+    if(typeF==='taken'&&trades.length){
+      var extra=aiPageTrades(allTrades,allSessions,'skipped');skippedN=extra.length;
+      if(withSkipped)trades=trades.concat(extra);
+    }
     trades=enrichSkippedPL(trades);
     if(!trades.length||(typeF==='taken'&&trades.every(function(t){return t.skipped;}))){
       container.innerHTML='<div class="ai-empty-state"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M21.17 8H12V2.83"/><circle cx="12" cy="12" r="2"/></svg><p>No trades found for the selected filters. Try "All sessions" or change the trade type filter.</p></div>';
@@ -30258,11 +30273,15 @@ async function runAiAnalysis(){
     var sent=metrics.trades.concat(typeF==='taken'?metrics.skipped:[]).sort(byTime);
     var blocks=sent.map(function(t){return aiTradeBlock(t,ctx);});
     if(_aix.job!==token){if(!_aix.ctl)aixPageBtns(false);return;} // another run was started meanwhile
+    var stats=aiStatsText(metrics,ctx,sessionInfo);
+    var rt=retro?aixRetros(allSessions,sent,true):{n:0,text:''}; // same wording as History, so it can reuse this report
+    stats+=rt.text;
+    var sub=trades.length+' trade'+(trades.length===1?'':'s')+(rt.n?(rt.n>1?' · Retros included ('+rt.n+')':' · Retro included'):'')+(skippedN?(withSkipped?' · Skipped included ('+skippedN+')':' · Skipped not included'):'');
     aixModal().firstChild.classList.remove('aix-ask');
     document.getElementById('aix-title').textContent='AI analysis';
-    document.getElementById('aix-sub').textContent=trades.length+' trades';
-    _aix.job={key:aiStatsText(metrics,ctx,sessionInfo)+'\n'+blocks.join('\n'),m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
-      run:function(signal,progress){return aiAnalyzeAll(aiStatsText(metrics,ctx,sessionInfo),blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
+    document.getElementById('aix-sub').textContent=sub;
+    _aix.job={sub:sub,key:stats+'\n'+blocks.join('\n'),m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
+      run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
     aixRun();
   }catch(e){
     container.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'</div>';
@@ -37535,6 +37554,7 @@ async function reviewRender(){
   var rd=await getReviewsData(),emoTags=await getEmotionTags();
   if(tok!==_rv.tok)return; // a newer render started while fees were computing
   _rv.reviews=rd.reviews;
+  _rv.numToId={};allTrades.forEach(function(t){if(t.num)_rv.numToId[t.num]=t.id;}); // for "#<num>" links in retros and review notes
   _rv.all=allTrades.filter(function(t){return sessMap[t.sessionId]&&!isNaN(_loggedMsOf(t));}).map(function(t){return{day:rvYmd(new Date(_loggedMsOf(t))),done:!!t.reviewed};});
   _rv.pending=rvPendingIn(allTrades,sessMap,from,to);
   var id=rvId(mode,from,to);
@@ -37657,7 +37677,7 @@ function rvRollupHtml(mode,from,to,trades,sessions,F,reviews){
     var kids=reviews.filter(function(r){return r.mode===child&&r.from>=from&&r.from<=to;}).sort(function(a,b){return a.from<b.from?-1:1;});
     var st=_rv.settings;
     var body=kids.length?kids.map(function(r){
-      var s=rvStatus(r,st),T=function(l,v){return rvHasText(v)?'<div class="rv-txt"><b>'+l+'</b>'+escHtml(v)+'</div>':'';};
+      var s=rvStatus(r,st),T=function(l,v){return rvHasText(v)?'<div class="rv-txt"><b>'+l+'</b>'+linkifyRetroHtml(escHtml(v),_rv.numToId)+'</div>':'';};
       var gm=r.goalMet?'<span class="rv-chip '+(r.goalMet==='yes'?'ok':r.goalMet==='no'?'bad':'warn')+'">Goal: '+r.goalMet+'</span>':'',mm=r.mistakes?'<span class="rv-chip '+(r.mistakes==='yes'?'bad':r.mistakes==='no'?'ok':'warn')+'">Repeated mistakes: '+r.mistakes+'</span>':'';
       return'<div class="rv-item"><div class="rv-item-h">'+escHtml(rvLabel(r.mode,r.from,r.to))+gm+mm+'<span class="rv-chip '+s.cls+'" style="margin-left:auto">'+s.txt+'</span></div>'
         +T('Goal notes',r.goalNote)+T('Mistakes',r.mistakesNote)+T('Learned',r.learned)+T('Focus next',r.focus)+'</div>';
@@ -37680,7 +37700,7 @@ function rvRetroHtml(mode,from,to,trades,sessions,F,open){
     return'<div class="rv-item"><div class="rv-item-h" role="button" tabindex="0" title="Edit session" style="cursor:pointer" onclick="editSessionById(\''+escHtml(s.id)+'\')" onkeydown="if(event.key===\'Enter\')this.click()">'+escHtml(s.name||s.id)+'<span class="rv-chip">'+escHtml((SESSION_TYPE_META[sessionTypeOf(s)]||{}).label||'')+'</span>'
       +'<span class="rv-item-m">'+(a?a.n+' trade'+(a.n===1?'':'s')+' · '+rvR(a.r):'no trades in range')+'</span>'
       +(has?'':'<span class="rv-item-m" style="margin-left:auto">no retro written</span>')+'<span class="rv-item-m" style="color:var(--accent)">Edit</span></div>'
-      +(has?'<div class="rv-retro retro-view-body">'+s.retrospective+'</div>':'')+'</div>';
+      +(has?'<div class="rv-retro retro-view-body">'+linkifyRetroHtml(s.retrospective,_rv.numToId)+'</div>':'')+'</div>';
   }).join(''):'<div class="rv-empty">No sessions traded in this period.</div>';
   return'<div class="rv-card"><div class="rv-h">Session retros in this '+REVIEW_NOUN[mode]+' ('+list.length+')</div>'+body+'</div>';
 }
@@ -37973,6 +37993,15 @@ function aixAnswers(r){
   return [['Previous goal met',r.goalMet],['Goal notes',r.goalNote],['Repeated mistakes',r.mistakes],['Mistake notes',r.mistakesNote],['Learned',r.learned],['Focus next',r.focus]]
     .filter(function(x){return rvHasText(x[1]);}).map(function(x){return x[0]+': '+x[1];}).join('\n');
 }
+// The retros of every session that has a trade in this list, as prompt text.
+function aixRetros(sessions,list,partial){
+  var ids=new Set(list.map(function(t){return t.sessionId;}));
+  var have=sessions.filter(function(s){return ids.has(s.id)&&rvHasText(s.retrospective);}).sort(function(a,b){return new Date(a.startDate||0)-new Date(b.startDate||0);});
+  if(!have.length)return{n:0,text:''};
+  var one=ids.size===1,cap=Math.max(600,Math.min(15000,Math.floor(30000/have.length))); // shortened when there are many
+  return{n:have.length,text:'\n\n'+(one?'MY RETROSPECTIVE FOR THIS SESSION':'MY SESSION RETROSPECTIVES')+' (in MISTAKES and ACTION PLAN, also say where the trades support or contradict '+(one?'it':'them')+(partial?'; the trades listed may be only a filtered part of '+(one?'the session':'each session'):'')+'):\n'
+    +have.map(function(s){return(one?'':'SESSION: '+(s.name||s.id)+'\n')+aixText(s.retrospective).slice(0,cap);}).join('\n\n')};
+}
 async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var sessions=await dbGetAllCached('sessions');
   var trades=sessionId?enrichSkippedPL((await dbGetAllCached('trades')).filter(function(t){return t.sessionId===sessionId;})):(window._histAiTrades||[]).slice();
@@ -37994,10 +38023,12 @@ async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var ses=sid?sessions.find(function(s){return s.id===sid;}):null;
   var blocks=sent.map(function(t){return aiTradeBlock(t,ctx);});
   var stats=aiStatsText(m,ctx,ses);
-  var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
-  if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
+  var rt=sessionId||withRetro?aixRetros(sessions,sent,!sessionId):{n:0,text:''},retro=!!rt.text;
+  stats+=rt.text;
+  var retroN=sessionId?0:aixRetros(sessions,trades.concat(optional),true).n;
+  var retroNote=retro?(rt.n>1?' · Retros included ('+rt.n+')':' · Retro included'):' · Retro not included';
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!retro,canRetro:!sessionId&&!!ses&&rvHasText(ses.retrospective),key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included')+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included')+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
+  return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!withRetro,retroN:retroN,canRetro:retroN>0,key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
 async function aixReviewJob(withSkipped){
@@ -38268,15 +38299,17 @@ function aixAsk(c){
   _aix.job={};_aix.choice=c;_aix.label='';_aix.done=false;
   ['aix-copy','aix-again','aix-min'].forEach(function(id){document.getElementById(id).style.display='none';});
   document.getElementById('aix-model').textContent='';
-  document.getElementById('aix-title').textContent=c.askRetro?'Include session retro?':'Include skipped trades?';
+  document.getElementById('aix-title').textContent='Analysis options';
   document.getElementById('aix-sub').textContent=c.name;
-  var btn=function(cls,retro,label){return'<button type="button" class="btn '+cls+' btn-sm" onclick="aixChoose('+retro+')">'+label+'</button>';};
-  document.getElementById('aix-body').innerHTML=(c.skippedN?'<label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="aix-skip" style="width:auto;margin:0">Include skipped trades ('+c.skippedN+')</label>':'')
-    +'<div class="aix-ask-btns"><button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="aixClose()">Cancel</button>'
-    +(c.askRetro?btn('',false,'Trades only')+btn('btn-primary',true,'Include retro'):btn('btn-primary',false,'Analyze'))+'</div>';
+  var opt=function(id,label,on){return'<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:normal;color:inherit;cursor:pointer"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+' style="width:13px;height:13px;margin:0;padding:0;flex:none">'+label+'</label>';};
+  document.getElementById('aix-body').innerHTML=(c.askRetro?opt('aix-retro',c.retroN>1?'Include session retros ('+c.retroN+')':'Include session retro',true):'')
+    +(c.skippedN?opt('aix-skip','Include skipped trades ('+c.skippedN+')',false):'')
+    +'<div class="aix-ask-btns" style="margin-top:16px"><button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="aixClose()">Cancel</button>'
+    +'<button type="button" class="btn btn-primary btn-sm" onclick="aixChoose()">Analyze</button></div>';
 }
-function aixChoose(retro){
-  var c=_aix.choice,box=document.getElementById('aix-skip'),skip=!!(box&&box.checked);
+function aixChoose(){
+  var c=_aix.choice,on=function(id){var b=document.getElementById(id);return!!(b&&b.checked);},retro=on('aix-retro'),skip=on('aix-skip');
+  if(c.go){aixClose();c.go(retro,skip);return;} // AI Analyzer page
   var job=c.jobs.find(function(j){return j.skipOn===skip&&(!c.askRetro||j.retroOn===retro);});
   if(job)aixStart(job,c.force?null:aixSavedFor(job));
 }
@@ -38323,7 +38356,7 @@ async function aixOpen(where,sessionId){
       jobs.push(!r&&!k?base:await build(r,k));
       if(_aix.job!==token)return;
     }
-    var choice={jobs:jobs,askRetro:askRetro,skippedN:base.skippedN,name:where==='review'?base.sub.split(' · ')[0]:(base.ses&&base.ses.name)||base.sub.split(' · ')[0]};
+    var choice={jobs:jobs,askRetro:askRetro,retroN:base.retroN,skippedN:base.skippedN,name:where==='review'?base.sub.split(' · ')[0]:(base.ses&&base.ses.name)||base.sub.split(' · ')[0]};
     if(askRetro||askSkip)jobs.forEach(function(j){j.choice=choice;});
     // A saved report for any of these choices opens straight away: the one kept last first, then this page load's.
     var hit=jobs.find(function(j){return aixSavedFor(j,true);})||jobs.find(function(j){return aixSavedFor(j);});
