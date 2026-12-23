@@ -16616,7 +16616,7 @@ async function _renderHistoryImpl(){
       fat=(document.getElementById('flt-asset-type')||{}).value||'',
       fskip=(document.getElementById('flt-skipped')||{}).value||'taken',
       fsrch=(document.getElementById('flt-search').value||'').toLowerCase();
-  var filtered=trades.filter(function(t){
+  var histMatch=function(t,fskip){
     if(fp&&t.pair!==fp)return false;if(ft&&t.type!==ft)return false;if(fs&&tradeStrategyName(t)!==fs)return false;
     if(fr==='win'&&t.winLoss!==1)return false;if(fr==='loss'&&t.winLoss!==0)return false;if(fr==='be'&&t.winLoss!==0.5)return false;
     if(fses&&t.sessionId!==fses)return false;
@@ -16628,8 +16628,10 @@ async function _renderHistoryImpl(){
     if(_histStarredOnly&&!t.starred)return false;
     if(fsrch&&!_tradeSearchHit(t,fsrch))return false;
     return true;
-  });
+  };
+  var filtered=trades.filter(function(t){return histMatch(t,fskip);});
   window._histAiTrades=filtered; // read by the AI Analyze button
+  window._histAiSkipped=fskip==='taken'?trades.filter(function(t){return histMatch(t,'skipped');}):[]; // for its "Include skipped trades" box
   var wrap=document.getElementById('history-table-wrap');
   var pager=document.getElementById('history-pagination');
   var sizeSel=document.getElementById('hist-page-size-select');
@@ -37971,10 +37973,18 @@ function aixAnswers(r){
   return [['Previous goal met',r.goalMet],['Goal notes',r.goalNote],['Repeated mistakes',r.mistakes],['Mistake notes',r.mistakesNote],['Learned',r.learned],['Focus next',r.focus]]
     .filter(function(x){return rvHasText(x[1]);}).map(function(x){return x[0]+': '+x[1];}).join('\n');
 }
-async function aixHistoryJob(sessionId,withRetro){
+async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var sessions=await dbGetAllCached('sessions');
   var trades=sessionId?enrichSkippedPL((await dbGetAllCached('trades')).filter(function(t){return t.sessionId===sessionId;})):(window._histAiTrades||[]).slice();
   if(!trades.length)throw new Error(sessionId?'This session has no trades yet.':'There are no trades in the table. Change the filters and try again.');
+  // Skipped trades are optional next to taken ones. A skipped-only selection is analysed as it is.
+  var optional=sessionId?trades.filter(function(t){return t.skipped;}):(window._histAiSkipped||[]);
+  if(sessionId){
+    if(optional.length===trades.length)optional=[];
+    else trades=trades.filter(function(t){return !t.skipped;});
+  }
+  if(withSkipped)trades=trades.concat(optional);
+  var skipNote=optional.length?(withSkipped?' · Skipped included ('+optional.length+')':' · Skipped not included'):'';
   var m=aiComputeMetrics(await _trdNetCopies(trades),sessions);
   var ctx=await aiContext(sessions);
   ctx.multi=new Set(trades.map(function(t){return t.sessionId;})).size>1;
@@ -37987,10 +37997,10 @@ async function aixHistoryJob(sessionId,withRetro){
   var retro=(sessionId||withRetro)&&ses&&rvHasText(ses.retrospective)?aixText(ses.retrospective):'';
   if(retro)stats+='\n\nMY RETROSPECTIVE FOR THIS SESSION (in MISTAKES and ACTION PLAN, also say where the trades support or contradict it'+(sessionId?'':'; the trades listed may be only a filtered part of the session')+'):\n'+retro.slice(0,15000);
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'):sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included'),refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
+  return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!retro,canRetro:!sessionId&&!!ses&&rvHasText(ses.retrospective),key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included')+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+(retro?' · Retro included':' · Retro not included')+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
-async function aixReviewJob(){
+async function aixReviewJob(withSkipped){
   var c=_rv.ai;
   if(!c||c.mode!==_rv.mode||c.from!==_rv.from||c.to!==_rv.to)throw new Error('This period is still loading. Try again in a moment.');
   var mode=c.mode,noun=REVIEW_NOUN[mode],F=c.F,items=[],gaps=[];
@@ -38032,6 +38042,16 @@ async function aixReviewJob(){
   if(own&&_rv.cur&&(rvHasText(_rv.cur.learned)||rvHasText(_rv.cur.focus)))sections.unshift('LESSONS AND NEXT FOCUS CHECK (questions 3 and 4: is what I learned specific, does my next focus deal with what went wrong, can it be checked, and sharper wording if not)');
   if(last)sections.unshift('REPEATED MISTAKES SINCE LAST REVIEW (question 2: which came back, including lessons from last time I did not apply, why, and whether this agrees with my own answer)');
   if(goal)sections.unshift('DID YOU MEET YOUR LAST GOAL (question 1: met, partly, not met or cannot tell, with the evidence, and whether this agrees with my own answer)');
+  var skippedText='',skipRefs=null,optional=mode==='weekly'?c.skipped:[];
+  if(withSkipped&&optional.length){
+    var ctx=await aiContext(c.sessions);
+    ctx.multi=new Set(optional.map(function(t){return t.sessionId;})).size>1;
+    var list2=optional.slice().sort(function(a,z){return(aiDate(a)||0)-(aiDate(z)||0);}),cap=Math.max(600,Math.floor(30000/list2.length));
+    list2.forEach(function(t){ctx.gross[t.id]=parseFloat(t.plDollar)||0;});
+    skippedText='\n\nSKIPPED SETUPS THIS WEEK (not taken, so any P/L or R is hypothetical):\n'+list2.map(function(t){var x=aiTradeBlock(t,ctx);return x.length>cap?x.slice(0,cap)+' [cut]':x;}).join('\n');
+    skipRefs=aiRefMap(list2,ctx.names);
+    sections.splice(sections.length-1,0,'SKIPPED SETUPS (was each skip right, what repeats, what it saved or cost)');
+  }
   var prompt='Analyse these '+p[0]+' to find what I am good at, my mistakes, and the improvements that would help my trading most.\n'+
     'Write these sections. Put each title on its own line between === marks, with up to 4 short bullets each, most important first.\n'+
     sections.map(function(t){return'=== '+t+' ===';}).join('\n')+
@@ -38040,10 +38060,10 @@ async function aixReviewJob(){
     (last?'\n\nMY PREVIOUS REVIEW ('+rvLabel(mode,prev.from,prev.to)+'), only for comparison, not part of this period. Focus next in it is the goal I set:\n'+last:'')+
     (gaps.length?'\n\nTRADED BUT NOTHING WRITTEN, so not covered below: '+gaps.join(', '):'')+
     (mode==='weekly'?'\n\nA retro covers its whole session, which can be much longer than this week. Attribute a point to this week only if the retro or the weekly stats show it.':'')+
-    '\n\n'+items.join('\n\n')+(own?'\n\nMY OWN REVIEW OF THIS '+noun.toUpperCase()+':\n'+own:'');
+    '\n\n'+items.join('\n\n')+skippedText+(own?'\n\nMY OWN REVIEW OF THIS '+noun.toUpperCase()+':\n'+own:'');
   var rm=null;
   try{rm=aiComputeMetrics(await _trdNetCopies(c.trades),c.sessions);}catch(e){rm=null;}
-  return{key:prompt,title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+' · Based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
+  return{kind:mode,refs:skipRefs,skippedN:optional.length,skipOn:!!skippedText,retroOn:false,key:prompt,title:REVIEW_MODE_LABEL[mode]+' AI analysis',sub:rvLabel(mode,c.from,c.to)+' · Based on '+items.length+' '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s')+(optional.length?(skippedText?' · Skipped included ('+optional.length+')':' · Skipped not included'):''),m:rm,overviewTitle:REVIEW_MODE_LABEL[mode]+' Overview — '+rvLabel(mode,c.from,c.to),planRe:/ACTION PLAN|FOCUS FOR|PRIORIT|GOALS FOR|KEEP, STOP/i,footer:'Based on '+items.length+' written '+(mode==='weekly'?'session retro':REVIEW_MODE_LABEL[REVIEW_CHILD[mode]].toLowerCase()+' review')+(items.length===1?'':'s'),refs:aiRefMap(c.trades.concat(c.skipped),c.sessions.reduce(function(m,x){m[x.id]=x.name;return m;},{})),
     run:async function(signal){
       return aiCallRetry(prompt,signal,AIX_SYSTEM);
     }};
@@ -38239,8 +38259,39 @@ function aixLoading(msg){var mb=document.getElementById('aix-min');if(mb)mb.styl
 var _aixSaved=new Map(); // finished reports, by what was analysed (kept until the page is reloaded)
 function aixAgain(){
   var j=_aix.job;
-  if(j&&j.ask&&j.ses&&document.getElementById('flt-session').value===j.ses.id)aixOpen('history',null,undefined,true); // ask about the retro again
+  if(j&&j.choice){j.choice.force=true;aixAsk(j.choice);} // choose retro / skipped again
   else aixRun();
+}
+// The question before a run: session retro (History) and skipped trades (session, History, weekly review).
+function aixAsk(c){
+  var o=aixModal();o.classList.add('open');o.firstChild.classList.add('aix-ask');
+  _aix.job={};_aix.choice=c;_aix.label='';_aix.done=false;
+  ['aix-copy','aix-again','aix-min'].forEach(function(id){document.getElementById(id).style.display='none';});
+  document.getElementById('aix-model').textContent='';
+  document.getElementById('aix-title').textContent=c.askRetro?'Include session retro?':'Include skipped trades?';
+  document.getElementById('aix-sub').textContent=c.name;
+  var btn=function(cls,retro,label){return'<button type="button" class="btn '+cls+' btn-sm" onclick="aixChoose('+retro+')">'+label+'</button>';};
+  document.getElementById('aix-body').innerHTML=(c.skippedN?'<label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="aix-skip" style="width:auto;margin:0">Include skipped trades ('+c.skippedN+')</label>':'')
+    +'<div class="aix-ask-btns"><button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="aixClose()">Cancel</button>'
+    +(c.askRetro?btn('',false,'Trades only')+btn('btn-primary',true,'Include retro'):btn('btn-primary',false,'Analyze'))+'</div>';
+}
+function aixChoose(retro){
+  var c=_aix.choice,box=document.getElementById('aix-skip'),skip=!!(box&&box.checked);
+  var job=c.jobs.find(function(j){return j.skipOn===skip&&(!c.askRetro||j.retroOn===retro);});
+  if(job)aixStart(job,c.force?null:aixSavedFor(job));
+}
+// Shows the saved report for this job, or runs it.
+function aixStart(job,saved){
+  aixModal().firstChild.classList.remove('aix-ask');
+  _aix.job=job;
+  document.getElementById('aix-title').textContent=job.title;
+  document.getElementById('aix-sub').textContent=job.sub;
+  if(!saved){aixRun();return;}
+  document.getElementById('aix-sub').textContent=job.sub+' · Previously generated';
+  aiPickRefresh();aiLimitsRefresh();
+  job.at=saved.at;
+  aixShow(job,saved.text,saved.cut,true);
+  _aix.label='Analysis ready';aixSync();
 }
 function aixPopOut(){
   if(_aix.ctl){aixRestore();return;}
@@ -38252,7 +38303,7 @@ function aixPopOut(){
   aixShow(l.job,l.text,l.cut,false);
   _aix.label='Analysis ready';aixSync();
 }
-async function aixOpen(where,sessionId,withRetro,force){
+async function aixOpen(where,sessionId){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
   _aix.label='';_aix.done=false;
   var o=aixModal(),token=_aix.job={};
@@ -38264,40 +38315,21 @@ async function aixOpen(where,sessionId,withRetro,force){
   document.getElementById('aix-copy').style.display=document.getElementById('aix-again').style.display='none';
   aixLoading('Gathering your data…');
   try{
-    var made=null;
-    var sel=where==='history'&&withRetro===undefined?document.getElementById('flt-session').value:''; // same check as "View session"
-    if(sel){
-      var ses=(await dbGetAllCached('sessions')).find(function(x){return x.id===sel;});
-      if(_aix.job!==token)return;
-      if(!force&&ses&&rvHasText(ses.retrospective))for(var w of [true,false]){ // already analysed, with or without the retro?
-        var j=await aixHistoryJob(null,w);
-        if(_aix.job!==token)return;
-        if(aixSavedFor(j)){made=j;made.ask=true;break;}
-      }
-      if(!made&&ses&&rvHasText(ses.retrospective)){
-        o.firstChild.classList.add('aix-ask');
-        document.getElementById('aix-title').textContent='Include session retro?';
-        document.getElementById('aix-sub').textContent=ses.name||'';
-        document.getElementById('aix-body').innerHTML='<div class="aix-ask-btns">'
-          +'<button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="aixClose()">Cancel</button>'
-          +'<button type="button" class="btn btn-sm" onclick="aixOpen(\'history\',null,false,'+!!force+')">Trades only</button>'
-          +'<button type="button" class="btn btn-primary btn-sm" onclick="aixOpen(\'history\',null,true,'+!!force+')">Include retro</button></div>';
-        return;
-      }
-    }
-    var job=made||await(where==='review'?aixReviewJob():aixHistoryJob(sessionId,withRetro));
+    var build=function(retro,skip){return where==='review'?aixReviewJob(skip):aixHistoryJob(sessionId,retro,skip);};
+    var base=await build(false,false);
     if(_aix.job!==token)return;
-    _aix.job=job;
-    document.getElementById('aix-title').textContent=job.title;
-    document.getElementById('aix-sub').textContent=job.sub;
-    if(where==='history'&&withRetro!==undefined)job.ask=true;
-    var saved=!force&&aixSavedFor(job);
-    if(!saved){aixRun();return;}
-    document.getElementById('aix-sub').textContent=job.sub+' · Previously generated';
-    aiPickRefresh();aiLimitsRefresh();
-    job.at=saved.at;
-    aixShow(job,saved.text,saved.cut,true);
-    _aix.label='Analysis ready';aixSync();
+    var askRetro=where==='history'&&!!base.canRetro,askSkip=base.skippedN>0,jobs=[];
+    for(var r of askRetro?[true,false]:[false])for(var k of askSkip?[false,true]:[false]){
+      jobs.push(!r&&!k?base:await build(r,k));
+      if(_aix.job!==token)return;
+    }
+    var choice={jobs:jobs,askRetro:askRetro,skippedN:base.skippedN,name:where==='review'?base.sub.split(' · ')[0]:(base.ses&&base.ses.name)||base.sub.split(' · ')[0]};
+    if(askRetro||askSkip)jobs.forEach(function(j){j.choice=choice;});
+    // A saved report for any of these choices opens straight away: the one kept last first, then this page load's.
+    var hit=jobs.find(function(j){return aixSavedFor(j,true);})||jobs.find(function(j){return aixSavedFor(j);});
+    if(hit){aixStart(hit,aixSavedFor(hit));return;}
+    if(askRetro||askSkip){aixAsk(choice);return;}
+    aixStart(base);
   }catch(e){if(_aix.job===token)document.getElementById('aix-body').innerHTML='<div class="ai-error-box">'+escHtml(e.message)+'</div>';}
 }
 async function aixRun(){
@@ -38333,36 +38365,39 @@ async function aixRun(){
   aixFinished('Analysis ready');
 }
 // The latest report on the AI Analyzer page survives a refresh. sessionStorage is per tab and emptied when it closes.
-// One slot only, so a new report replaces the old one. Trade records are left out: only totals and scores are kept.
+// One slot per type (trades, weekly, monthly, quarterly, yearly): a new report replaces the old one of its type. Trade records are left out: only totals and scores are kept.
 var AIX_KEEP='tj-aix-report';
+function aixSlot(job){return AIX_KEEP+':'+(job.kind||'trades');}
 // A short fingerprint of the analysed data, so the kept report is reused only for exactly the same input.
 function aixHash(k){var h=5381,i=k.length;while(i)h=(h*33^k.charCodeAt(--i))>>>0;return k.length+':'+h;}
 // A finished report for this job: from this page load, else the one kept through a refresh.
-function aixSavedFor(job){
-  var hit=_aixSaved.get(job.key);if(hit)return hit;
+function aixSavedFor(job,keptOnly){
+  var hit=!keptOnly&&_aixSaved.get(job.key);if(hit)return hit;
   try{
-    var s=JSON.parse(sessionStorage.getItem(AIX_KEEP));
+    var s=JSON.parse(sessionStorage.getItem(aixSlot(job)));
     if(s&&s.job.kh===aixHash(job.key))return{text:s.text,cut:s.cut,at:s.job.at};
   }catch(e){}
   return null;
 }
 function aixKeep(job,text,cut){
   try{
-    sessionStorage.removeItem(AIX_KEEP);
+    sessionStorage.removeItem(aixSlot(job));sessionStorage.removeItem(AIX_KEEP+':last');
     var m=null,scores=null;
     if(job.m){
       scores=job.scores||aiComputeScores(job.m);
       m=Object.assign({},job.m);delete m.trades;delete m.skipped;delete m.closed;
     }
-    sessionStorage.setItem(AIX_KEEP,JSON.stringify({text:text,cut:cut,job:{
+    sessionStorage.setItem(aixSlot(job),JSON.stringify({text:text,cut:cut,job:{
+      kind:job.kind,
       kh:job.key?aixHash(job.key):job.kh,m:m,scores:scores,at:job.at,title:job.title,sub:job.sub,count:job.count,typeF:job.typeF,refs:job.refs,
       ses:job.ses?{name:job.ses.name}:null,overviewTitle:job.overviewTitle,footer:job.footer,
       planRe:job.planRe?[job.planRe.source,job.planRe.flags]:null}}));
+    sessionStorage.setItem(AIX_KEEP+':last',job.kind||'trades'); // the one the AI Analyzer page shows after a refresh
   }catch(e){console.warn('AI report not kept for refresh',e);}
 }
 function aixRestoreReport(){
   try{
-    var s=JSON.parse(sessionStorage.getItem(AIX_KEEP));
+    var s=JSON.parse(sessionStorage.getItem(AIX_KEEP+':'+sessionStorage.getItem(AIX_KEEP+':last')));
     if(!s||_aix.job)return; // nothing kept, or an analysis was already started
     if(s.job.planRe)s.job.planRe=new RegExp(s.job.planRe[0],s.job.planRe[1]);
     aixModal();
