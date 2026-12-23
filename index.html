@@ -1,4 +1,33 @@
 <!DOCTYPE html>
+<!--
+GUIDE FOR AI AGENTS AND DEVELOPERS (read before editing)
+JournUp is a single-file trading journal: the app's CSS, markup and JavaScript live in this file (some libraries load from a CDN), with no build step.
+Search for "// ══" to jump between script sections, and for a function name to find its definition.
+
+DATA: IndexedDB "TradingJournal", stores trades, images, sessions, settings (keyPath id).
+  Write with dbPut / dbDelete (they invalidate the cache and track GitHub sync). Read with dbGetAllCached.
+  Cached rows are shared: copy an object before changing it for display (see _trdNetCopies).
+  t.num is the visible "#148"; t.id is the internal key. t.skipped marks setups that were not taken.
+NAVIGATION: nav(pageId, navButton) shows #page-<pageId>. openDetail(tradeId) opens the trade modal.
+AI REPORTS: History / session / review buttons call aixOpen; the AI Analyzer page calls aiAskPageOptions.
+  A "job" describes one report; aixRun executes it, aixShow draws it, aixKeep saves it for a page refresh.
+BACKUPS: GitHub snapshot file names carry UTC timestamps; convert with ghBkpLocalTime only for display.
+SECTION MAP
+Search for the quoted header or function name. Page markup is id="page-<name>".
+  Storage, cache, settings ........ "DB", "In-memory read cache", "Settings"
+  Setup lists and checklist ....... "Strategy manager" to "Sessions" (errors, emotions, checklist editor, ratings, pills)
+  Filters, sessions, navigation ... "Global cross-page filters", "Demo Session", "Navigation"
+  Trade log form .................. "Partial TPs", "Recalc engine", "Save trade", "Edit trade"
+  History and trade detail ........ "History table render", "Detail modal", "Lightbox"
+  Dashboard and analytics ......... "Dashboard", "Shared trade-stat helpers", "Trade Quality Analytics", "Edge Analyzer"
+  Risk tools ...................... "Monte Carlo", "Position Size Calculator", "Guided Trade-Logging Flow"
+  Backups and sync ................ "GitHub Sync", "Automatic Weekly Backup", "Cloudinary Image Hosting"
+  AI .............................. "AI ANALYZER" (analyzer page), "AI Analyze (History + Review)" (report buttons)
+  Price alerts .................... "Price Alerts: Telegram & Providers", "Price Alerts: Discord & Cloud Monitor"
+  Other pages ..................... "Calendar", "Watchlist", "Earnings calendar", "Notes", "Review mode"
+  Note: cfDownloadPatch() holds a text copy of the Cloud Monitor code, so cm* names appear twice.
+RULES: escape plain user text with escHtml before putting it in HTML (retrospectives are stored as HTML). Keep comments up to date when behaviour changes.
+-->
 <!-- JournUp — Trading Journal (single-file app) -->
 <html lang="en">
 <head>
@@ -1303,7 +1332,7 @@ tr[data-drill]{cursor:pointer}tr[data-drill]:hover td{background:var(--bg3)}
 .theme-slider-row svg{width:14px;height:14px;stroke:var(--text3);flex-shrink:0}
 /* Track wrapper: the <input> itself now carries a 0–1 "position" value (not the real
    percent) so both sliders can be re-centered on their default regardless of how
-   asymmetric their real min/default/max are — see valueToPosition()/positionToValue()
+   asymmetric their real min/default/max are — see themeValueToPosition()/themePositionToValue()
    in the script below. The tick marks exactly where the default sits on the track. */
 .theme-slider-track{position:relative;flex:1;display:flex;align-items:center}
 .theme-slider-track input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--border2);outline:none;cursor:pointer;margin:0;position:relative;z-index:1;background:transparent}
@@ -3667,8 +3696,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
         <div class="form-section">
           <div class="fsec-title">Pricing &amp; sizing</div>
+          <div id="f-qrate" style="display:none;margin-bottom:10px;font-size:12px"></div>
           <div class="frow" id="f-fx-row" style="display:none;max-width:320px;margin-bottom:10px">
-            <label class="flabel" style="display:inline-flex;align-items:center">USD/CAD rate (CAD per 1 USD)<span class="th-info" tabindex="0">i<span class="th-info-tip">This session's account is in CAD. P/L on USD-quoted pairs (EUR/USD, gold, stocks...) is converted USD to CAD at this rate. It is filled from the position size calculator, or the live rate; edit it to the rate you actually used. It is saved with the trade.</span></span></label>
+            <label class="flabel" style="display:inline-flex;align-items:center">USD/CAD rate (CAD per 1 USD)<span class="th-info" tabindex="0">i<span class="th-info-tip">This session's account is in CAD. This is the rate at ENTRY, used for sizing, position value and margin. It is filled from the calculator, or the latest Bank of Canada daily rate; edit it to the rate you actually used. P/L is converted at the rate on the exit date, shown in its own box.</span></span></label>
             <input type="number" id="f-fxrate" step="any" min="0" placeholder="e.g. 1.4000" oninput="onLogFxInput()">
           </div>
           <!-- Row 1: Balance used | Risk % | Target RR | Total Quantity | Stop Loss -->
@@ -5159,7 +5189,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <p class="pa-ptitle" style="cursor:pointer;user-select:none;margin-bottom:0;" onclick="paProviderTogglePanel()">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
               Price Data Providers
-              <span class="th-info" tabindex="0" onclick="event.stopPropagation()">i<span class="th-info-tip">Used by <b>Price Alerts</b> (alert monitoring) and the <b>CAD/USD Tracker</b> (live USD/CAD rate). Keys are saved in this browser and sent to your Worker, which does the lookups. The <b>Earnings</b> page also uses the Finnhub key as a fallback when Nasdaq&#39;s feed is unreachable (it works without any key). Without a Worker the CAD/USD Tracker falls back to Yahoo (no key).</span></span><span id="pa-provider-badge" class="pa-connected-badge not" style="margin-left:auto">No polling</span>
+              <span class="th-info" tabindex="0" onclick="event.stopPropagation()">i<span class="th-info-tip">Used by <b>Price Alerts</b> (alert monitoring) (the <b>CAD/USD Tracker</b> and P/L conversion use Bank of Canada daily rates instead, no key needed). Keys are saved in this browser and sent to your Worker, which does the lookups. The <b>Earnings</b> page also uses the Finnhub key as a fallback when Nasdaq&#39;s feed is unreachable (it works without any key). Without a Worker the CAD/USD Tracker falls back to Yahoo (no key).</span></span><span id="pa-provider-badge" class="pa-connected-badge not" style="margin-left:auto">No polling</span>
               <svg id="pa-provider-panel-chevron" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .2s;margin-left:6px;flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>
             </p>
             <div id="pa-provider-panel-body" style="display:none;margin-top:14px;">
@@ -6041,7 +6071,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
                   <input type="number" id="calc-fxrate" step="any" min="0" placeholder="1.4000" oninput="calcCalc()" style="flex:1;min-width:80px">
                 </div>
               </div>
-              <div id="calc-fx-hint" style="display:none;font-size:10px;color:var(--text3);margin-top:4px;line-height:1.4">Pip value, risk and notional are converted from USD to CAD at this rate (CAD per 1 USD). It defaults to the live rate &mdash; edit it to the historical rate when backtesting.</div>
+              <div id="calc-fx-hint" style="display:none;font-size:10px;color:var(--text3);margin-top:4px;line-height:1.4">Pip value, risk and notional are converted from USD to CAD at this rate (CAD per 1 USD). It defaults to the latest Bank of Canada daily rate &mdash; edit it to the historical rate when backtesting.</div>
             </div>
             <div class="calc-field">
               <label>Risk Per Trade (%)</label>
@@ -6141,6 +6171,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <div class="calc-big-num" id="calc-out-size">—</div>
             <div class="calc-big-unit" id="calc-out-unit-label">—</div>
             <div class="calc-big-sub" id="calc-out-sub">Enter trade details to calculate</div>
+            <div id="calc-qrate" style="display:none;margin-top:8px;font-size:12px"></div>
           </div>
           <div class="calc-breakdown" id="calc-breakdown-row">
             <div class="calc-bk-box"><div class="calc-bk-num" id="calc-bk0">0</div><div class="calc-bk-lbl" id="calc-bk0l">Standard</div></div>
@@ -7089,7 +7120,7 @@ function _fxSetRefreshBtnBusy(busy){
 function fxUpdateRateLabel(){
   var lbl=document.getElementById('fx-rate-label');
   if(!lbl)return;
-  if(_fxRateFetching){lbl.textContent='fetching live rate…';return;}
+  if(_fxRateFetching){lbl.textContent='fetching Bank of Canada rate…';return;}
   if(_fxRate){
     // Just the freshness — the rate value/provider are already shown on the Current Rate stat card above.
     lbl.textContent=(_fxRateFetchedAt?'Updated '+fxFormatAge(_fxRateFetchedAt):'');
@@ -7132,22 +7163,9 @@ function fxDoFetch(){
   function fetchYahooDirect(){
     paFetchYahoo('USDCAD',function(price){ finish(price,'yahoo',false); });
   }
-  if(typeof cmHasUrl==='function'&&cmHasUrl()){
-    cmFetch('/price?symbol=USDCAD','GET').then(function(info){
-      if(info&&info.price!=null&&!isNaN(parseFloat(info.price))){
-        finish(parseFloat(info.price),info.provider||'cloud',true);
-      } else {
-        fetchYahooDirect(); // worker responded but had nothing usable — fall back
-      }
-    }).catch(function(){
-      fetchYahooDirect(); // worker unreachable/misconfigured — fall back
-    });
-  } else {
-    fetchYahooDirect();
-  }
+  bocRate('USD','CAD',_todayKey()).then(function(r){finish(r?r.q:null,'Bank of Canada',false);});
 }
-// Wired to the Refresh button — always hits the network (spends one API call)
-// regardless of how fresh the cached/session rate is, since the person asked for it.
+// Wired to the Refresh button.
 function fxManualRefresh(){
   if(_fxRateFetching)return;
   fxDoFetch();
@@ -8306,21 +8324,26 @@ function openDB(){
 // deliberately bypass the cache and always hit IDB directly (used by code paths
 // that need a guaranteed-fresh read right after a write, e.g. cascading updates
 // in updateStrategy/saveChecklistEditor below).
-function dbPut(store,obj){if(typeof ghvNotePut==='function')ghvNotePut(store,obj);invalidateCache(store);if(store==='settings'&&obj&&refIsKind(obj.id))refSetCache(obj.id,obj.value);return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).put(obj);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
-function dbGetAll(store){return new Promise(function(res,rej){var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).getAll();r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
+function dbPut(store,obj){if(store==='settings'&&obj&&obj.id==='assets'){_assetFeesCache=null;invalidateCache('trades');}if(typeof ghvNotePut==='function')ghvNotePut(store,obj);invalidateCache(store);if(store==='settings'&&obj&&refIsKind(obj.id))refSetCache(obj.id,obj.value);return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).put(obj);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
+function dbGetAll(store){if(store!=='trades')return _dbGetAllRaw(store);return _dbGetAllRaw(store).then(async function(rows){if(rows.length)await _getAssetFeesForType('');return Promise.all(rows.map(applyNetOutcome));});}
+function _dbGetAllRaw(store){return new Promise(function(res,rej){var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).getAll();r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
+// Deletes a row, noting the deletion for GitHub sync and clearing that store's cache.
 function dbDelete(store,id){if(typeof ghvNoteDel==='function')ghvNoteDel(store,id);invalidateCache(store);return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).delete(id);r.onsuccess=function(){res()};r.onerror=function(){rej(r.error)};});}
 function dbClear(store){invalidateCache(store);return(typeof ghvNoteClear==='function'?ghvNoteClear(store):Promise.resolve()).then(function(){return new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');var r=tx.objectStore(store).clear();r.onsuccess=function(){res()};r.onerror=function(){rej(r.error)};});}).then(function(v){invalidateCache(store);return v;});}
-function dbGet(store,id){return new Promise(function(res,rej){var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).get(id);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
+function dbGet(store,id){if(store!=='trades')return _dbGetRaw(store,id);return _dbGetRaw(store,id).then(applyNetOutcome);}
+function _dbGetRaw(store,id){return new Promise(function(res,rej){var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).get(id);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
 // ══ In-memory read cache ══════════════════════════
 // Caches the two hot stores (trades, sessions) so multiple render functions
 // that fire in the same tick share one IDB round-trip instead of each
 // issuing their own.  Call invalidateCache(store) whenever a write commits.
 var _dbCache={};
 var _dbCacheInflight={};
+// Drops the cached rows of one store, or of all stores when called without a name.
 function invalidateCache(store){
   if(store){delete _dbCache[store];delete _dbCacheInflight[store];}
   else{_dbCache={};_dbCacheInflight={};}
 }
+// All rows of a store, read once and cached until invalidateCache. Do not mutate the returned objects.
 function dbGetAllCached(store){
   if(_dbCache[store])return Promise.resolve(_dbCache[store].slice());
   if(_dbCacheInflight[store])return _dbCacheInflight[store].then(function(r){return r.slice();});
@@ -8339,6 +8362,7 @@ function dbGetAllCached(store){
 // to `def` both when the key is missing AND on any read error, so callers
 // always get a usable default shape instead of undefined.
 async function getSetting(key,def){try{var s=await dbGet('settings',key);return s?s.value:def;}catch(e){return def;}}
+// Saves one value in the settings store.
 async function setSetting(key,value){await dbPut('settings',{id:key,value:value});}
 // ── Strategy & error-type IDs ── same idea as checklist item ids. Config stores [{id,name}] and trades store
 // t.strategyId / t.errorIds, so renaming only changes the config — no trade is touched.
@@ -9062,6 +9086,7 @@ async function renderChecklistEditor(){
   el.appendChild(grid);
   updateSrTotalWeightDisplay();
 }
+// Builds one draggable checklist-section card (DOM element) for the checklist editor.
 function buildEditorCard(sec,idx,total){
   var div=document.createElement('div');
   div.className='cl-card cl-card-draggable';
@@ -12149,7 +12174,9 @@ function _logCalcUnits(sym,entry,sl,balance,riskPct,ctx,marginAmt,marginRate,noC
   var riskDollar=balance*(riskPct/100);
   var pip=inst.pip;
   var qCcy=(acctCcy==='CAD'&&isCadListed(sym))?'CAD':(inst.pvp!=null)?'USD':(inst.quote||'USD');
-  var q2a=qCcy===acctCcy?1:(qCcy==='USD'?fxm:fxm/entry);
+  var _pc=pairCcys(sym),q2a;
+  if(_pc.q===acctCcy)q2a=1;else if(_pc.b===acctCcy)q2a=1/entry;else if(usdOnCad(sym,acctCcy))q2a=fxm;
+  else{q2a=(_logQ&&_logQ.q>0&&_logQ.pair===sym&&_logQ.acct===acctCcy)?_logQ.q:null;if(!q2a)return null;}
   var pvp=(inst.pvp!=null?inst.pvp:(inst.contract*pip))*q2a;
   var slDist=Math.abs(entry-sl);
   if(slDist===0)return null;
@@ -12241,6 +12268,7 @@ async function _onEditedTradeSessionMoved(sess){
       // position (e.g. $1k can't buy EUR/USD 1:1), leverage is used instead of shrinking it.
       // (Margin amount / interest rate fields are left exactly as the person entered them.)
       var _inf={};
+      if(needsQuoteRate(pair,_acctCtx.ccy)&&!usdOnCad(pair,_acctCtx.ccy)){logQuote(pair);if(_logQ&&_logQ.p)await _logQ.p;}
       var units=_logCalcUnits(pair,entry,sl,equity,riskPct,_acctCtx,null,null,true,_inf);
       if(units==null&&typeof calcSyncAssets==='function'){
         // Calculator pair specs are built from Assets & pairs — make sure they're loaded, retry once
@@ -12280,6 +12308,7 @@ async function _onEditedTradeSessionMoved(sess){
     if(typeof _validatePartialQty==='function')_validatePartialQty();
   }catch(e){console.error(e);}
 }
+// ══ Session selection and review state ══
 // Auto-populate account size from selected session
 // userChanged===true only when the person picked a session in the dropdown (never for the
 // programmatic calls from populateSessionSelects()).
@@ -12644,6 +12673,7 @@ async function populateSessionSelects(restoreSessionId){
 // ══ Navigation ════════════════════════════════════
 var pageMap={review:{title:'Review',sub:'Weekly, monthly, quarterly & yearly performance reviews'},'pre-checklist':{title:'Pre-trade checklist',sub:'Calendar → Checklist → Calculator → Log trade'},dashboard:{title:'Dashboard',sub:'Overview of your trading performance'},log:{title:'Log trade',sub:'Record a new trade entry'},history:{title:'Trade history',sub:'Browse and filter all your trades'},sessions:{title:'Sessions',sub:'Manage your trading session periods'},'checklist-editor':{title:'Checklist editor',sub:'Edit checklist items globally'},backup:{title:'Settings',sub:'Backup, sync, integrations and AI configuration'},montecarlo:{title:'Monte Carlo',sub:'Simulate future equity paths from historical trade data'},calculator:{title:'Position Size Calculator',sub:'Forex · Crypto · Gold · Stocks · Indices'},calendar:{title:'Calendar view',sub:'Visual trade activity by day, week and year'},'ai-analyzer':{title:'AI Trade Analyzer',sub:'Intelligent session review powered by AI'},'price-alerts':{title:'Price Alerts',sub:'Get notified on your phone when a price target is hit'},'watchlist':{title:'Watchlist',sub:'Track assets you\'re keeping an eye on'},fxstreet:{title:'Economic calendar',sub:'ForexFactory calendar — check before trading'},'trade-analytics':{title:'Trade Analytics',sub:'Overview, mistakes, risk, discipline, timing & markets'},edge:{title:'Edge Analyzer',sub:'Is there a statistically real edge in your logged trades?'},'fx-tracker':{title:'USD/CAD Tracker',sub:'Track your CAD→USD conversions and currency gains/losses'},earnings:{title:'Earnings',sub:'Earnings calendar for the current quarter — by day, week or table'},'notes':{title:'Notes',sub:'Todos, reminders and things to remember — your personal sticky-note board'}};;
 var _currentPage='dashboard';
+// Switches the visible page and highlights btn in the sidebar. Leaving the log form or calculator clears it, except on some moves within the trade-entry flow.
 function nav(id,btn){
   drillClose();
   var _navPrevPage=_currentPage;
@@ -13208,6 +13238,7 @@ document.addEventListener('DOMContentLoaded',function(){
     _wireTfZoneContainerDrag(group);
   });
 });
+// Skipped checkbox handler: shows/hides "why skipped" and updates account size (skipped and taken trades compound separately).
 function onSkippedChange(){
   var isSkipped=document.getElementById('f-skipped').checked;
   var whySection=document.getElementById('why-skipped-section');
@@ -13646,6 +13677,7 @@ function removePartialTP(id){
   renderPartialTPs(); // calls recalc internally when list becomes empty; _validatePartialQty otherwise
   if(_partialTPs.length>0)recalc(); // still needed for non-empty case (renderPartialTPs only calls recalc on empty)
 }
+// Redraws the partial take-profit rows in the trade log form from _partialTPs.
 function renderPartialTPs(){
   var list=document.getElementById('partial-tp-list');
   var descRow=document.getElementById('partial-tp-desc-row');
@@ -13793,20 +13825,157 @@ function clearPartialTPs(){
 // session (onSessionChange) or from a saved trade (editTrade). A saved trade stores its own
 // `ccy` + `fxRate`, so its P/L stays reproducible and never drifts with the live rate.
 var _acctCtx={ccy:'USD',rate:1};
-function ctxFromTrade(t){return(t&&t.ccy==='CAD'&&t.fxRate>0)?{ccy:'CAD',rate:t.fxRate}:{ccy:'USD',rate:1};}
+function ctxFromTrade(t){var c=(t&&t.ccy==='CAD')?{ccy:'CAD',rate:t.fxRate>0?t.fxRate:1}:{ccy:'USD',rate:1};if(t&&t.quoteRate>0&&t.quoteRateAcct===c.ccy&&t.quoteRateCcy===pairCcys(t.pair).q)c.q=t.quoteRate;return c;}
 // Divisor that turns an amount in the pair's QUOTE currency into the ACCOUNT currency.
 //   quote = account currency        -> 1   (USD/CAD on a CAD account)
 //   quote = USD                     -> 1/rate (1 on a USD account)
 //   other quote (JPY, CHF, ...)     -> entry/rate (treated as a USD-base pair, as before)
 function quoteConvFactor(pair, entry, ctx){
-  ctx=ctx||_acctCtx;
-  var quoteCcy='USD';
-  if(pair&&typeof pair==='string'&&pair.indexOf('/')!==-1)quoteCcy=pair.slice(pair.indexOf('/')+1).trim().toUpperCase();
-  var rate=(ctx.ccy==='CAD'&&ctx.rate>0)?ctx.rate:1;
-  if(ctx.ccy==='CAD'&&isCadListed(pair))return 1;
-  if(quoteCcy===ctx.ccy)return 1;
-  if(quoteCcy==='USD'||!entry)return 1/rate;
+  if(!ctx){ctx=_acctCtx;if(_logQ&&_logQ.q>0&&_logQ.pair===pair&&_logQ.acct===ctx.ccy)ctx={ccy:ctx.ccy,rate:ctx.rate,q:_logQ.q};}
+  var p=pairCcys(pair),rate=(ctx.ccy==='CAD'&&ctx.rate>0)?ctx.rate:1;
+  if(p.q===ctx.ccy)return 1;
+  if(p.b===ctx.ccy&&entry)return entry;
+  if(ctx.q>0)return 1/ctx.q;
+  if(p.q==='USD'||!entry)return 1/rate; // no Bank rate: the rate saved at entry
   return entry/rate;
+}
+// ── Cross-pair conversion: Bank of Canada daily rates (free, no key) ──
+// quoteRate = account currency per 1 unit of the pair's quote currency, stored on the trade.
+var FX_CODES='USD CAD EUR GBP JPY CHF AUD NZD HKD SGD CNY CNH INR MXN NOK SEK DKK PLN CZK HUF ZAR TRY BRL KRW TWD IDR RUB SAR PEN THB'.split(' ');
+function pairCcys(pair){
+  var s=String(pair||'').trim().toUpperCase(),b='',q='USD';
+  if(isCadListed(s))return{b:'',q:'CAD'};
+  var IDX={UK100:'GBP',FTSE100:'GBP',GER40:'EUR',DE40:'EUR',GER30:'EUR',DE30:'EUR',DAX:'EUR',GDAXI:'EUR',FRA40:'EUR',EU50:'EUR',JP225:'JPY',AUS200:'AUD',HK50:'HKD'};
+  if(IDX[s])return{b:'',q:IDX[s]};
+  if(s.indexOf('/')!==-1){b=s.split('/')[0].trim();q=s.split('/')[1].trim();}
+  else if(s.length===6&&(FX_CODES.indexOf(s.slice(0,3))>=0||/^(XAU|XAG|XPT|XPD|BTC|ETH)/.test(s))&&FX_CODES.indexOf(s.slice(3))>=0){b=s.slice(0,3);q=s.slice(3);}
+  if(/^(USDT|USDC|BUSD|TUSD|FDUSD|DAI)$/.test(q))q='USD';
+  return{b:b,q:q};
+}
+// A Bank of Canada rate is needed unless P/L is already in the account currency, or the pair's own
+// price converts it (pair starts with the account currency, e.g. USD/JPY on a USD account).
+function needsQuoteRate(pair,acct){if(!pair)return false;var p=pairCcys(pair);return p.q!==acct&&p.b!==acct;}
+function usdOnCad(pair,acct){return acct==='CAD'&&pairCcys(pair).q==='USD';}
+// Entry-side values (position value, margin) on a CAD account use the rate at entry.
+function entryConv(pair,entry){return(usdOnCad(pair,_acctCtx.ccy)&&_acctCtx.rate>0)?1/_acctCtx.rate:quoteConvFactor(pair,entry);}
+var _bocMem={},_logQ=null,_calcQ=null;
+function bocFetch(from,to,start,end){
+  var series=[from,to].filter(function(c){return c!=='CAD';}).map(function(c){return 'FX'+c+'CAD';});
+  var st=new Date(start+'T12:00:00Z');st.setUTCDate(st.getUTCDate()-14);
+  var ab=new AbortController();setTimeout(function(){ab.abort();},10000);
+  return fetch('https://www.bankofcanada.ca/valet/observations/'+series.join(',')+'/json?start_date='+st.toISOString().slice(0,10)+'&end_date='+end,{signal:ab.signal})
+    .then(function(r){return r.ok?r.json():null;}).then(function(j){
+      return((j&&j.observations)||[]).filter(function(o){return series.every(function(x){return o[x]&&parseFloat(o[x].v)>0;});}).sort(function(a,b){return a.d<b.d?-1:1;});
+    }).catch(function(){return[];});
+}
+// Latest published rate on or before `date`, no more than 14 days old.
+function bocPick(obs,from,to,date){
+  var min=new Date(date+'T12:00:00Z');min.setUTCDate(min.getUTCDate()-14);min=min.toISOString().slice(0,10);
+  var o=obs.filter(function(x){return x.d<=date&&x.d>=min;}).pop();if(!o)return null;
+  function cad(c){return c==='CAD'?1:parseFloat(o['FX'+c+'CAD'].v);}
+  return{q:cad(from)/cad(to),date:o.d};
+}
+function bocSave(k,res,date){
+  var old=new Date();old.setDate(old.getDate()-5);
+  if(res&&(res.date===date||date<old.toISOString().slice(0,10))){try{var m=JSON.parse(localStorage.getItem('tj-boc-rates')||'{}');m[k]=res;localStorage.setItem('tj-boc-rates',JSON.stringify(m));}catch(e){}}
+  else setTimeout(function(){delete _bocMem[k];},30000);
+  return res;
+}
+function bocRate(from,to,date){
+  var k=from+'|'+to+'|'+date;if(_bocMem[k])return _bocMem[k];
+  var store={};try{store=JSON.parse(localStorage.getItem('tj-boc-rates')||'{}');}catch(e){}
+  if(store[k])return Promise.resolve(store[k]);
+  return _bocMem[k]=bocFetch(from,to,date,date).then(function(obs){return bocSave(k,bocPick(obs,from,to,date),date);});
+}
+async function bocPrime(from,to,dates){
+  dates.sort();var obs=await bocFetch(from,to,dates[0],dates[dates.length-1]);
+  if(obs.length)dates.forEach(function(d){var k=from+'|'+to+'|'+d,r=bocPick(obs,from,to,d);if(r)_bocMem[k]=Promise.resolve(bocSave(k,r,d));});
+}
+function _todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// Rate box with the info icon. The rate can be overridden with the broker's own.
+function fxqBox(id,st){
+  var el=document.getElementById(id);if(!el)return;
+  if(!st){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  if(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+  var from=escHtml(pairCcys(st.pair).q),to=escHtml(st.acct);
+  var src=st.q>0?(st.src==='manual'?'your own rate':'Bank of Canada, '+escHtml(st.date)):(st.loading?'getting Bank of Canada rate…':(usdOnCad(st.pair,st.acct)?'no Bank of Canada rate: using your entry rate':'<b style="color:var(--red)">no Bank of Canada rate: type your broker’s rate</b>'));
+  el.innerHTML='<span>1 '+from+' = <input type="number" step="any" min="0" style="width:120px;display:inline-block" value="'+(st.q>0?+st.q.toFixed(8):'')+'" onchange="fxqManual(\''+id+'\',this.value)"> '+to+'</span> '
+    +'<span class="th-info" tabindex="0">i<span class="th-info-tip"><b>Rate used to convert P/L</b><br>Bank of Canada daily average rate (indicative), published once per business day by 16:30 ET. '+from+'→'+to+' is worked out from the Bank’s CAD rates. A closed trade uses the latest rate on or before its exit date. Your broker’s rate can differ: type it here to override, or clear the box to go back to the Bank’s.</span></span> <span style="color:var(--text3)">'+src+'</span>';
+}
+function fxqManual(id,v){
+  var st=id==='f-qrate'?_logQ:_calcQ;if(!st)return;v=parseFloat(v);
+  if(v>0){st.q=v;st.src='manual';st.date=_todayKey();st.loading=false;}
+  else if(id==='f-qrate')_logQ=null;else _calcQ=null;
+  if(id==='f-qrate')recalc();else calcCalc();
+}
+function _newQ(pair,acct,want,done){
+  var st={pair:pair,acct:acct,want:want,q:null,loading:true};
+  st.p=bocRate(pairCcys(pair).q,acct,want).then(function(r){st.loading=false;if(r&&st.src!=='manual'){st.q=r.q;st.date=r.date;st.src='BoC';}done(st);});
+  return st;
+}
+// Log form: returns false while a needed rate is missing.
+function logQuote(pair){
+  var acct=_acctCtx.ccy;
+  if(!pair||!needsQuoteRate(pair,acct)){fxqBox('f-qrate',null);return true;}
+  var want=(document.getElementById('f-xtime-date')||{}).value||_todayKey(),s=_logQ;
+  if(!s||s.pair!==pair||s.acct!==acct||(s.src!=='manual'&&s.want!==want)){
+    if(_calcQ&&_calcQ.src==='manual'&&_calcQ.pair===pair&&_calcQ.acct===acct)_logQ={pair:pair,acct:acct,want:want,q:_calcQ.q,date:_calcQ.date,src:'manual'};
+    else _logQ=_newQ(pair,acct,want,function(st){if(_logQ===st)recalc();});
+  }
+  fxqBox('f-qrate',_logQ);return _logQ.q>0||(usdOnCad(pair,acct)&&_acctCtx.rate>0);
+}
+function calcQuote(sym,acct){
+  if(!_calcQ||_calcQ.pair!==sym||_calcQ.acct!==acct||(!_calcQ.q&&!_calcQ.loading&&Date.now()-_calcQ.at>30000)){
+    _calcQ=_newQ(sym,acct,_todayKey(),function(st){if(_calcQ===st)calcCalc();});_calcQ.at=Date.now();
+  }
+  fxqBox('calc-qrate',_calcQ);return _calcQ.q;
+}
+// Fill in / refresh the rate on saved cross-pair trades, then re-run balances.
+var _recBusy=false;
+async function reconcileQuoteRates(){
+  if(_recBusy)return 0;_recBusy=true;var n=0,miss=0,sess={};
+  try{
+    var trades=(await dbGetAll('trades')).filter(function(t){return t.pair&&parseFloat(t.exitPrice)>0&&pairCcys(t.pair).q!==tradeCcy(t);});
+    var dayOf=function(t){return String(t.exitTime||t.entryTime||t.savedAt||'').slice(0,10);};
+    var need=function(t){return needsQuoteRate(t.pair,tradeCcy(t))&&dayOf(t)&&!(ctxFromTrade(t).q>0&&(t.quoteRateSrc==='manual'||t.quoteRateDate>=dayOf(t)));};
+    var groups={};trades.filter(need).forEach(function(t){var k=pairCcys(t.pair).q+'|'+tradeCcy(t);(groups[k]=groups[k]||[]).push(dayOf(t));});
+    for(var k in groups){if(groups[k].length>1)await bocPrime(k.split('|')[0],k.split('|')[1],groups[k]);}
+    for(var t of trades){
+      var acct=tradeCcy(t),newRate=false;
+      if(need(t)){
+        var r=await bocRate(pairCcys(t.pair).q,acct,dayOf(t));
+        if(r&&!(ctxFromTrade(t).q>0&&r.date===t.quoteRateDate)){Object.assign(t,{quoteRate:r.q,quoteRateDate:r.date,quoteRateSrc:'BoC',quoteRateAcct:acct,quoteRateCcy:pairCcys(t.pair).q});newRate=true;}
+        else if(!r&&!(ctxFromTrade(t).q>0)&&!usdOnCad(t.pair,acct))miss++;
+      }
+      var c=JSON.parse(JSON.stringify(t));recomputeTradeFields(c);
+      if(!newRate&&!(Math.abs((parseFloat(c.plDollar)||0)-(parseFloat(t.plDollar)||0))>0.005))continue;
+      await applyNetOutcome(c);await dbPut('trades',c);n++;if(c.sessionId)sess[c.sessionId]=1;
+    }
+    if(n)await rebalanceSession(Object.keys(sess));
+    if(miss)toast(miss+' trade(s) have no exchange rate yet, so their P/L is NOT correct. Connect to the internet and reload, or edit the trade and type the rate.','err');
+  }catch(e){console.warn('Rate refresh:',e.message);}
+  _recBusy=false;return n;
+}
+// ── Win / Loss / Break-even is decided on NET P/L (after fees) ──
+function netOutcome(v){var c=Math.round(v*100);return c>0?1:(c<0?0:0.5);}
+// Gross R comes from prices; net R takes fees off as a share of the money at risk at the stop.
+function applyNetR(t,fee){
+  var e=parseFloat(t.entryPrice),x=parseFloat(t.exitPrice),sl=parseFloat(t.stopLoss),qty=parseFloat(t.qty),pl=parseFloat(t.plDollar);
+  var risk$=parseFloat(t.riskDollar)||(parseFloat(t.acct)*parseFloat(t.riskpct)/100)||0,hasSl=sl>0&&e>0&&sl!==e,g=null;
+  if(hasSl&&x>0)g=(/^long$/i.test(t.type||'Long')?x-e:e-x)/Math.abs(e-sl);
+  else if(risk$>0&&pl)g=pl/risk$;
+  if(g==null)return t;
+  var risk=(hasSl&&qty>0)?toAccountPL(Math.abs(e-sl)*qty,t.pair,x||e,t):risk$;
+  t.grossRR=parseFloat(g.toFixed(3));
+  t.actualRR=(fee>0&&risk>0)?parseFloat((g-fee/risk).toFixed(3)):t.grossRR;
+  return t;
+}
+async function applyNetOutcome(t){
+  if(t&&t.winLoss!=null&&t.winLoss!==''&&isFinite(parseFloat(t.plDollar))){
+    try{var f=await computeTradeFeesAsync(t);var fee=f?f.total:0;t.winLoss=netOutcome(parseFloat(t.plDollar)-fee);applyNetR(t,fee);}catch(e){console.warn('Net outcome:',e.message);}
+  }
+  return t;
 }
 function isCadListed(s){return /\.(TO|V|NE|CN)$/i.test(s||'')&&!/\.U\.(TO|V|NE|CN)$/i.test(s||'');}
 function toAccountPL(rawPL, pair, entry, t){
@@ -13871,14 +14040,13 @@ function computePartialPL(entry, sl, qty, type, acct, riskDollar, pair){
     var pPrice=parseFloat(p.price);
     var pQty=parseFloat(p.qty);
     var diff=type==='Long'?(pPrice-entry):(entry-pPrice);
-    totalPL+=diff*pQty;
+    totalPL+=toAccountPL(diff*pQty,pair,pPrice);
   });
   // Add remainder if final exit is set
   if(remainderQty>0.000001&&finalExit){
     var remDiff=type==='Long'?(finalExit-entry):(entry-finalExit);
-    totalPL+=remDiff*remainderQty;
+    totalPL+=toAccountPL(remDiff*remainderQty,pair,finalExit);
   }
-  totalPL=toAccountPL(totalPL,pair,entry);
   var plPct=(totalPL/acct)*100;
   var slDist=sl&&sl!==entry?Math.abs(entry-sl):0;
   var arr=null;
@@ -13946,6 +14114,7 @@ function _tradePlannedTP(trade){
   var d = Math.abs(e - sl);
   return { price: price, r: (d > 0) ? Math.round(Math.abs(price - e) / d * 100) / 100 : (rr > 0 ? rr : null) };
 }
+// Recalculates the trade log form from its price inputs; also sets Long/Short from entry vs stop loss.
 function recalc(){
   var entry=parseFloat(document.getElementById('f-entry').value)||0;
   var slPrice=parseFloat(document.getElementById('f-sl-price').value)||0;
@@ -13971,6 +14140,7 @@ function recalc(){
   var pairEl=document.getElementById('f-pair');
   var pair=pairEl?pairEl.value:'';
   var riskDollar=acct*(riskpct/100);
+  var _fxOk=logQuote(pair);
   function set(id,val,cls){var el=document.getElementById(id);if(!el)return;el.textContent=val;el.className='ci-val'+(cls?' '+cls:'');}
   set('c-risk','$'+riskDollar.toFixed(2));
   set('c-riskpct2','('+riskpct.toFixed(2)+'%)');
@@ -13987,7 +14157,7 @@ function recalc(){
   else set('c-qty','—');
   // Position value (entry × qty)
   if(entry&&qty){
-    var posVal=entry*qty;
+    var posVal=entry*qty/entryConv(pair,entry);
     set('c-posval','$'+posVal.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}));
   } else set('c-posval','—');
   // Check if partials override the calculation
@@ -14000,7 +14170,7 @@ function recalc(){
     arr=partialResult.arr;
   } else if(entry&&exit&&qty){
     var exitDiff=type==='Long'?exit-entry:entry-exit;
-    var pl=toAccountPL(exitDiff*qty,pair,entry);
+    var pl=toAccountPL(exitDiff*qty,pair,exit);
     if(entry&&slPrice&&slDist>0){
       var exitDist=Math.abs(exit-entry);
       arr=(exitDiff>=0?1:-1)*(exitDist/slDist);
@@ -14010,7 +14180,7 @@ function recalc(){
   }
   if(arr!=null){
     var arrCls=arr>=0?'pos':'neg';
-    set('c-arr',arr.toFixed(2)+'R',arrCls);
+    window._grossArr=arr;set('c-arr',arr.toFixed(2)+'R',arrCls);
     var ad=document.getElementById('tp-arr-display');if(ad)ad.value=arr.toFixed(2)+'R';
   } else {
     set('c-arr','—');
@@ -14034,7 +14204,7 @@ function recalc(){
     var wld=document.getElementById('f-winloss-display');if(wld){wld.value=winLossDisplay;wld.style.color=isWin?'var(--green)':(diff<0?'var(--red)':'var(--amber)');}
     var wlh=document.getElementById('f-winloss');if(wlh)wlh.value=isWin?'1':(diff<0?'0':'0.5');
     if(qty){
-      var pl2=toAccountPL(diff*qty,pair,entry);
+      var pl2=toAccountPL(diff*qty,pair,exit);
       var plPct=(pl2/acct)*100;
       var cls2=pl2>=0?'pos':'neg';
       set('c-pl',(pl2>=0?'+':'')+pl2.toFixed(2),cls2);
@@ -14063,7 +14233,8 @@ function recalc(){
   // Async fee update (debounced to avoid rapid IDB reads)
   try{ _syncBorrowedAutoLock(entry, qty, (document.getElementById('f-pair')||{}).value||''); }catch(e){}
   try{ _updatePosValInfo(entry, qty, (document.getElementById('f-pair')||{}).value||''); }catch(e){}
-  recalcFeesAsync(entry, qty, durMin, type);
+  if(!_fxOk){set('c-pl','—');set('c-plpct','');set('c-posval','—');}
+  recalcFeesAsync(_fxOk?entry:0, qty, durMin, type);
 }
 // Debounced async fee updater — reads asset fees from IDB then updates fee strip
 // ── Manual fees + trade-level margin interest (Log Trade form) ──────────────
@@ -14126,7 +14297,7 @@ function _updatePosValInfo(entry,qty,pair){
   var type=(document.getElementById('f-margin-type')||{}).value||'';
   var acct=parseFloat((document.getElementById('f-acct')||{}).value)||0;
   var total=(_fAcctTotalNum>0)?_fAcctTotalNum:acct;
-  var conv=1;try{conv=quoteConvFactor(pair,entry)||1;}catch(e){conv=1;}
+  var conv=1;try{conv=entryConv(pair,entry)||1;}catch(e){conv=1;}
   var pos=(entry*qty)/conv;
   var col=parseFloat((document.getElementById('f-margin-collat')||{}).value);
   col=(col>0&&isFinite(col)&&(type==='leverage'||type==='borrowed'))?col:0;
@@ -14150,7 +14321,7 @@ var _fCollatAuto=false,_fCollatPrev='';
 function _borrowedAutoLock(entry,qty,pair){
   var acct=parseFloat((document.getElementById('f-acct')||{}).value)||0;
   if(!(acct>0))return null;
-  var pos=(entry>0&&qty>0)?(entry*qty)/quoteConvFactor(pair,entry):0;
+  var pos=(entry>0&&qty>0)?(entry*qty)/entryConv(pair,entry):0;
   var v=(pos>0&&isFinite(pos))?Math.min(pos,acct):acct;
   return Math.round(v*100)/100;
 }
@@ -14242,7 +14413,7 @@ function _collectFeeOpts(entry, qty, pair){
     o.marginCollateral = (_bcol > 0) ? _bcol : null;
   }
   if(o.marginRate > 0 && entry > 0 && qty > 0){
-    o.marginBorrowed = Math.max(0, (entry*qty)/quoteConvFactor(pair, entry) - acct);
+    o.marginBorrowed = Math.max(0, (entry*qty)/entryConv(pair, entry) - acct);
   }
   return o;
 }
@@ -14278,6 +14449,18 @@ function _updateMarginNote(o, durMin){
   el.style.display = '';
 }
 var _recalcFeesTimer = null;
+function _showNetOutcome(fee){
+  var g=parseFloat((document.getElementById('c-pl')||{}).textContent),d=document.getElementById('f-winloss-display'),h=document.getElementById('f-winloss');
+  if(!isFinite(g)||!d||!d.value)return;
+  var v=function(i){return parseFloat((document.getElementById(i)||{}).value)||0;};
+  var e=v('f-entry'),sl=v('f-sl-price'),q=v('f-qty'),pr=(document.getElementById('f-pair')||{}).value||'';
+  var risk=(e&&sl&&e!==sl&&q)?toAccountPL(Math.abs(e-sl)*q,pr,v('f-exit')||e):v('f-acct')*v('f-riskpct')/100;
+  var ae=document.getElementById('c-arr');
+  if(fee>0&&risk>0&&ae&&ae.textContent!=='—'&&isFinite(window._grossArr)){var nr=window._grossArr-fee/risk;ae.textContent=nr.toFixed(2)+'R';ae.className='ci-val '+(nr>=0?'pos':'neg');var ad=document.getElementById('tp-arr-display');if(ad)ad.value=nr.toFixed(2)+'R';}
+  var o=netOutcome(g-fee),txt=o===1?'Win':(o===0?'Loss':'Break-even');
+  d.value=txt+(d.value.indexOf('(partial)')>=0?' (partial)':'');d.style.color=o===1?'var(--green)':(o===0?'var(--red)':'var(--amber)');
+  if(h)h.value=String(o);var st=document.getElementById('c-status');if(st)st.textContent=txt;
+}
 function recalcFeesAsync(entry, qty, durMin, direction){
   clearTimeout(_recalcFeesTimer);
   _recalcFeesTimer = setTimeout(function(){
@@ -14298,6 +14481,7 @@ function recalcFeesAsync(entry, qty, durMin, direction){
       _updateMarginNote(feeOpts, durMin);
       _lastCalcFees = feeResult;
       _renderFeeStrip(feeResult, qty > 0 ? entry : 0);
+      _showNetOutcome(feeResult?feeResult.total:0);
     });
   }, 80);
 }
@@ -14686,6 +14870,10 @@ async function saveTrade(){
     .map(function(p){return{price:parseFloat(p.price),qty:parseFloat(p.qty)};});
   var partialDesc=(document.getElementById('partial-tp-desc')||{}).value||'';
   // Compute P/L: use partial-aware if partials exist, else standard
+  if(needsQuoteRate(pair,_acctCtx.ccy)){
+    logQuote(pair);if(_logQ&&_logQ.p)await _logQ.p;
+    if(!logQuote(pair)&&(exit>0||_partialTPs.some(function(p){return parseFloat(p.price)>0;}))){toast('No exchange rate for '+pair+' yet. Check your connection, or type your broker’s rate in the rate box.','err');return;}
+  }
   var pl, plPct, arr, winLoss;
   var partialResult=partialTPsSaved.length>0?computePartialPL(entry,sl,actualQty,type,acct,riskDollar,pair):null;
   if(partialResult){
@@ -14697,7 +14885,7 @@ async function saveTrade(){
     if(partialResult.effectiveExit>0)exit=parseFloat(partialResult.effectiveExit.toFixed(10));
   } else {
     var diff=entry&&exit?(type==='Long'?exit-entry:entry-exit):0;
-    pl=actualQty?toAccountPL(diff*actualQty,pair,entry):0;
+    pl=actualQty?toAccountPL(diff*actualQty,pair,exit||entry):0;
     plPct=acct?(pl/acct)*100:0;
     arr=null;
     if(entry&&exit&&actualQty){
@@ -14752,6 +14940,7 @@ async function saveTrade(){
     errors:(document.getElementById('f-error-val').value||'').split(',').filter(Boolean),
     acct,riskpct,riskDollar:parseFloat(riskDollar.toFixed(2)),
     ccy:_acctCtx.ccy,fxRate:_acctCtx.ccy==='CAD'?_acctCtx.rate:null,
+    ...((needsQuoteRate(pair,_acctCtx.ccy)&&_logQ&&_logQ.q>0)?{quoteRate:_logQ.q,quoteRateDate:_logQ.date,quoteRateSrc:_logQ.src,quoteRateAcct:_acctCtx.ccy,quoteRateCcy:pairCcys(pair).q}:{}),
     plannedPartials:_plannedPartials||null,plannedTP:_plannedTP||null,
     entryPrice:entry,stopLoss:sl,exitPrice:exit,qty:actualQty,
     targetRR:trr,actualRR:(arr!=null)?parseFloat(arr.toFixed(3)):null,
@@ -14793,6 +14982,8 @@ async function saveTrade(){
     loggedAt:editingId?(_oldLoggedAt||new Date().toISOString()):new Date().toISOString()
   };
   tradeApplyRefs(trade); // the form works in names; the trade stores strategyId / errorIds
+  await applyNetOutcome(trade);
+  if(_calcQ&&_calcQ.src==='manual')_calcQ=null;
   await dbPut('trades',trade);
   // Update currentEquity for the affected session(s).
   // If the trade was moved from one session to another (oldSessionId !== sessionId),
@@ -14849,6 +15040,7 @@ function cancelEdit(goBack){
 // number to keep (used by editTrade so the form doesn't overwrite it with a
 // freshly generated one); otherwise a new trade # is generated.
 async function clearForm(skipCancelEdit){
+  _logQ=null;fxqBox('f-qrate',null);
   _plannedPartials=null;_plannedTP=null;_exitAuto={exit:null,partials:null,tpChg:null};_legacyTpChg=null;if(typeof renderPlannedPartials==='function')renderPlannedPartials();
   if(!skipCancelEdit)cancelEdit();
   try{_resetEditTextareaHeights();}catch(e){}
@@ -14969,12 +15161,14 @@ function _fitEditTextareas(){
 }
 // ══ Edit trade ════════════════════════════════════
 var _detailReturnId=null; // id of the trade whose detail modal was open when Edit was clicked
+// Loads a saved trade into the log form for editing, noting whether its detail modal was open.
 async function editTrade(id){
   _histCaptureReturnScroll();
   try{var _dOv=document.getElementById('detail-overlay');_detailReturnId=(_dOv&&_dOv.classList.contains('open'))?id:null;}catch(e){_detailReturnId=null;}
   var trade=await dbGet('trades',id);if(!trade)return;
   editingId=id;
   _acctCtx=ctxFromTrade(trade);updateLogCcyUI();
+  _logQ=_acctCtx.q>0?{pair:trade.pair,acct:trade.quoteRateAcct,want:String(trade.exitTime||'').slice(0,10)||_todayKey(),q:trade.quoteRate,date:trade.quoteRateDate,src:trade.quoteRateSrc}:null;
   // Editing an existing trade is always a permitted way into this form.
   _logFormUnlocked=true;
   await clearForm(true,trade.num||'');
@@ -15400,13 +15594,12 @@ function enrichSkippedPL(trades){
         var pPrice=parseFloat(p.price);
         var pQty=parseFloat(p.qty);
         var diff=isLong?(pPrice-entry):(entry-pPrice);
-        totalPL+=diff*pQty;
+        totalPL+=toAccountPL(diff*pQty,t.pair,pPrice,t);
       });
       if(remainderQty>0.000001&&exit){
         var remDiff=isLong?(exit-entry):(entry-exit);
-        totalPL+=remDiff*remainderQty;
+        totalPL+=toAccountPL(remDiff*remainderQty,t.pair,exit,t);
       }
-      totalPL=toAccountPL(totalPL,t.pair,entry,t);
       plDollar=parseFloat(totalPL.toFixed(2));
       plPct=acct?parseFloat(((plDollar/acct)*100).toFixed(4)):0;
       winLoss=plDollar>0?1:(plDollar<0?0:0.5);
@@ -15434,12 +15627,14 @@ function enrichSkippedPL(trades){
     } else {
       if(!exit)return t; // no exit price and no partials — leave as-is
       var priceDiff=isLong?(exit-entry):(entry-exit);
-      plDollar=parseFloat(toAccountPL(priceDiff*qty,t.pair,entry,t).toFixed(2));
+      plDollar=parseFloat(toAccountPL(priceDiff*qty,t.pair,exit,t).toFixed(2));
       plPct=acct?parseFloat(((plDollar/acct)*100).toFixed(4)):0;
       actualRR=slDist?parseFloat((priceDiff/slDist).toFixed(3)):null;
       winLoss=plDollar>0?1:(plDollar<0?0:0.5);
     }
-    return Object.assign({},t,{plDollar:plDollar,plPct:plPct,winLoss:winLoss,actualRR:actualRR});
+    if(plDollar!=null){var _af=_assetFeesCache&&_assetFeesCache[t.assetType];var _fr=_af?calcTradeFees(_af,qty,entry,t.durationMin||0,t.pair,t.type,{manualFees:t.manualFees||null,marginRate:t.marginRate||null,marginBorrowed:t.marginBorrowed||0,ctx:ctxFromTrade(t)}):null;winLoss=netOutcome(plDollar-(_fr?_fr.total:0));}
+    var _fee=(plDollar!=null&&_fr)?_fr.total:0;
+    return applyNetR(Object.assign({},t,{plDollar:plDollar,plPct:plPct,winLoss:winLoss,actualRR:actualRR}),_fee);
   });
 }
 // ══ History ═══════════════════════════════════════
@@ -15454,6 +15649,7 @@ function enrichSkippedPL(trades){
 // never build a queue deeper than 1.
 var _renderInflight = {};   // { fnName: true }
 var _renderPending  = {};   // { fnName: true }
+// Runs a page render once at a time; calls made meanwhile are merged into a single re-run.
 function guardedRender(name, fn) {
   if (_renderInflight[name]) {
     _renderPending[name] = true;   // coalesce all new arrivals into one re-run
@@ -15480,6 +15676,7 @@ function updateHistEditSessionBtn(){
   btn.style.display=has?'':'none';
   if(has){var o=sel.options[sel.selectedIndex];btn.title='Open settings for '+(o?o.text:'this session');}
 }
+// Draws the History table from the page filters. Also publishes _histAiTrades and _histAiSkipped for AI Analyze.
 function renderHistory()       { guardedRender('renderHistory',       _renderHistoryImpl); }
 var _debouncedRenderHistory = debounce(renderHistory, 250);
 // ── History search ──
@@ -16455,6 +16652,7 @@ if(!window._ttDragRegistered){
     }
   })();
 }
+// Dashboard streak card: consecutive days with at least one logged trade, plus a 14-day strip.
 function _dashRenderHabitStreak(allTrades){
   var el=document.getElementById('dash-habit-streak');
   if(!el)return;
@@ -16557,6 +16755,7 @@ function dashMiniCalNav(dir){
   _dashMiniCalDate=new Date(d.getFullYear(),d.getMonth()+dir,1);
   _dashRenderMiniCal(_dashLastTrades);
 }
+// Redraws the Dashboard; guardedRender merges calls that arrive while a render is running.
 function renderDashboard()     { guardedRender('renderDashboard',     _renderDashboardImpl); }
 function dashClearPairFilter(){ dashPairFilterSelected=null; renderDashboard(); }
 // Switches the "By pair" donut between grouping by pair or by asset type. Any active
@@ -16572,9 +16771,11 @@ function dashSelectPairByIndex(pk,idx){
   dashPairFilterSelected=(dashPairFilterSelected===clickedPair)?null:clickedPair;
   renderDashboard();
 }
+// Public render entry points: each runs its _..Impl function through guardedRender().
 function renderTradeAnalytics(){ guardedRender('renderTradeAnalytics', _renderTradeAnalyticsImpl); }
 function renderEdgeAnalyzer(){ guardedRender('renderEdgeAnalyzer', _renderEdgeAnalyzerImpl); }
 function updateSidebarStats()  { guardedRender('updateSidebarStats',  _updateSidebarStatsImpl); }
+// ══ History table render ══
 // Rebuilds the History table body: loads trades + sessions, filters out
 // archived sessions, applies demo/real mode + the filter bar + starred-only
 // toggle, enriches skipped trades with hypothetical P/L, sorts (with a special
@@ -16750,7 +16951,8 @@ async function _renderHistoryImpl(){
       if(window._histRenderGen !== myGen) return; // abort after await
       var _fopts = null;
       if(cell.dataset.fopts){ try{ var _fo = JSON.parse(cell.dataset.fopts); _fopts = { manualFees:_fo.m, marginRate:_fo.r, marginBorrowed:_fo.b }; }catch(e){ _fopts = null; } }
-      if(cell.dataset.ccy==='CAD'){ _fopts = _fopts || {}; _fopts.ctx = { ccy:'CAD', rate:parseFloat(cell.dataset.fx)||1 }; }
+      _fopts = _fopts || {}; var _ht=(await dbGetAllCached('trades')).find(function(x){return x.id===tid;});
+      _fopts.ctx = _ht ? ctxFromTrade(_ht) : (cell.dataset.ccy==='CAD'?{ccy:'CAD',rate:parseFloat(cell.dataset.fx)||1}:{ccy:'USD',rate:1});
       var feeResult = (assetFees && cell.dataset.open!=='1') ? calcTradeFees(assetFees, qty, entry, dur, pair, dir, _fopts) : null; // open (pending) trades carry no fees yet
       var feeTotal  = (feeResult && feeResult.total > 0) ? feeResult.total : 0;
       cell.innerHTML = feeTotal > 0
@@ -16947,6 +17149,7 @@ function _dmUpdateNavButtons(){
 // Display label for the stored exit-criteria value. The stored value stays "Partial" (analytics and
 // saved trades key off it); only what is shown in the detail modal reads "TP - partial".
 function _exitCritLabel(v){return v==='Partial'?'TP - partial':v;}
+// Opens the trade detail modal for a trade id.
 async function openDetail(id,opts){
   opts=opts||{};
   var trade=await dbGet('trades',id);if(!trade)return;
@@ -16990,7 +17193,7 @@ async function openDetail(id,opts){
   // Top-bar chips: each chip's HTML is built once here (same markup as before for the original
   // chips) and dmRenderTopChips() picks which ones show, in catalog order — see DM_TOPCHIP_CATALOG.
   var _dmPlN=parseFloat(trade.plDollar),_dmPpN=parseFloat(trade.plPct);
-  var _dmPlClr=win?'var(--green)':(_dBE?'var(--amber)':'var(--red)'); // same rule as plColor below (that var isn't assigned yet at this point)
+  var _dmPlClr=_dmPlN>0?'var(--green)':(_dmPlN<0?'var(--red)':'var(--amber)'); // gross figure: its own sign // same rule as plColor below (that var isn't assigned yet at this point)
   var _dmDurTxt=(function(){var tot=trade.durationMin;if(!tot)return'';var d=Math.floor(tot/1440),h=Math.floor((tot%1440)/60),m=tot%60;return(d>0?d+'d ':'')+(h>0?h+'h ':'')+(m>0||(!d&&!h)?m+'m':'');})().trim();
   var _dmMsChip=getMarketSession(trade.entryTime,trade.assetType);
   var _dmErrs=tradeErrorList(trade);
@@ -17062,7 +17265,7 @@ async function openDetail(id,opts){
     ghAutoSync();
   };
   var plStr=(trade.plDollar>=0?'+':'')+trade.plDollar.toFixed(2);
-  var plColor=win?'var(--green)':(_dBE?'var(--amber)':'var(--red)');
+  var plColor=trade.plDollar>0?'var(--green)':(trade.plDollar<0?'var(--red)':'var(--amber)');
   // "(3.37%)" suffix for the Gross / Net P/L amounts in the Result section ('' when the % is unknown)
   var _dmPctTxt=function(p){p=parseFloat(p);return isFinite(p)?'('+p.toFixed(2)+'%)':'';};
   // Net P/L % uses the same base as the trade's own P/L %: balance used, else derived from gross $ / gross %
@@ -17610,6 +17813,7 @@ function dmToggleSSGroup(groupEl){
 var _dmResizerWired=false;
 var _dmDragState=null; // {mode:'h'|'v', resizer, rightPanel|leftPanel, panelsEl, startX|startY, startW|startH}
 function _dmIsMobileLayout(){return window.matchMedia('(max-width:900px)').matches;}
+// Makes the divider between the two trade-detail panels draggable, respecting minimum widths.
 function _wireDetailPanelResizer(){
   var resizer=document.getElementById('dm-panel-resizer');
   var rightPanel=document.getElementById('dm-panel-right');
@@ -18265,7 +18469,7 @@ async function _renderDashboardImpl(){
   var recentRows=recent.map(function(t){
     var win=t.winLoss===1;
     var _rBE=t.winLoss===0.5;
-    var pl=parseFloat(t.plDollar)||0;
+    var pl=(parseFloat(t.plDollar)||0)-(_feeOf[t.id]||0); // net, matches the Win/Loss badge
     var typ=t.type||'';
     return'<tr onclick="openDetail(\''+t.id+'\')">'      +'<td style="color:var(--text);font-weight:600;font-family:DM Mono,monospace">#'+escHtml(t.num||'')+'</td>'      +'<td style="color:var(--text);font-weight:600">'+escHtml(t.pair||'')+'</td>'      +'<td>'+(typ?'<span class="badge '+(typ==='Long'?'badge-green':'badge-red')+'">'+typ+'</span>':'—')+'</td>'      +'<td><span class="badge '+(win?'badge-green':(_rBE?'badge-amber':'badge-red'))+'">'+(win?'Win':(_rBE?'BE':'Loss'))+'</span></td>'      +'<td class="mono" style="color:'+(_rBE?'var(--amber)':(pl>=0?'var(--green)':'var(--red)'))+'">'+((pl>=0?'+':'')+pl.toFixed(2))+'</td>'      +'<td class="mono">'+(t.actualRR!=null?parseFloat(t.actualRR).toFixed(2)+'R':'—')+'</td>'      +'</tr>';
   }).join('');
@@ -18748,6 +18952,7 @@ function _ovRow(label,st,sub,arr){
     '<td class="mono" style="color:'+_ovCol(st.avg)+'">'+_ovMoney(st.avg,true)+'</td>'+
     '<td class="mono" style="color:'+_ovCol(st.net)+'">'+_ovMoney(st.net,true)+'</td></tr>';
 }
+// Draws the Overview analytics (KPIs and charts) from the closed trades passed in.
 function _renderOverviewAnalytics(trades,nm){
   var c=chartColors(true);
   var closed=trades.filter(function(t){return t.winLoss!=null;});
@@ -19153,6 +19358,7 @@ async function _renderEmoCalm(trades){
   setHtml('disc-emo-outcome',_discOutcome(emoAll.filter(function(t){return!isCalm(t);}),emoAll.filter(isCalm),'Calm '+momentName,'not Calm',nm)+
     '<div style="margin-top:4px;color:var(--text3)">Based on '+emoAll.length+' of '+all.length+' trades that have an emotion logged '+momentName+'.</div>');
 }
+// Draws the Process Trends analytics, starting with calm vs unsettled, then date-ordered trends.
 async function _renderProcessTrends(trades){
   trades=trades||[];_ptTrades=trades;_ptSyncBarsUI();_ptEmoApplyMode();
   try{await _renderEmoCalm(trades);}catch(e){console.error('Calm vs unsettled failed',e);}
@@ -19725,7 +19931,7 @@ async function _renderEdgeAnalyzerImpl(){
   trades=trades.slice().sort(tradeCloseSort); // R curve / rolling expectancy in the order trades closed
   var filterSig=[sesF,pairF,dirF,errF,skipF,demoOn?'demo':'live','lr:'+_loggedRange.from+'~'+_loggedRange.to].join('|');
   _renderEdgeFilterViewNote(_edgeTrackFilterView(filterSig));
-  var grossStats=computeEdgeStats(trades);
+  var grossStats=computeEdgeStats(trades.map(function(t){return t.grossRR!=null?Object.assign({},t,{actualRR:t.grossRR}):t;}));
   var feeInfo=await _edgeComputeNetTrades(trades);
   var netStats=computeEdgeStats(feeInfo.netTrades);
   _renderEdgeVerdict(netStats,trades.length,grossStats,feeInfo);
@@ -19790,21 +19996,9 @@ function _renderEdgeCoreStats(stats,totalFiltered,grossStats,feeInfo){
 // trades missing qty/entry-price/risk-dollar data fall back to their gross R (treated as
 // zero-fee) since no cost can be estimated for them without that data.
 async function _edgeComputeNetTrades(trades){
-  var adjustedCount=0,totalFeeR=0;
-  var netTrades=await Promise.all(trades.map(async function(t){
-    if(t.actualRR==null)return t;
-    var riskBasis=(typeof t.riskDollar==='number'&&t.riskDollar>0)?t.riskDollar
-      :((parseFloat(t.acct)||0)&&t.riskpct?parseFloat(t.acct)*(parseFloat(t.riskpct)/100):null);
-    if(!riskBasis||!t.assetType||!t.qty||!t.entryPrice)return t;
-    var feeRes=await computeTradeFeesAsync(t);
-    if(!feeRes||!(feeRes.total>0))return t;
-    var slD=Math.abs((parseFloat(t.entryPrice)||0)-(parseFloat(t.stopLoss)||0));
-    if(parseFloat(t.stopLoss)>0&&slD>0)riskBasis=toAccountPL(slD*parseFloat(t.qty),t.pair,parseFloat(t.entryPrice),t)||riskBasis;
-    var feeR=feeRes.total/riskBasis;
-    adjustedCount++;totalFeeR+=feeR;
-    return Object.assign({},t,{actualRR:parseFloat((t.actualRR-feeR).toFixed(3))});
-  }));
-  return {netTrades:netTrades,adjustedCount:adjustedCount,totalCount:trades.length,avgFeeR:adjustedCount?totalFeeR/adjustedCount:0};
+  var n=0,tot=0;
+  trades.forEach(function(t){if(t.grossRR!=null&&t.actualRR!=null&&t.grossRR!==t.actualRR){n++;tot+=t.grossRR-t.actualRR;}});
+  return {netTrades:trades,adjustedCount:n,totalCount:trades.length,avgFeeR:n?tot/n:0};
 }
 function _edgeSqnLabel(t){
   if(t==null)return'—';
@@ -19939,6 +20133,7 @@ function _fmtDurShort(min){
   if(h>0)return h+'h'+(m>0?' '+m+'m':'');
   return m+'m';
 }
+// Draws per-pair analytics by grouping the trades by pair.
 function _renderPairAnalytics(trades){
   trades=trades||[];
   var c=chartColors(true);
@@ -20057,6 +20252,7 @@ function setTrdVolumeView(view,btnEl){
   }
   _renderVolumeAnalytics(_trdVolumeTrades);
 }
+// ══ Volume and streak analytics ══
 function _renderVolumeAnalytics(trades){
   trades=trades||[];
   _trdVolumeTrades=trades;
@@ -20162,8 +20358,8 @@ function _renderRMultipleAnalytics(trades){
   trades=trades||[];
   var c=chartColors(true);
   var rrTrades=trades.filter(function(t){return t.actualRR!=null;});
-  var winRs=rrTrades.filter(function(t){return t.actualRR>0;}).map(function(t){return t.actualRR;});
-  var lossRs=rrTrades.filter(function(t){return t.actualRR<0;}).map(function(t){return t.actualRR;});
+  var winRs=rrTrades.filter(function(t){return t.winLoss===1;}).map(function(t){return t.actualRR;});
+  var lossRs=rrTrades.filter(function(t){return t.winLoss===0;}).map(function(t){return t.actualRR;});
   var avgWinR=winRs.length?winRs.reduce(function(a,v){return a+v;},0)/winRs.length:null;
   var avgLossR=lossRs.length?lossRs.reduce(function(a,v){return a+v;},0)/lossRs.length:null;
   var payoff=(avgWinR!=null&&avgLossR!=null&&avgLossR!==0)?(avgWinR/Math.abs(avgLossR)):null;
@@ -20201,11 +20397,12 @@ function _renderTargetEfficiencyAnalytics(trades){
   trades=trades||[];
   var c=chartColors(true);
   var withTarget=trades.filter(function(t){return t.targetRR!=null&&t.targetRR>0&&t.actualRR!=null;});
-  var wins=withTarget.filter(function(t){return t.actualRR>0;});
-  var losses=withTarget.filter(function(t){return t.actualRR<=0;});
-  var hitBeat=wins.filter(function(t){return t.actualRR>=t.targetRR;});
-  var cutShort=wins.filter(function(t){return t.actualRR<t.targetRR;});
-  var captureRatios=wins.map(function(t){return (t.actualRR/t.targetRR)*100;});
+  var wins=withTarget.filter(function(t){return t.winLoss===1;});
+  var losses=withTarget.filter(function(t){return t.winLoss!==1;});
+  var _gr=function(t){return t.grossRR!=null?t.grossRR:t.actualRR;};
+  var hitBeat=wins.filter(function(t){return _gr(t)>=t.targetRR;});
+  var cutShort=wins.filter(function(t){return _gr(t)<t.targetRR;});
+  var captureRatios=wins.map(function(t){return (_gr(t)/t.targetRR)*100;});
   var avgCapture=captureRatios.length?captureRatios.reduce(function(a,v){return a+v;},0)/captureRatios.length:null;
   var hitPct=wins.length?(hitBeat.length/wins.length*100):null;
   var cutPct=wins.length?(cutShort.length/wins.length*100):null;
@@ -20508,6 +20705,7 @@ function _renderChecklistItemBreakdown(trades){
   _ibTrades=trades||[];
   renderChecklistItemBreakdown();
 }
+// Draws the per-checklist-item breakdown from cached data and rebuilds its rating dropdown.
 function renderChecklistItemBreakdown(){
   var trades=_ibTrades||[];
   var items=_clAllItemsCache||[];
@@ -20821,6 +21019,7 @@ function _vizHeatCharts(all,host,lEl){
   host.innerHTML=out?'<div class="viz-cgrid">'+out+'</div>':'<div class="empty-state"><p>Not enough data to chart yet</p></div>';
   lEl.innerHTML=M==='count'?'Tallest, brightest bar in each chart = where you take the most entries':'Green = better, red = worse (brighter = stronger vs your own range) \u00b7 slightly dimmer = fewer than 3 closed trades \u00b7 hover a bar for details';
 }
+// Draws the entry-time heatmap, its verdict and legend from _vizHeat.trades.
 function _vizHeatRender(){
   var host=document.getElementById('viz-heat-grid');if(!host)return;
   var vEl=document.getElementById('viz-heat-verdict'),lEl=document.getElementById('viz-heat-legend');
@@ -21219,6 +21418,8 @@ async function exportBackup(){
 // missing, or absent from the source file — NOT called on every render, so if a new
 // derived stat is added to trades, compute it here so imported data gets it too.
 function recomputeTradeFields(t){
+  if(t)delete t.grossRR;
+  if(t&&needsQuoteRate(t.pair,tradeCcy(t))&&!usdOnCad(t.pair,tradeCcy(t))&&!(ctxFromTrade(t).q>0))return t;
   var entry=parseFloat(t.entryPrice)||0;
   var exit=parseFloat(t.exitPrice)||0;
   var qty=parseFloat(t.qty)||0;
@@ -21231,7 +21432,12 @@ function recomputeTradeFields(t){
   var typ=t.type||'Long';
   if(entry&&exit&&qty){
     var diff=typ==='Long'?exit-entry:entry-exit;
-    var pl=toAccountPL(diff*qty,t.pair,entry,t);
+    var pl=toAccountPL(diff*qty,t.pair,exit,t);
+    var _lg=(t.partialTPs||[]).filter(function(p){return parseFloat(p.price)>0&&parseFloat(p.qty)>0;});
+    if(_lg.length){
+      var _used=0;pl=_lg.reduce(function(a,p){var pp=parseFloat(p.price),pq=parseFloat(p.qty);_used+=pq;return a+toAccountPL((typ==='Long'?pp-entry:entry-pp)*pq,t.pair,pp,t);},0);
+      if(qty-_used>0.000001)pl+=toAccountPL(diff*(qty-_used),t.pair,exit,t);
+    }
     var _prevPl=parseFloat(t.plDollar),_prevPct=parseFloat(t.plPct);
     t.plDollar=parseFloat(pl.toFixed(2));
     // A stored plPct is net of fees (rebalanceSession() writes it that way) while `pl` above is gross,
@@ -21256,6 +21462,7 @@ function recomputeTradeFields(t){
 // ── Shared UI refresh after any import / restore / pull ──────────────────
 // Single point of truth: call this instead of repeating the chain everywhere.
 async function refreshUI(){
+  reconcileQuoteRates().then(function(n){if(n){renderDashboard();renderHistory();updateSidebarStats();}});
   loadSavedTheme();
   loadSavedThemeFilters();
   // Reload the setup-rating caches first — an import/pull/restore may have just changed
@@ -22687,6 +22894,7 @@ openDB().then(async function(){
   }catch(e){console.warn('Fee model refresh:',e.message);}
   generateTradeNum().then(function(n){var el=document.getElementById('f-num');if(el)el.value=n;});
   renderDashboard();updateSidebarStats();
+  reconcileQuoteRates().then(function(n){if(n){renderDashboard();updateSidebarStats();}});
   // Add missing hidden IDs for analysis opt groups
   ['opt-criteria','opt-slplace','opt-tpplace','opt-exit-a'].forEach(function(gid){
     var grp=document.getElementById(gid);if(!grp)return;
@@ -22777,6 +22985,7 @@ function mcSaveDefaults(){
   setSetting('tj-mc-defaults',val).then(function(){ghAutoSyncConfig();});
   toast('Monte Carlo defaults saved','ok');
 }
+// Runs the Monte Carlo simulation using the mc-* inputs (session, runs, trades per run, starting equity).
 async function runMonteCarlo(){
   var sesId=(document.getElementById('mc-session')||{}).value||'';
   var runs=parseInt((document.getElementById('mc-runs')||{}).value)||500;
@@ -22944,7 +23153,7 @@ async function runMonteCarlo(){
   toast('Simulation complete: '+runs+' runs','ok');
 }
 // ── Default fee templates per asset class ──────────────────────────────────
-// feeType: 'spread' | 'commission' | 'overnight' | 'exchange' | 'financing' | 'borrowFee' | 'regulatory'
+// Fee kinds: 'spread' | 'commission' | 'overnight' | 'exchange' | 'financing' | 'borrowFee' | 'regulatory'
 // Fees are stored on each asset type object under the `fees` key.
 // spread:     pips/points/% per unit (applied on entry + exit)
 // commission: $ per unit or % notional (round-trip, so applied once)
@@ -24608,6 +24817,7 @@ function _setTpChangedPill(val){
   document.querySelectorAll('.opt-pill[onclick*="f-tpchg-val"]').forEach(function(p){p.classList.toggle('selected',p.dataset.val===val);});
   if(typeof toggleTpDetail==='function')toggleTpDetail();
 }
+// Exit-criteria picker handler; first undoes its own earlier auto-fill if the user has not changed it.
 function onExitCriteriaPick(){
   try{
     var crit=(document.getElementById('tp-exit-a-val')||{}).value||'';
@@ -24990,6 +25200,7 @@ function calcReset(){
   // Default to backtest mode
   calcSetMode('backtest');
 }
+// ══ Position size calculator: main computation ══
 // Core position-sizing engine — recomputes everything in the calculator from the current
 // instrument/balance/risk%/entry/SL/TP/leverage inputs. Sizing formula depends on the
 // instrument's breakdownType:
@@ -25043,7 +25254,12 @@ function calcCalc(){
   }
   window._lastCalcFx={ccy:acctCcy,rate:fxm};
   var qCcy=(acctCcy==='CAD'&&isCadListed(inst.sym))?'CAD':(inst.pvp!=null)?'USD':(inst.quote||'USD'); // explicit pvp instruments (indices etc.) are already valued in USD
-  var q2a=qCcy===acctCcy?1:(qCcy==='USD'?fxm:fxm/entry);
+  var q2a,_cp=pairCcys(inst.sym);
+  if(_cp.q===acctCcy||_cp.b===acctCcy||usdOnCad(inst.sym,acctCcy)){fxqBox('calc-qrate',null);q2a=_cp.q===acctCcy?1:(_cp.b===acctCcy?1/entry:fxm);}
+  else{
+    q2a=calcQuote(inst.sym,acctCcy);
+    if(!(q2a>0)){['calc-out-size','calc-out-unit-label'].forEach(function(id){document.getElementById(id).textContent='—';});document.getElementById('calc-out-sub').textContent='Waiting for the exchange rate';return;}
+  }
   var pvp=(inst.pvp!=null?inst.pvp:(inst.contract*pip))*q2a;
   var slDist=Math.abs(entry-slVal);
   var slTicks=slDist/pip;
@@ -25974,6 +26190,7 @@ function ghvMerge3(base,L,R,ad,tomb,preferLocal,remTombs,keepAll){
   return{merged:merged,put:put,del:del,lost:lost,localKeys:localKeys};
 }
 function ghvImg(r){return(r&&r.cloudUrl)?{id:r.id,cloudUrl:r.cloudUrl,name:r.name,zone:r.zone}:r;} // same slimming ghBuildPayload() does
+// Describes each GitHub-synced file (path, label, conflict preference, how to read local records).
 function ghvAdapters(){
   var storeOf={t:'trades',i:'images',s:'sessions'};
   return{
@@ -26869,7 +27086,7 @@ async function ghListSnapshots(){
                      :fname.startsWith('auto-backup')?'Automatic backup'
                      :fname.startsWith('clear-all-snapshot')?'Clear-all snapshot'
                      :'Snapshot';
-        var tsDisplay=tsRaw.replace('T',' ').replace(/-/g,function(m,i){return i<10?'-':':'});
+        var tsDisplay=ghBkpLocalTime(tsRaw);
         return{tsRaw:tsRaw,tsDisplay:tsDisplay,path:f.path,typeLabel:typeLabel,
           download_url:'https://raw.githubusercontent.com/'+cfg.user+'/'+cfg.repo+'/main/'+f.path};
       })
@@ -27699,6 +27916,14 @@ async function ghManualBackup(){
 // (merges, skipping duplicates) so the "find the latest file" logic — and any future fix to
 // it — lives in exactly one place. Returns {path,tsDisplay} on success, or null if nothing
 // was found / a request failed (a toast explaining why has already been shown in that case).
+// Backup file names are stamped in UTC (keeps them in order across devices); show them in this device's time.
+function ghBkpLocalTime(tsRaw){
+  var m=/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})/.exec(tsRaw);
+  var d=m&&new Date(m[1]+'T'+m[2]+':'+m[3]+':'+m[4]+'Z');
+  if(!d||isNaN(d))return tsRaw;
+  var p=function(n){return String(n).padStart(2,'0');};
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
 async function ghFindLatestTradeBackup(cfg){
   try{
     var branchResp=await fetch('https://api.github.com/repos/'+cfg.user+'/'+cfg.repo+'/git/ref/heads/main?_='+Date.now(),{
@@ -27730,7 +27955,7 @@ async function ghFindLatestTradeBackup(cfg){
     if(!files.length){toast('No backups found in bkp/ folder','err');return null;}
     files.sort(function(a,b){return b.tsRaw.localeCompare(a.tsRaw);});
     var latest=files[0];
-    var tsDisplay=latest.tsRaw.replace('T',' ').replace(/-/g,function(m,i){return i<10?'-':':'});
+    var tsDisplay=ghBkpLocalTime(latest.tsRaw);
     return{path:latest.path,tsDisplay:tsDisplay};
   }catch(e){toast('Backup lookup error: '+e.message,'err');return null;}
 }
@@ -28385,7 +28610,36 @@ function calPlFmt(v){
   return (v>=0?'+':'')+v.toFixed(2);
 }
 function calPctFmt(v){
+  if(v&&v.txt)return v.txt;
   return (v>=0?'+':'')+v.toFixed(2)+'%';
+}
+var _calBase={sess:[],eq:[]};
+function calTradeDate(t){return t.entryTime?t.entryTime.slice(0,10):(t.savedAt?t.savedAt.slice(0,10):'');}
+// Period return = net P/L in the period / (starting equity + net P/L of taken trades dated before it).
+function calPeriodPct(arr,unit){
+  var ds=arr.map(calTradeDate).filter(Boolean).sort();if(!ds.length)return 0;
+  var f=ds[0],to=ds[ds.length-1],from=f;
+  if(unit==='week'||unit==='mweek'){from=calDateKey(calStartOfWeek(new Date(f+'T00:00:00')));if(unit==='mweek'&&from<f.slice(0,7)+'-01')from=f.slice(0,7)+'-01';}
+  else if(unit==='month')from=f.slice(0,7)+'-01';
+  else if(unit==='year')from=f.slice(0,4)+'-01-01';
+  var out=[];
+  ['USD','CAD'].forEach(function(cc){
+    var mine=arr.filter(function(t){return calTradeDate(t)&&tradeCcy(t)===cc;});if(!mine.length)return;
+    var base=0;
+    _calBase.sess.forEach(function(x){
+      if(sessionCcyOf(x)!==cc)return;
+      if(!x.startDate||String(x.startDate).slice(0,10)<=to||_calBase.eq.some(function(r){return r.sid===x.id&&r.date<=to;}))base+=(x.startingEquity||5000);
+    });
+    if(!(base>0))return;
+    _calBase.eq.forEach(function(r){if(r.ccy===cc&&r.date<from)base+=r.net;});
+    var net=mine.reduce(function(a,t){return a+(parseFloat(t.plDollar)||0);},0);
+    if(base>0)out.push({cc:cc,p:net/base*100});
+  });
+  if(!out.length)return 0;
+  if(out.length===1)return out[0].p;
+  var v=new Number((out[0].p>=0)===(out[1].p>=0)?out[0].p+out[1].p:0); // sign only, for colour
+  v.txt=out.map(function(o){return(o.p>=0?'+':'')+o.p.toFixed(2)+'% '+o.cc;}).join(' · ');
+  return v;
 }
 function calStartOfWeek(d){
   // Returns Sunday of the week containing d
@@ -28501,6 +28755,10 @@ async function _renderCalendarImpl(){
     return true;
   });
   _calTrades=await _trdNetCopies(enrichSkippedPL(_calTrades));
+  var _bs=allSess.filter(function(x){return !x.archived&&(demoOn?!!x.isDemo:!x.isDemo)&&(sesF?x.id===sesF:(!calTypeIds||calTypeIds.has(x.id)));});
+  var _ids=new Set(_bs.map(function(x){return x.id;}));
+  var _eq=await _trdNetCopies(allTrades.filter(function(t){return _ids.has(t.sessionId)&&!t.skipped&&t.winLoss!=null;}));
+  _calBase={sess:_bs,eq:_eq.map(function(t){return{sid:t.sessionId,ccy:tradeCcy(t),date:calTradeDate(t),net:parseFloat(t.plDollar)||0};})};
   // Render streak bar (always visible regardless of view)
   calRenderStreakBar(_calTrades);
   if(_calView==='month')calRenderMonth();
@@ -28696,7 +28954,7 @@ function calRenderMonth(){
       if(c.key===_calSelectedDay)cls+=' selected-day';
       if(c.trades.length>0&&!c.otherMonth)cls+=' '+calHeatClass(c.trades,maxCount,maxAbsPl);
       var dayPl=effDayPL(c.trades);
-      var dayPlPct=c.trades.reduce(function(a,t){return a+(parseFloat(t.plPct)||0);},0);
+      var dayPlPct=calPeriodPct(c.trades,'day');
       var dayWins=c.trades.filter(function(t){return t.winLoss===1;}).length;
       var dayRRArr=c.trades.filter(function(t){return t.actualRR!=null;});
       var dayAvgRR=dayRRArr.length?dayRRArr.reduce(function(a,t){return a+t.actualRR;},0)/dayRRArr.length:null;
@@ -28751,7 +29009,7 @@ function calRenderMonth(){
   var activeWeekCount=0;
   weeks.forEach(function(week,wi){
     var wPl=effDayPL(week.reduce(function(a,c){return a.concat(c.trades);},[]));
-    var wPlPct=week.reduce(function(a,c){return a+c.trades.reduce(function(b,t){return b+(parseFloat(t.plPct)||0);},0);},0);
+    var wPlPct=calPeriodPct(week.reduce(function(a,c){return a.concat(c.trades);},[]),'mweek');
     var wCnt=week.reduce(function(a,c){return a+c.trades.length;},0);
     var wWins=week.reduce(function(a,c){return a+c.trades.filter(function(t){return t.winLoss===1;}).length;},0);
     var wRRArr=week.reduce(function(a,c){return a.concat(c.trades.filter(function(t){return t.actualRR!=null;}));;},[]);
@@ -28786,7 +29044,7 @@ function calRenderMonth(){
     return td.getFullYear()===y&&td.getMonth()===m;
   });
   var moPl=effDayPL(monthTrades);
-  var moPlPct=monthTrades.reduce(function(a,t){return a+(parseFloat(t.plPct)||0);},0);
+  var moPlPct=calPeriodPct(monthTrades,'month');
   var moWins=monthTrades.filter(function(t){return t.winLoss===1;}).length;
   var moLosses=monthTrades.length-moWins;
   var moRRArr=monthTrades.filter(function(t){return t.actualRR!=null;});
@@ -28869,7 +29127,7 @@ function calRenderWeek(){
     var cls='cal-week-cell'+(isToday?' today':'')+(dayTrades.length?' has-trades':'')+(sel?' selected-day':'')+heatCls;
     // Compute daily stats
     var dayPl=effDayPL(dayTrades);
-    var dayPlPct=dayTrades.reduce(function(a,t){return a+(parseFloat(t.plPct)||0);},0);
+    var dayPlPct=calPeriodPct(dayTrades,'day');
     var dayWins=dayTrades.filter(function(t){return t.winLoss===1;}).length;
     var dayRRArr=dayTrades.filter(function(t){return t.actualRR!=null;});
     var dayAvgRR=dayRRArr.length?dayRRArr.reduce(function(a,t){return a+t.actualRR;},0)/dayRRArr.length:null;
@@ -28914,7 +29172,7 @@ function calRenderWeek(){
   html+='</div>';
   // Week grand total summary card
   var wPl=effDayPL(weekTrades);
-  var wPlPct=weekTrades.reduce(function(a,t){return a+(parseFloat(t.plPct)||0);},0);
+  var wPlPct=calPeriodPct(weekTrades,'week');
   var wWins=weekTrades.filter(function(t){return t.winLoss===1;}).length;
   var wLosses=weekTrades.length-wWins;
   var wRR=weekTrades.filter(function(t){return t.actualRR!=null;});
@@ -29002,7 +29260,6 @@ function calRenderYear(){
       moCnt+=dt.length;moTrades=moTrades.concat(dt);
       var pl=dt.reduce(function(a,t){return a+(parseFloat(t.plDollar)||0);},0);
       moPl+=pl;
-      moPlPct+=dt.reduce(function(a,t){return a+(parseFloat(t.plPct)||0);},0);
       var wins=dt.filter(function(t){return t.winLoss===1;}).length;
       var losses=dt.filter(function(t){return t.winLoss===0;}).length;
       moWins+=wins; moLosses+=losses;
@@ -29015,7 +29272,7 @@ function calRenderYear(){
       miniHtml+='<div class="'+dotCls+'" title="'+key+(dt.length?' · '+dt.length+' trade'+(dt.length>1?'s':''):'')+'"></div>';
     }
     miniHtml+='</div>';
-    monthStats.push({name:monthName,mo:mo,cnt:moCnt,trades:moTrades,pl:moPl,plPct:moPlPct,wins:moWins,losses:moLosses,avgRR:moRRCnt?moRRSum/moRRCnt:null});
+    monthStats.push({name:monthName,mo:mo,cnt:moCnt,trades:moTrades,pl:moPl,plPct:calPeriodPct(moTrades,'month'),wins:moWins,losses:moLosses,avgRR:moRRCnt?moRRSum/moRRCnt:null});
     var moAvgRR=moRRCnt?moRRSum/moRRCnt:null;
     var moWR=moCnt?(moWins/(_nClosed(moTrades)||1)*100).toFixed(0):null;
     var heatCls=moHeatClass(moCnt,moPl);
@@ -29070,7 +29327,7 @@ function calRenderYear(){
     return new Date(t.entryTime).getFullYear()===y;
   });
   var yrPl=effDayPL(yrTrades);
-  var yrPlPct=yrTrades.reduce(function(a,t){return a+(parseFloat(t.plPct)||0);},0);
+  var yrPlPct=calPeriodPct(yrTrades,'year');
   var yrWins=yrTrades.filter(function(t){return t.winLoss===1;}).length;
   var yrLosses=yrTrades.length-yrWins;
   var yrRRArr=yrTrades.filter(function(t){return t.actualRR!=null;});
@@ -29577,6 +29834,7 @@ function aiRankModels(rawList, provider, limit){
     return {id:m.id, label:(i+1)+'. '+label};
   });
 }
+// Fills a provider's AI model dropdown using the API key entered in settings.
 async function aiFetchModels(provider){
   var keyEl=document.getElementById('ai-'+provider+'-key');
   var sel=document.getElementById('ai-'+provider+'-model');
@@ -29723,6 +29981,7 @@ async function aiReadReply(resp){
   if(!fin&&!done)throw new Error('The reply was cut off mid-stream (provider overloaded).');
   return{choices:[{message:{content:text},finish_reason:fin}],candidates:[{content:{parts:[{text:text}]},finishReason:fin}]};
 }
+// Sends a prompt and system prompt to the configured AI provider (default OpenRouter); abortable.
 async function aiCallLLM(prompt,systemPrompt){
   aiPhase('');
   var cfg=aiGetConfig();
@@ -29933,6 +30192,7 @@ function aiFlat(o){
   if(Array.isArray(o))return o.map(aiFlat).filter(Boolean).join('; ');
   return Object.keys(o).map(function(k){var v=aiFlat(o[k]);return v?k+' '+v:'';}).filter(Boolean).join(', ');
 }
+// Lookup data for prompt text: note templates, checklist items, emotion tags, session names. The caller fills gross and multi.
 async function aiContext(sessions){
   var tpl={};
   [SETUP_TPL_DEFAULT,typeof _setupTpl!=='undefined'?_setupTpl:''].forEach(function(s){String(s||'').split('\n').forEach(function(l){l=l.trim();if(l)tpl[l]=1;});});
@@ -29951,6 +30211,7 @@ function aiChecklistSplit(t,ctx){
   });
   return{yes:yes,no:no,opt:opt};
 }
+// One trade written as a text block for the AI prompt.
 function aiTradeBlock(t,ctx){
   var out=[],head=[aiRef(t,ctx),(t.skipped?'SKIPPED (would have been '+aiOutcome(t)+')':aiOutcome(t)),t.pair,t.type,t.assetType],nums=[];
   function add(label,v){v=aiClean(v,ctx.tpl);if(v)out.push('  '+label+': '+v);}
@@ -30134,6 +30395,7 @@ function aiPack(items,max){
 }
 // Batch notes of a run that has not finished (memory only), so a retry resumes instead of re-reading
 var _aiNotes=new Map();
+// Sends the stats and trade blocks to the AI provider (in batches if too large) and resolves with the report text.
 async function aiAnalyzeAll(stats,blocks,depth,hasSkipped,signal,progress){
   var used=[];
   async function note(prompt){
@@ -30226,6 +30488,7 @@ async function aiAskPageOptions(){
   }catch(e){console.warn('AI options',e);}
   runAiAnalysis();
 }
+// AI Analyzer page run. retro / withSkipped come from the options box; trade filters are read from the page.
 async function runAiAnalysis(retro,withSkipped){
   if(_aix.ctl){toast('An analysis is already running. Stop it or wait for it to finish.');aixRestore();return;}
   var btn=document.getElementById('ai-run-btn');
@@ -31007,6 +31270,7 @@ var PA_TEST_SYMBOLS = {
   av:         { sym: 'AAPL',     label: 'AAPL' },
   yahoo:      { sym: 'AAPL',     label: 'AAPL' }
 };
+// Price Alerts settings: test-fetches from one provider and shows the result beside its button.
 function paTestFetch(provider){
   var providerIdMap = { cg: 'coingecko' };
   var realProvider  = providerIdMap[provider] || provider;
@@ -32228,6 +32492,7 @@ var PA_PROVIDER_LABELS = {
   av:         'Alpha Vantage',
   yahoo:      'Yahoo Finance'
 };
+// Fetches one symbol's price, trying its asset type's providers in order; cb(null, lastTried) if all fail.
 function paFetchOnePrice(sym, cb){
   var upper = sym.toUpperCase();
   var assetType = paDetectAssetType(upper);
@@ -33534,11 +33799,10 @@ function cmFetchPrices(){
 // cmOverwriteCloud / cmPullFromGithub / cmConfirmTyped / cmBuildConfig above, mirror the change in the template below.
 // NOTE FOR CODE ANALYSIS: everything inside the backtick string below (var src = `...`)
 // is INERT TEXT, not executable code. It intentionally re-declares cmInit/cmToggle/
-// cmBuildConfig/cmCheckStatus/cmFetch/cmFetchPrices/cmPullFired/cmSaveAndPush/
-// cmSyncAlertsOnly/cmUpdateBadge as a duplicate snapshot for export purposes only.
+// cmBuildConfig/cmCheckStatus/cmFetch/cmFetchPrices/cmSaveAndPush/
+// cmUpdateBadge as a duplicate snapshot for export purposes only.
 // This is NOT accidental duplication/dead code — do not "clean it up" by deleting it,
-// and do not spend time diffing it against the live functions above unless the user
-// is specifically asking to update the export template.
+// but keep it in step with the live functions, as described in the KEEP IN SYNC note above.
 function cfDownloadPatch(){
   var src = `<!-- =================================================================
      JournUp Price Alerts -- Cloud Monitor HTML Patch
@@ -37520,6 +37784,7 @@ function rvPerCcy(trades,fn){var o={USD:0,CAD:0,n:{USD:0,CAD:0}};trades.forEach(
 function rvCcyHtml(o,ccys,fmt,colour){
   return ccys.map(function(c){var v=o[c];return'<span class="'+(colour?(v>=0?'rv-pos':'rv-neg'):'')+'">'+fmt(v)+(ccys.length>1?' <small>'+c+'</small>':'')+'</span>';}).join('<br>');
 }
+// Draws the Review page for the chosen period and stores its data in _rv.ai for the AI review.
 async function reviewRender(){
   var tok=++_rv.tok,root=rvEl('rv-body');
   if(!root)return;
@@ -37671,6 +37936,7 @@ function rvPatternsHtml(mode,trades,tags){
     +'<div class="rv-pat-note">'+all.flagged+' of '+trades.length+' taken trades had a mistake tagged. Emotion counts use selected tags, not written notes.</div>'
     +'<details open><summary class="rv-pat-note">By '+unit+'</summary><div style="overflow-x:auto"><table class="rv-pat-t"><tr><th>'+unit.charAt(0).toUpperCase()+unit.slice(1)+'</th><th>Trades</th><th>Mistakes</th><th>Emotions</th></tr>'+rows+'</table></div></details></div>';
 }
+// Weekly: session retros. Longer periods: the saved reviews of the next shorter period.
 function rvRollupHtml(mode,from,to,trades,sessions,F,reviews){
   var child=REVIEW_CHILD[mode];
   if(child){
@@ -37687,6 +37953,7 @@ function rvRollupHtml(mode,from,to,trades,sessions,F,reviews){
   // Weekly: session retrospectives for sessions that traded in the range (or started in it)
   return rvRetroHtml(mode,from,to,trades,sessions,F,true);
 }
+// Retro cards for sessions that traded or started in the period, with #<num> linked to trades.
 function rvRetroHtml(mode,from,to,trades,sessions,F,open){
   var agg={};trades.forEach(function(t){var a=agg[t.sessionId]=agg[t.sessionId]||{n:0,r:0};a.n++;a.r+=t.actualRR||0;});
   var list=sessions.filter(function(s){
@@ -38002,6 +38269,7 @@ function aixRetros(sessions,list,partial){
   return{n:have.length,text:'\n\n'+(one?'MY RETROSPECTIVE FOR THIS SESSION':'MY SESSION RETROSPECTIVES')+' (in MISTAKES and ACTION PLAN, also say where the trades support or contradict '+(one?'it':'them')+(partial?'; the trades listed may be only a filtered part of '+(one?'the session':'each session'):'')+'):\n'
     +have.map(function(s){return(one?'':'SESSION: '+(s.name||s.id)+'\n')+aixText(s.retrospective).slice(0,cap);}).join('\n\n')};
 }
+// Builds the report job for History (sessionId null) or one session. Returns a job; does not call the AI.
 async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var sessions=await dbGetAllCached('sessions');
   var trades=sessionId?enrichSkippedPL((await dbGetAllCached('trades')).filter(function(t){return t.sessionId===sessionId;})):(window._histAiTrades||[]).slice();
@@ -38031,6 +38299,7 @@ async function aixHistoryJob(sessionId,withRetro,withSkipped){
   return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!withRetro,retroN:retroN,canRetro:retroN>0,key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
+// Builds the report job for the current Review period. job.kind is the period type (weekly, monthly...).
 async function aixReviewJob(withSkipped){
   var c=_rv.ai;
   if(!c||c.mode!==_rv.mode||c.from!==_rv.from||c.to!==_rv.to)throw new Error('This period is still loading. Try again in a moment.');
@@ -38201,6 +38470,7 @@ function aixSettings(){
 }
 function aiAskStop(){return confirm('Stop this analysis? Its progress will be lost.');}
 function aixStop(){if(_aix.ctl&&!aiAskStop())return;aixClose();}
+// Closes the popup. A request that is still running is cancelled.
 function aixClose(){
   if(_aix.ctl){
     _aix.ctl.abort();_aix.ctl=_aiAbortController=_aiNotify=null;aixPageBtns(false);
@@ -38211,6 +38481,7 @@ function aixClose(){
 // Minimize: the request keeps running while the journal stays usable; a small bar shows progress.
 // Closing (X or Esc) minimizes a running analysis; only Stop cancels it.
 function aixDismiss(){if(_aix.ctl)aixMin();else aixClose();}
+// Hides the popup but keeps the run or finished report, shown as a small bar.
 function aixMin(){aixModal().classList.remove('open');aixSync();}
 function aixRestore(){aixModal().classList.add('open');aixSync();}
 function aixElapsed(){var t=Math.floor((Date.now()-_aix.start)/1000);return Math.floor(t/60)+':'+('0'+t%60).slice(-2);}
@@ -38293,7 +38564,7 @@ function aixAgain(){
   if(j&&j.choice){j.choice.force=true;aixAsk(j.choice);} // choose retro / skipped again
   else aixRun();
 }
-// The question before a run: session retro (History) and skipped trades (session, History, weekly review).
+// The question before a run: session retro (History, AI Analyzer) and skipped trades (also session and weekly review).
 function aixAsk(c){
   var o=aixModal();o.classList.add('open');o.firstChild.classList.add('aix-ask');
   _aix.job={};_aix.choice=c;_aix.label='';_aix.done=false;
@@ -38307,6 +38578,7 @@ function aixAsk(c){
     +'<div class="aix-ask-btns" style="margin-top:16px"><button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="aixClose()">Cancel</button>'
     +'<button type="button" class="btn btn-primary btn-sm" onclick="aixChoose()">Analyze</button></div>';
 }
+// Analyze button of the options box: picks the matching job, or on the AI Analyzer page passes the choices to its run.
 function aixChoose(){
   var c=_aix.choice,on=function(id){var b=document.getElementById(id);return!!(b&&b.checked);},retro=on('aix-retro'),skip=on('aix-skip');
   if(c.go){aixClose();c.go(retro,skip);return;} // AI Analyzer page
@@ -38326,6 +38598,7 @@ function aixStart(job,saved){
   aixShow(job,saved.text,saved.cut,true);
   _aix.label='Analysis ready';aixSync();
 }
+// Opens the last shown report in the popup, or brings back a run that is still going.
 function aixPopOut(){
   if(_aix.ctl){aixRestore();return;}
   var l=_aix.last;if(!l)return;
@@ -38336,6 +38609,7 @@ function aixPopOut(){
   aixShow(l.job,l.text,l.cut,false);
   _aix.label='Analysis ready';aixSync();
 }
+// Entry for the AI buttons: reopens a saved report for the same data, else asks for options or runs.
 async function aixOpen(where,sessionId){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
   _aix.label='';_aix.done=false;
@@ -38365,6 +38639,7 @@ async function aixOpen(where,sessionId){
     aixStart(base);
   }catch(e){if(_aix.job===token)document.getElementById('aix-body').innerHTML='<div class="ai-error-box">'+escHtml(e.message)+'</div>';}
 }
+// Runs the current job (_aix.job) with loading and error states, then shows the report.
 async function aixRun(){
   var job=_aix.job;if(!job||!job.run)return;
   var body=document.getElementById('aix-body'),copy=document.getElementById('aix-copy'),again=document.getElementById('aix-again');
@@ -38412,6 +38687,7 @@ function aixSavedFor(job,keptOnly){
   }catch(e){}
   return null;
 }
+// Saves a finished report in sessionStorage (one per job.kind) without trade records.
 function aixKeep(job,text,cut){
   try{
     sessionStorage.removeItem(aixSlot(job));sessionStorage.removeItem(AIX_KEEP+':last');
@@ -38428,6 +38704,7 @@ function aixKeep(job,text,cut){
     sessionStorage.setItem(AIX_KEEP+':last',job.kind||'trades'); // the one the AI Analyzer page shows after a refresh
   }catch(e){console.warn('AI report not kept for refresh',e);}
 }
+// On page load, redraws the report that was viewed last, if this tab still has it.
 function aixRestoreReport(){
   try{
     var s=JSON.parse(sessionStorage.getItem(AIX_KEEP+':'+sessionStorage.getItem(AIX_KEEP+':last')));
@@ -38438,6 +38715,7 @@ function aixRestoreReport(){
   }catch(e){console.warn('AI report could not be restored',e);}
 }
 window.addEventListener('load',aixRestoreReport);
+// Draws a finished report in the popup, and also on the AI Analyzer page when page is true.
 function aixShow(job,text,cut,page){
   var body=document.getElementById('aix-body');
   _aix.job=job;_aix.text=text;_aix.done=true;_aix.last={job:job,text:text,cut:cut};
