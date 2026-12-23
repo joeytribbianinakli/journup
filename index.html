@@ -6067,11 +6067,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               <div id="calc-ccy-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px">
                 <select id="calc-ccy" onchange="calcOnCcyChange()" title="Account currency (locked to the session's currency when a session is selected)" style="width:84px;flex:none;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:12px;padding:6px 8px"><option value="USD">USD</option><option value="CAD">CAD</option></select>
                 <div id="calc-fx-wrap" style="display:none;align-items:center;gap:6px;flex:1 1 170px;min-width:150px">
-                  <span style="font-size:10px;color:var(--text3);white-space:nowrap">USD/CAD</span>
+                  <span style="font-size:10px;color:var(--text3);white-space:nowrap">USD/CAD</span><span class="th-info" tabindex="0">i<span class="th-info-tip">CAD per 1 USD, used to convert pip value, risk and notional into CAD. Defaults to the latest Bank of Canada daily rate. When backtesting, type the historical rate.</span></span>
                   <input type="number" id="calc-fxrate" step="any" min="0" placeholder="1.4000" oninput="calcCalc()" style="flex:1;min-width:80px">
                 </div>
               </div>
-              <div id="calc-fx-hint" style="display:none;font-size:10px;color:var(--text3);margin-top:4px;line-height:1.4">Pip value, risk and notional are converted from USD to CAD at this rate (CAD per 1 USD). It defaults to the latest Bank of Canada daily rate &mdash; edit it to the historical rate when backtesting.</div>
+              <div id="calc-fx-hint" style="display:none;font-size:10px;color:var(--text3);margin-top:4px;line-height:1.4"></div>
             </div>
             <div class="calc-field">
               <label>Risk Per Trade (%)</label>
@@ -24166,18 +24166,14 @@ function calcFxMult(){
   var el=document.getElementById('calc-fxrate');var v=parseFloat(el&&el.value);
   return v>0?v:null;
 }
+// One-line status under the rate box (the full explanation is in the info icon beside it).
 function calcUpdateFxAgeNote(){
   var h=document.getElementById('calc-fx-hint');if(!h)return;
-  if(!h.getAttribute('data-base'))h.setAttribute('data-base',h.textContent);
   var t=(acctFxRate()&&typeof _fxRateFetchedAt==='number'&&_fxRateFetchedAt)?_fxRateFetchedAt:null;
   if(!t){var c=fxLoadRateCache();t=c&&c.fetchedAt?c.fetchedAt:null;}
-  var base=h.getAttribute('data-base');
-  if(!t){h.textContent=base+' No live rate has been fetched yet \u2014 enter the rate yourself.';return;}
-  var old=Date.now()-t>6*3600*1000;
-  h.innerHTML='';h.appendChild(document.createTextNode(base+' '));
-  var sp=document.createElement('span');sp.style.color=old?'var(--amber)':'var(--text3)';
-  sp.textContent='Latest live rate on file was fetched '+fxFormatAge(t)+(old?' \u2014 check it before sizing.':'.');
-  h.appendChild(sp);
+  var old=!t||Date.now()-t>6*3600*1000;
+  h.style.color=old?'var(--amber)':'var(--text3)';
+  h.textContent=t?'Bank of Canada rate, fetched '+fxFormatAge(t)+(old?' \u2014 check before sizing.':'.'):'No rate yet \u2014 enter it yourself.';
 }
 function calcEnsureFxRate(){
   var el=document.getElementById('calc-fxrate');if(!el)return;
