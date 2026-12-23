@@ -4705,9 +4705,9 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
            Trade Analytics page) saying WHICH PAGES USE it — group / sub-section titles deliberately have none. These claims are hand-written, so when you
            change what uses what, update the matching icon text here. Current facts:
              • Telegram                                → Price Alerts + Earnings (evening digest).  Discord / Message Template → Price Alerts page only.
-             • Cloud Monitor (Cloudflare Worker)       → Price Alerts (fires alerts), CAD/USD Tracker (fxDoFetch → Worker /price,
-                                                         falls back to Yahoo), Earnings (GET /earnings + evening digest cron), Cloudinary old-image deletion (cloudinaryDeleteImage).
-             • Price Data Providers (API keys)         → Price Alerts + CAD/USD Tracker (+ Earnings, Finnhub key only, as a fallback) (keys go to the Worker via cmBuildConfig).
+             • Cloud Monitor (Cloudflare Worker)       → Price Alerts (fires alerts), 
+                                                         Earnings (GET /earnings + evening digest cron), Cloudinary old-image deletion (cloudinaryDeleteImage).
+             • Price Data Providers (API keys)         → Price Alerts (+ Earnings, Finnhub key only, as a fallback) (keys go to the Worker via cmBuildConfig).
              • Cloudinary                              → Log trade, Trade history, Notes.  AI Provider → AI Analyzer only.
              • Backup / GitHub                         → every page.
            Don't re-add outside "Used by" boxes; keep this info inside the icons. Also in the Cloud Monitor body: an (i) next to
@@ -5113,7 +5113,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <div class="pa-cloud-title">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
               Cloudflare Worker — Deploy Guide
-              <span class="th-info" tabindex="0" onclick="event.stopPropagation()">i<span class="th-info-tip">Reference only, nothing here is saved. How to deploy the Worker that Cloud Monitor connects to (used by Price Alerts, the <b>CAD/USD Tracker</b>, <b>Earnings</b> and Cloudinary image deletion).</span></span><span class="pa-cloud-badge warn" style="font-size:9px;padding:1px 6px">Reference</span>
+              <span class="th-info" tabindex="0" onclick="event.stopPropagation()">i<span class="th-info-tip">Reference only, nothing here is saved. How to deploy the Worker that Cloud Monitor connects to (used by Price Alerts, <b>Earnings</b> and Cloudinary image deletion).</span></span><span class="pa-cloud-badge warn" style="font-size:9px;padding:1px 6px">Reference</span>
             </div>
             <svg id="cf-deploy-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text3);flex-shrink:0;transition:transform .15s"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
@@ -5189,7 +5189,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <p class="pa-ptitle" style="cursor:pointer;user-select:none;margin-bottom:0;" onclick="paProviderTogglePanel()">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
               Price Data Providers
-              <span class="th-info" tabindex="0" onclick="event.stopPropagation()">i<span class="th-info-tip">Used by <b>Price Alerts</b> (alert monitoring) (the <b>CAD/USD Tracker</b> and P/L conversion use Bank of Canada daily rates instead, no key needed). Keys are saved in this browser and sent to your Worker, which does the lookups. The <b>Earnings</b> page also uses the Finnhub key as a fallback when Nasdaq&#39;s feed is unreachable (it works without any key). Without a Worker the CAD/USD Tracker falls back to Yahoo (no key).</span></span><span id="pa-provider-badge" class="pa-connected-badge not" style="margin-left:auto">No polling</span>
+              <span class="th-info" tabindex="0" onclick="event.stopPropagation()">i<span class="th-info-tip">Used by <b>Price Alerts</b> (alert monitoring) (the <b>CAD/USD Tracker</b> and P/L conversion use Bank of Canada daily rates instead, no key needed). Keys are saved in this browser and sent to your Worker, which does the lookups. The <b>Earnings</b> page also uses the Finnhub key as a fallback when Nasdaq&#39;s feed is unreachable (it works without any key).</span></span><span id="pa-provider-badge" class="pa-connected-badge not" style="margin-left:auto">No polling</span>
               <svg id="pa-provider-panel-chevron" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .2s;margin-left:6px;flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>
             </p>
             <div id="pa-provider-panel-body" style="display:none;margin-top:14px;">
@@ -7076,29 +7076,22 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
 // ── USD/CAD conversion tracker: not a converter, a ledger. Each row is a
 // CAD→USD conversion the person actually did; we compute the rate they
 // effectively paid (including fee), what that USD is worth in CAD at
-// today's live rate — via the CloudMonitor worker's /price endpoint when
-// connected (fetched server-side, so no browser CORS proxy needed), else a
-// direct Yahoo Finance call (see fxDoFetch below) — and the resulting
+// today's Bank of Canada daily rate (see fxDoFetch below), and the resulting
 // gain/loss. Plain localStorage, matching Price Alerts' storage pattern
 // (this isn't trade data, so it doesn't belong in the IndexedDB trades store). ──
 var FX_KEY='tj-fx-conversions';
 var _fxRate=null; // live CAD per USD, null until fetched (or on failure)
-var _fxRateProvider=null; // which price provider served _fxRate (or last attempted, on failure)
-var _fxRateViaCloud=false; // true if the last successful fetch went through the CloudMonitor worker's /price endpoint
+var _fxRateProvider=null; // source of _fxRate ('Bank of Canada', or whatever an older saved rate recorded)
+var _fxRateViaCloud=false; // legacy flag, now always set to false
 var _fxEditingId=null; // set while editing an existing row; null = add mode
 // ── Rate fetch throttling ───────────────────────────────────────────────
-// This tracker is never polled in the background — a fetch only ever happens as a
-// direct result of opening this page or clicking Refresh. On top of that, the fetched
-// rate is cached in localStorage for FX_RATE_MAX_AGE_MS so a fresh browser session
-// doesn't spend an API call just to redisplay a rate that's still good for the day.
-// A failed attempt is remembered in-memory (not cached to localStorage — no sense
-// persisting "unavailable") and won't be retried again this session for
-// FX_RETRY_MIN_GAP_MS, so a string of page actions (adding/deleting conversions, each
-// of which re-renders this page) can't hammer a provider that's currently down.
+// The rate is re-fetched each time the CAD/USD Tracker or a CAD-account Calculator is opened
+// (no background polling). The last successful rate is saved in localStorage and stays in
+// use if a fetch fails.
 var FX_RATE_CACHE_KEY='tj-fx-rate-cache';
-var FX_RATE_MAX_AGE_MS=24*60*60*1000;      // re-fetch at most once/day
+var FX_RATE_MAX_AGE_MS=24*60*60*1000;      // fxRender() shows a saved rate younger than this without waiting for a fetch
 var FX_RETRY_MIN_GAP_MS=5*60*1000;         // after a failure, wait at least 5min before retrying
-var _fxRateFetchedAt=null;  // ms epoch of last fetch attempt this session (success OR failure); null = not attempted yet
+var _fxRateFetchedAt=null;  // ms epoch when the shown rate was fetched (time of the attempt if there is no rate); null = nothing yet
 var _fxRateFetching=false;  // true while a fetch is in flight — guards against overlapping requests
 function fxLoadRateCache(){try{return JSON.parse(localStorage.getItem(FX_RATE_CACHE_KEY)||'null');}catch(e){return null;}}
 function fxSaveRateCache(rate,provider,fetchedAt){try{localStorage.setItem(FX_RATE_CACHE_KEY,JSON.stringify({rate:rate,provider:provider,fetchedAt:fetchedAt}));}catch(e){}}
@@ -7130,40 +7123,31 @@ function fxUpdateRateLabel(){
     lbl.textContent='rate not fetched yet';
   }
 }
-// Does the actual network fetch and updates cache/state. Never call this directly
-// from a render path without going through the freshness checks in fxRender() —
-// use fxManualRefresh() for a user-initiated override.
-//
-// Rate source, in order:
-//   1. CloudMonitor worker's /price?symbol=USDCAD endpoint, if a Worker URL is saved.
-//      The worker fetches server-side (no browser CORS restrictions), so it can hit
-//      Oanda directly without needing a browser CORS proxy at all — this sidesteps
-//      corsproxy.io entirely, whether or not it's working.
-//   2. If no worker is configured, or the worker call fails, fetch Yahoo Finance
-//      directly (paFetchYahoo) — deliberately NOT paFetchOnePrice's full chain, so a
-//      configured-but-broken Oanda+corsproxy path is never even attempted here.
-// NOTE: uses the Cloud Monitor Worker (/price) + Price Data Providers keys. If this changes, update the
-// Settings info icons (see "MAINTENANCE: SETTINGS INFO ICONS" in #page-backup).
+// Fetches today's USD/CAD from the Bank of Canada (bocRate: latest published daily rate).
+// Returns a promise that resolves when the fetch is done; concurrent calls share it.
+// _fxRateFetchedAt is when the SHOWN rate was fetched, not when a failed attempt was made.
+// NOTE: if the rate source changes, update the Settings info icons ("MAINTENANCE: SETTINGS INFO ICONS").
+var _fxRatePromise=null;
 function fxDoFetch(){
-  if(_fxRateFetching)return;
+  if(_fxRateFetching)return _fxRatePromise;
   _fxRateFetching=true;
   _fxSetRefreshBtnBusy(true);
   fxUpdateRateLabel();
-  function finish(price,provider,viaCloud){
+  function finish(price){
     _fxRateFetching=false;
     _fxSetRefreshBtnBusy(false);
-    _fxRate=price;
-    _fxRateProvider=provider; // on success: provider that served it. On failure: last one attempted.
-    _fxRateViaCloud=!!viaCloud&&price!==null;
-    _fxRateFetchedAt=Date.now();
-    if(price!==null)fxSaveRateCache(price,provider,_fxRateFetchedAt); // only cache successes
+    // On failure fall back to the saved rate, keeping its own timestamp.
+    var last=price===null?fxLoadRateCache():null;
+    if(!(last&&last.rate>0))last=null;
+    _fxRate=last?last.rate:price;
+    _fxRateProvider=last?last.provider:'Bank of Canada';
+    _fxRateViaCloud=false;
+    _fxRateFetchedAt=last?last.fetchedAt:Date.now();
+    if(price!==null)fxSaveRateCache(price,_fxRateProvider,_fxRateFetchedAt); // only cache successes
     fxUpdateRateLabel();
     fxRenderBody();
   }
-  function fetchYahooDirect(){
-    paFetchYahoo('USDCAD',function(price){ finish(price,'yahoo',false); });
-  }
-  bocRate('USD','CAD',_todayKey()).then(function(r){finish(r?r.q:null,'Bank of Canada',false);});
+  return _fxRatePromise=bocRate('USD','CAD',_todayKey()).then(function(r){finish(r?r.q:null);});
 }
 // Wired to the Refresh button.
 function fxManualRefresh(){
@@ -7244,19 +7228,15 @@ function fxDelete(id){
 }
 function fxRender(){
   if(!document.getElementById('fx-date').value)document.getElementById('fx-date').value=new Date().toISOString().slice(0,10);
-  // This is the ONLY place a rate fetch gets triggered automatically — fxRender() runs
-  // when this page is opened (nav) and after actions taken on it (add/delete/edit a
-  // conversion, a GitHub pull). There is no setInterval/background polling anywhere
-  // for this tracker, so no fetch happens while you're on any other page.
-  // Even here, a live fetch only happens when there's nothing cached (or usable) yet:
+  // Shows the saved rate straight away; nav() then fetches a fresh one.
   if(_fxRateFetchedAt===null&&!_fxRateFetching){
     var cached=fxLoadRateCache();
     if(cached&&typeof cached.fetchedAt==='number'&&typeof cached.rate==='number'&&(Date.now()-cached.fetchedAt<FX_RATE_MAX_AGE_MS)){
-      // Cache is still within the day — reuse it, no network call.
+      // Cache is still within the day — show it now.
       _fxRate=cached.rate;_fxRateProvider=cached.provider;_fxRateFetchedAt=cached.fetchedAt;
       fxUpdateRateLabel();
     } else {
-      fxDoFetch(); // no cache, or it's ≥24h old — worth spending one call
+      fxDoFetch(); // no cache, or it's ≥24h old — fetch now
     }
   } else if(!_fxRateFetching&&_fxRate===null&&_fxRateFetchedAt!==null&&(Date.now()-_fxRateFetchedAt>FX_RETRY_MIN_GAP_MS)){
     // A previous attempt this session failed a while ago — safe to retry now rather
@@ -12739,13 +12719,13 @@ function nav(id,btn){
   if(id==='checklist-editor'){renderChecklistEditor();renderSetupRatingsEditor();}
   if(id==='pre-checklist'){preClRender();}
   if(id==='montecarlo'){resetMonteCarloResults();initMonteCarlo();}
-  if(id==='calculator'){if(!_flowActive){calcReset();}calcSyncAssets();}
+  if(id==='calculator'){if(!_flowActive){calcReset();}calcSyncAssets();if(calcAcctCcy()==='CAD')calcEnsureFxRate();}
   if(id==='calendar'){calPopulateSessionFilter().then(function(){calJumpToMostRecent().then(function(){renderCalendar();});});}
   if(id==='ai-analyzer'){aiAnalyzerInit();}
   if(id==='fxstreet'){fxsOnPageEnter();}
   if(id==='trade-analytics'){populateSessionSelects().then(function(){populateTrdFilters().then(function(){renderTradeAnalytics();});});}
   if(id==='edge'){populateSessionSelects().then(function(){populateEdgFilters().then(function(){renderEdgeAnalyzer();});});}
-  if(id==='fx-tracker'){fxRender();}
+  if(id==='fx-tracker'){fxRender();fxDoFetch();}
 }
 // ── Sidebar nav: collapsible sections + quick search ──────────────────────
 // Sections default to Overview/Trades expanded (day-to-day pages) and Manage/Market
@@ -24189,7 +24169,7 @@ function calcFxMult(){
 function calcUpdateFxAgeNote(){
   var h=document.getElementById('calc-fx-hint');if(!h)return;
   if(!h.getAttribute('data-base'))h.setAttribute('data-base',h.textContent);
-  var t=(typeof _fxRateFetchedAt==='number'&&_fxRateFetchedAt)?_fxRateFetchedAt:null;
+  var t=(acctFxRate()&&typeof _fxRateFetchedAt==='number'&&_fxRateFetchedAt)?_fxRateFetchedAt:null;
   if(!t){var c=fxLoadRateCache();t=c&&c.fetchedAt?c.fetchedAt:null;}
   var base=h.getAttribute('data-base');
   if(!t){h.textContent=base+' No live rate has been fetched yet \u2014 enter the rate yourself.';return;}
@@ -24201,11 +24181,15 @@ function calcUpdateFxAgeNote(){
 }
 function calcEnsureFxRate(){
   var el=document.getElementById('calc-fxrate');if(!el)return;
-  calcUpdateFxAgeNote();
-  setTimeout(calcUpdateFxAgeNote,2600);setTimeout(calcUpdateFxAgeNote,7100);
-  function fill(){if(el.value)return;var r=acctFxRate();if(r){el.value=parseFloat(r.toFixed(4));calcCalc();}}
-  fill();
-  if(!el.value&&typeof fxDoFetch==='function'){try{fxDoFetch();}catch(e){}setTimeout(fill,2500);setTimeout(fill,7000);}
+  // Fills or updates the box, but never overwrites a rate that was typed or restored.
+  // el.dataset.auto remembers the value this function last wrote.
+  function fill(){
+    var r=acctFxRate();
+    if(r&&(!el.value||el.value===el.dataset.auto)){el.value=el.dataset.auto=String(parseFloat(r.toFixed(4)));calcCalc();}
+    calcUpdateFxAgeNote();
+  }
+  fill();            // saved rate first, so the calculator is usable immediately
+  fxDoFetch().then(fill); // then the fresh one
 }
 function calcApplyCcyUI(){
   var c=calcAcctCcy(),S=ccySym(c);
