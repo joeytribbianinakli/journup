@@ -2092,6 +2092,28 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
   }catch(e){}
 })();
 </script>
+<style>
+#trd-view-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--bg2);color:var(--text);font:600 12px inherit;font-family:inherit;cursor:pointer}
+#trd-view-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#trd-view-btn i{display:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+#trd-view-btn.on i{display:block}
+#trd-view-menu{position:fixed;inset:auto;margin:0;width:320px;max-width:100vw;box-sizing:border-box;max-height:80vh;overflow:auto;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--bg2);color:var(--text);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#trd-view-menu .vm-title{font-size:13px;font-weight:700;margin-bottom:4px}
+#trd-view-menu .vm-row{display:flex!important;justify-content:space-between;align-items:center;gap:12px!important;padding:10px 0;border-top:1px solid var(--border)}
+#trd-view-menu .cal-view-tabs{flex:none;width:148px;display:flex}
+#trd-view-menu .cal-view-tab{flex:1;padding-left:0;padding-right:0}
+#trd-view-menu .vm-row{flex-wrap:wrap;row-gap:6px!important}
+#trd-view-menu .vm-txt{display:flex;align-items:center;gap:6px;text-align:left}
+#trd-view-menu .vm-i{width:18px!important;height:18px!important;min-width:0!important;min-height:0!important;flex:none;padding:0;border-radius:50%;border:1px solid var(--text3);background:none;color:var(--text3);font:italic 700 11px/1 Georgia,serif;cursor:pointer;position:relative}
+#trd-view-menu .vm-i::after{content:"";position:absolute;inset:-9px}
+#trd-view-menu .vm-i[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+#trd-view-menu .vm-help{display:none;order:3;flex-basis:100%;line-height:1.45;text-align:left}
+#trd-view-menu .vm-help.open{display:block}
+#trd-view-menu .vm-txt b{font-size:12px;font-weight:600}
+#trd-view-menu .vm-help{font-size:11px;color:var(--text3)}
+#trd-view-menu::backdrop{background:rgba(0,0,0,.25)}
+@media(max-width:700px){#trd-view-menu{left:0!important;right:0;top:auto!important;bottom:0;width:100%;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -2389,8 +2411,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <span id="trd-filter-summary" style="font-size:11px;font-weight:500;color:var(--text3);padding-left:8px;border-left:1px solid var(--border)"></span>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
-            <div id="trd-metric-ctl" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-right:8px" onclick="event.stopPropagation()"><div style="display:inline-flex;align-items:center;gap:8px" title="What the profit charts measure: average R, average P/L in dollars, or both"><span class="trd-jump-lbl">Profit as</span><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-m="r" onclick="setTjMetric('r')">R</button><button type="button" class="cal-view-tab" data-m="pl" onclick="setTjMetric('pl')">$</button><button type="button" class="cal-view-tab" data-m="both" onclick="setTjMetric('both')">Both</button></div></div><div style="display:inline-flex;align-items:center;gap:8px" title="Draw win rate as a line on the profit charts"><span class="trd-jump-lbl">Win-rate line</span><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-l="0" onclick="setTjLine(0)">Off</button><button type="button" class="cal-view-tab" data-l="1" onclick="setTjLine(1)">On</button></div></div></div>
-            <div class="viz-bars-ctl" id="trd-bars-ctl" title="Show or hide the coloured bars behind the numbers in every analytics table" style="margin:0 6px 0 0;gap:8px" onclick="event.stopPropagation()"><span class="trd-jump-lbl">Table bars</span><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div></div>
+            <div id="trd-metric-ctl" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-right:8px" onclick="event.stopPropagation()"><div style="display:inline-flex;align-items:center;gap:8px" title="What the profit charts measure: average R, average P/L in dollars, or both"><span class="trd-jump-lbl">Profit as</span><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-m="r" onclick="setTjMetric('r')">R</button><button type="button" class="cal-view-tab" data-m="pl" onclick="setTjMetric('pl')">$</button><button type="button" class="cal-view-tab" data-m="both" onclick="setTjMetric('both')">Both</button></div></div><button type="button" id="trd-view-btn" popovertarget="trd-view-menu" title="View options"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>View<i></i></button><div id="trd-view-menu" popover><div class="vm-title">View options</div><div class="vm-row" style="display:inline-flex;align-items:center;gap:8px" title="Draw win rate as a line on the profit charts"><div class="vm-txt"><b>Win-rate line</b><button type="button" class="vm-i" aria-label="About Win-rate line" aria-expanded="false" onclick="vmInfo(this)">i</button></div><small class="vm-help">Draws win rate as a line on the profit charts, replacing the separate win-rate charts.</small><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-l="0" onclick="setTjLine(0)">Off</button><button type="button" class="cal-view-tab" data-l="1" onclick="setTjLine(1)">On</button></div></div><div class="vm-row" style="display:inline-flex;align-items:center;gap:8px" title="Grouped: show all New York sessions, including the London/NY overlap, as one New York session in analytics"><div class="vm-txt"><b>NY sessions</b><button type="button" class="vm-i" aria-label="About NY sessions" aria-expanded="false" onclick="vmInfo(this)">i</button></div><small class="vm-help">Grouped merges NY Pre-Market to NY Close, including the London/NY overlap (and stock market hours), into one New York session. Post-Close and After-Hours stay separate.</small><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-ny="0" onclick="setTjNy(0)">Split</button><button type="button" class="cal-view-tab" data-ny="1" onclick="setTjNy(1)">Grouped</button></div></div><div class="vm-row" style="display:inline-flex;align-items:center;gap:8px" title="On: clicking a bar lists its trades. Off: clicking a bar just shows its tooltip"><div class="vm-txt"><b>Tap bar for trades</b><button type="button" class="vm-i" aria-label="About Tap bar for trades" aria-expanded="false" onclick="vmInfo(this)">i</button></div><small class="vm-help">On: tapping a chart bar lists its trades. Off: you only get the tooltip.</small><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-bd="0" onclick="setTjDrill(0)">Off</button><button type="button" class="cal-view-tab" data-bd="1" onclick="setTjDrill(1)">On</button></div></div><div class="viz-bars-ctl vm-row" id="trd-bars-ctl" title="Show or hide the coloured bars behind the numbers in every analytics table" style="margin:0" onclick="event.stopPropagation()"><div class="vm-txt"><b>Table bars</b><button type="button" class="vm-i" aria-label="About Table bars" aria-expanded="false" onclick="vmInfo(this)">i</button></div><small class="vm-help">Shows coloured bars behind the numbers in analytics tables.</small><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-v="0" onclick="setVizRowBars(false)">Plain</button><button type="button" class="cal-view-tab" data-v="1" onclick="setVizRowBars(true)">Bars</button></div></div><div class="vm-row"><div class="vm-txt"><b>Trade bars</b><button type="button" class="vm-i" aria-label="About Trade bars" aria-expanded="false" onclick="vmInfo(this)">i</button></div><small class="vm-help">Shows faint bars for the number of trades per period on the process and issue trend charts.</small><div class="cal-view-tabs"><button type="button" class="cal-view-tab" data-tb="0" onclick="setPtBars(false)">Off</button><button type="button" class="cal-view-tab" data-tb="1" onclick="setPtBars(true)">On</button></div></div></div></div>
             <button class="filter-lock-btn" id="trd-filter-lock-btn" onclick="toggleFilterLock(event)" title="Lock filter bar to top while scrolling">
               <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
             </button>
@@ -2554,7 +2575,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       <!-- Issues noted over time — placed directly above Issue evolution over time -->
       <div class="card" style="margin-bottom:22px">
         <div class="card-header"><span class="card-title">Issues noted over time</span>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
         </div>
         <div id="pt-issue-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.5"></div>
         <div class="chart-wrap" style="height:210px;padding:0 16px 16px"><canvas id="chart-pt-issue"></canvas></div>
@@ -2563,13 +2584,13 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       <div class="card" style="margin-bottom:22px">
         <div class="card-header">
           <span class="card-title">Issue evolution over time</span>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="cal-view-tabs" id="error-evo-mode"><button class="cal-view-tab active" data-mode="grid" onclick="setErrorEvoMode('grid')">Trends</button><button class="cal-view-tab" data-mode="lines" onclick="setErrorEvoMode('lines')">Combined</button></div><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="cal-view-tabs" id="error-evo-mode"><button class="cal-view-tab active" data-mode="grid" onclick="setErrorEvoMode('grid')">Trends</button><button class="cal-view-tab" data-mode="lines" onclick="setErrorEvoMode('lines')">Combined</button></div>
 <div class="cal-view-tabs" id="error-evo-tabs">
             <button class="cal-view-tab" data-view="week" onclick="setErrorEvoView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setErrorEvoView('month',this)">Monthly</button>
             <button class="cal-view-tab" data-view="year" onclick="setErrorEvoView('year',this)">Yearly</button>
           </div></div>
         </div>
-        <div id="error-evo-desc-grid" style="font-size:11px;color:var(--text3);padding:8px 16px 10px">One small chart per issue so you can read each trend on its own. Solid line = % of that period's trades the issue was tagged on; dashed line = the trend, weighted by trades per period so a 1-trade period barely counts. Grey bars and &ldquo;n=&rdquo; show trades per period (tick &ldquo;Trade bars&rdquo; to hide the bars). The arrow shows how far the trend line moved across the whole range: for issues, down is good; for Clean, up is good.</div>
+        <div id="error-evo-desc-grid" style="font-size:11px;color:var(--text3);padding:8px 16px 10px">One small chart per issue so you can read each trend on its own. Solid line = % of that period's trades the issue was tagged on; dashed line = the trend, weighted by trades per period so a 1-trade period barely counts. Grey bars and &ldquo;n=&rdquo; show trades per period (turn off &ldquo;Trade bars&rdquo; under View to hide the bars). The arrow shows how far the trend line moved across the whole range: for issues, down is good; for Clean, up is good.</div>
         <div id="error-evo-desc-lines" style="display:none;font-size:11px;color:var(--text3);padding:8px 16px 10px">The top chart plots the % of that period's trades each error type was tagged on, so you can see which mistakes you're growing out of and which are creeping back in; the bottom chart shows the same trend in raw trade counts. Dashed green is your clean-trade rate for comparison. Click a name in the legend to isolate that line in both charts (hide the rest); click it again to bring everyone back. Grey bars and &ldquo;n=&rdquo; under each label show how many trades are in each period; untick &ldquo;Trade bars&rdquo; to hide the bars.</div>
         <div id="error-evo-grid" style="padding:0 16px 16px"></div>
         <div id="error-evo-lines" style="display:none">
@@ -2594,7 +2615,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <option value="emoBefore">Before the trade</option>
             <option value="emoAfter">After entry</option>
             <option value="emoComplete">At completion</option>
-          </select><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
+          </select><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
       </div>
       <div class="card" id="disc-card-emo" style="margin-bottom:22px">
         <div class="card-header"><span class="card-title" style="display:inline-flex;align-items:center">Calm vs unsettled over time<span class="th-info" tabindex="0">i<span class="th-info-tip">Share of each period&#39;s trades where Calm was tagged, versus trades tagged Impatient, Fear, FOMO, Anxious or Procrastination. Only trades with an emotion logged for the stage picked above are included. Tags you add yourself are tracked in the Emotion trends table but are not counted as calm or unsettled. Dashed lines are trends weighted by trades per period.</span></span></span>
@@ -2791,7 +2812,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <!-- Checklist score over time — moved here next to the other checklist graphs -->
         <div class="card" style="margin-bottom:22px">
           <div class="card-header"><span class="card-title">Checklist score over time</span>
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><label class="pt-bars-lbl" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="pt-bars-toggle" checked onchange="setPtBars(this.checked)" style="width:auto;margin:0;cursor:pointer">Trade bars</label><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="cal-view-tabs pt-view-tabs"><button class="cal-view-tab" data-view="week" onclick="setProcessTrendView('week',this)">Weekly</button><button class="cal-view-tab active" data-view="month" onclick="setProcessTrendView('month',this)">Monthly</button><button class="cal-view-tab" data-view="year" onclick="setProcessTrendView('year',this)">Yearly</button></div></div>
           </div>
           <div id="pt-ck-verdict" style="font-size:12px;color:var(--text2);padding:8px 16px 4px;line-height:1.5"></div>
           <div class="chart-wrap" style="height:210px;padding:0 16px 16px"><canvas id="chart-pt-ck"></canvas></div>
@@ -13620,6 +13641,7 @@ var SESSION_ORDER_MAP={},SESSION_BADGE_MAP={};
 MARKET_SESSIONS.concat(EQUITY_SESSIONS).forEach(function(s){
   if(!(s.label in SESSION_ORDER_MAP)){SESSION_ORDER_MAP[s.label]=s.start;SESSION_BADGE_MAP[s.label]=s.badge;}
 });
+SESSION_ORDER_MAP['New York']=420;SESSION_BADGE_MAP['New York']='badge-green';
 // entryTime is the app's usual "YYYY-MM-DDTHH:MM" string, parsed the same way it is
 // everywhere else (new Date(str) → browser-local wall clock), then re-expressed in
 // New York time for session lookup. assetType picks which session table applies (see
@@ -16055,7 +16077,28 @@ document.addEventListener('click',function(e){
 function _tjGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}}
 function _tjPut(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 var _tjMetric=_tjGet('tj-metric-v2','pl'),_tjLine=_tjGet('tj-wr-line','1')==='1',_tjPairCharts=_tjGet('tj-pair-charts','0')==='1';
+// Optional analytics-only grouping of the New York sessions. Trade details, the journal column and exports keep the exact session.
+var _tjNy=_tjGet('tj-ny-group','0')==='1';
+var NY_GROUP_LABELS=['NY Pre-Market','London/NY Overlap','NY Lunch','NY PM Session','NY Close','Pre-Market','Opening Range','Midday Session','Afternoon Session','Power Hour'];
+function analyticsSession(entryTime,assetType){
+  var ms=getMarketSession(entryTime,assetType);
+  return ms&&_tjNy&&NY_GROUP_LABELS.indexOf(ms.label)>=0?{label:'New York',badge:'badge-green'}:ms;
+}
+function setTjNy(on){_tjNy=!!on;_tjPut('tj-ny-group',on?'1':'0');_tjSync();renderTradeAnalytics();}
+var _tjDrill=_tjGet('tj-bar-drill','0')==='1';
+function setTjDrill(on){_tjDrill=!!on;_tjPut('tj-bar-drill',on?'1':'0');_tjSync();renderTradeAnalytics();}
+document.addEventListener('toggle',function(e){ // desktop: open the View menu under its button (phones use a bottom sheet)
+  if(e.target.id!=='trd-view-menu'||e.newState!=='open')return;
+  var r=document.getElementById('trd-view-btn').getBoundingClientRect(),m=e.target;
+  m.style.left=Math.max(8,Math.min(r.left,window.innerWidth-m.offsetWidth-8))+'px';
+  m.style.top=Math.max(8,Math.min(r.bottom+6,window.innerHeight-m.offsetHeight-8))+'px';
+},true);
+function vmInfo(b){var h=b.closest('.vm-row').querySelector('.vm-help');b.setAttribute('aria-expanded',h.classList.toggle('open'));}
 function _tjSync(){
+  if(typeof _ptBars!=='undefined')document.querySelectorAll('#trd-metric-ctl [data-tb]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-tb')===(_ptBars?'1':'0'));});
+  var vb=document.getElementById('trd-view-btn');if(vb)vb.classList.toggle('on',_tjNy||_tjDrill); // dot: grouping or bar-click is on
+  document.querySelectorAll('#trd-metric-ctl [data-bd]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-bd')===(_tjDrill?'1':'0'));});
+  document.querySelectorAll('#trd-metric-ctl [data-ny]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-ny')===(_tjNy?'1':'0'));});
   document.querySelectorAll('#trd-metric-ctl [data-m]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-m')===_tjMetric);});
   document.querySelectorAll('#trd-metric-ctl [data-l]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-l')===(_tjLine?'1':'0'));});
 }
@@ -16136,7 +16179,17 @@ function _tjCombine(ctx,cfg){
   cb.label=function(i){var d=i.dataset;return d._u?d.label+': '+i.raw+(d._u==='R'?'R':'%'):(old?old.call(this,i):d.label+': '+i.raw);};
   // Card title, and fold the separate win-rate card into this one when the line is on
   var card=ctx.canvas.closest('.card');if(!card)return;
+  // These charts carry a legend, extra axes and up to three series, so give them more height (min-height keeps any taller size).
+  var nCat=((cfg.data.labels)||[]).length,need=h?Math.min(600,Math.max(300,nCat*56+60)):280;
+  [card,card.previousElementSibling].forEach(function(cd){
+    var tt2=cd&&cd.querySelector('.card-title'),wr=cd&&cd.querySelector('.chart-wrap');
+    if(wr&&(cd===card||(tt2&&/^Win rate/.test(tt2.textContent))))wr.style.minHeight=need+'px';
+  });
   var t=card.querySelector('.card-title');
+  var labs=(cfg.data.labels||[]).slice(),prev=card.previousElementSibling,pv=prev&&prev.querySelector('canvas'),pc=pv&&window.Chart&&Chart.getChart(pv);
+  var tag=function(cv){cv._drill={arrs:arrs,labels:labs,title:(t?t.textContent.trim().replace(/^.* by /,'By '):'Trades')};};
+  tag(ctx.canvas);
+  if(pc&&/^Win rate/.test((prev.querySelector('.card-title')||{}).textContent||'')&&pc.data.labels.length===labs.length)tag(pv);
   if(t)t.textContent=t.textContent.replace(/Avg (P\/L \+ R|P\/L|R)/,m==='r'?'Avg R':m==='pl'?'Avg P/L':'Avg P/L + R');
   var p=card.previousElementSibling,pt=p&&p.querySelector('.card-title');
   if(pt&&/^Win rate/.test(pt.textContent)){
@@ -16145,6 +16198,13 @@ function _tjCombine(ctx,cfg){
   }
 }
 var _chartUnavailableWarned = false;
+// Clicking a bar lists its trades in the same popup the analytics tables use.
+function _drillBar(e,els,chart){
+  var cv=chart.canvas,d=cv._drill;if(!_tjDrill||!d||!els.length)return;
+  var i=els[0].index,arr=d.arrs[i];if(!arr||!arr.length)return;
+  var attrs={'data-drill':arr.map(function(t){return t.id;}).join(','),'data-label':d.title+': '+[].concat(d.labels[i])[0]};
+  setTimeout(function(){drillOpen({getAttribute:function(k){return attrs[k]||null;},closest:function(q){return cv.closest(q);}});},0); // after this tap's click event, so it can't close the popup
+}
 function safeChart(ctx, config){
   try{if(config&&config.data&&(config.data.datasets||[]).some(function(d){return d._mixed;})){config.options=config.options||{};config.options.plugins=config.options.plugins||{};config.options.plugins.legend={display:true,labels:{boxWidth:10,font:{size:10}}};}}catch(e){}
   if (typeof Chart === 'undefined') {
@@ -16167,6 +16227,7 @@ function safeChart(ctx, config){
   try{_tjCombine(ctx,config);}catch(e){console.warn('Combine failed',e);}
   try{_enhanceCatChart(config);}catch(e){}
   try{if(config.options&&config.options.indexAxis==='y'){config.options.datasets=config.options.datasets||{};config.options.datasets.bar=Object.assign({maxBarThickness:36},config.options.datasets.bar);}}catch(e){}
+  try{if(config.type==='bar'){var op=config.options=config.options||{};if(!op.onClick){op.onClick=_drillBar;op.onHover=op.onHover||function(e,els,ch){if(e.native)e.native.target.style.cursor=_tjDrill&&ch.canvas._drill&&els.length?'pointer':'default';};}}}catch(e){}
   var chart = new Chart(ctx, config);
   _clearChartSkeleton(ctx && ctx.canvas);
   return chart;
@@ -19031,7 +19092,7 @@ function drillClose(){var m=document.getElementById('drill-modal');if(m)m.remove
 async function drillOpen(row){
   var ids=row.getAttribute('data-drill').split(',');
   var card=row.closest('.card,.rv-tables>div'),head=card&&card.querySelector('.card-title,.rv-h');
-  var title=(head?head.textContent.trim()+': ':'')+row.cells[0].textContent.trim()+(row.getAttribute('data-note')||'');
+  var title=row.getAttribute('data-label')||(head?head.textContent.trim()+': ':'')+row.cells[0].textContent.trim()+(row.getAttribute('data-note')||'');
   var all=await dbGetAll('trades');
   var when=function(t){return String(t.entryTime||t.loggedAt||'');};
   var list=all.filter(function(t){return ids.indexOf(String(t.id))!==-1;}).sort(function(a,b){return when(b).localeCompare(when(a));});
@@ -19057,12 +19118,12 @@ async function drillOpen(row){
   document.body.appendChild(m);
 }
 document.addEventListener('click',function(e){
-  var row=e.target.closest&&e.target.closest('tr[data-drill]');
+  var row=e.target.closest&&e.target.closest('tr[data-drill],.viz-bc[data-drill]');
   if(row&&!e.target.closest('.th-info'))drillOpen(row);
 });
 document.addEventListener('keydown',function(e){
   var t=e.target;
-  if(e.key==='Enter'&&t.matches&&t.matches('tr[data-drill],tr[data-tid]'))t.click();
+  if(e.key==='Enter'&&t.matches&&t.matches('tr[data-drill],tr[data-tid],.viz-bc[data-drill]'))t.click();
   if(e.key==='Escape'&&!document.querySelector('.detail-overlay.open'))drillClose();
 },true);
 function _ovRow(label,st,sub,arr){
@@ -19192,7 +19253,7 @@ function _renderOverviewAnalytics(trades,nm){
       var d=new Date(t.entryTime);
       if(!isNaN(d.getTime())){
         add('Weekday',dow[d.getDay()],t);var h=Math.floor(d.getHours()/4)*4;add('Entry time',h+':00–'+(h+4)+':00',t);
-        try{var ms=getMarketSession(t.entryTime,t.assetType);if(ms)add('Session',ms.label,t);}catch(e){}
+        try{var ms=analyticsSession(t.entryTime,t.assetType);if(ms)add('Session',ms.label,t);}catch(e){}
       }
     }
     var errs=[];try{errs=tradeActiveErrors(t)||[];}catch(e){}
@@ -19371,7 +19432,7 @@ function _ptTrendLine(vals,ns){
 }
 // Trade-bar option: faint bars (right axis) showing trades per period. Shared by the process-trend charts and Issue evolution.
 var _ptBars=true;try{_ptBars=localStorage.getItem('tj-pt-bars')!=='0';}catch(e){}
-function _ptSyncBarsUI(){Array.prototype.forEach.call(document.querySelectorAll('.pt-bars-toggle'),function(i){i.checked=_ptBars;});}
+function _ptSyncBarsUI(){if(typeof _tjSync==='function')_tjSync();Array.prototype.forEach.call(document.querySelectorAll('.pt-bars-toggle'),function(i){i.checked=_ptBars;});}
 function setPtBars(on){
   _ptBars=!!on;try{localStorage.setItem('tj-pt-bars',_ptBars?'1':'0');}catch(e){}
   _ptSyncBarsUI();
@@ -21151,24 +21212,26 @@ function _vizHeatCharts(all,host,lEl){
   var lm={};all.forEach(function(t){var k=String(t.ltf||'').trim();if(k)(lm[k]=lm[k]||[]).push(t);});
   var lk=Object.keys(lm).sort(function(a,b){return lm[b].length-lm[a].length;}).slice(0,8).sort(function(a,b){return(_vizTfMin(a)-_vizTfMin(b))||a.localeCompare(b);});
   var tf=lk.map(function(k){return{l:k,arr:lm[k]};});
-  var sx={};all.forEach(function(t){var ms=getMarketSession(t.entryTime,t.assetType);if(ms)(sx[ms.label]=sx[ms.label]||[]).push(t);});
+  var sx={};all.forEach(function(t){var ms=analyticsSession(t.entryTime,t.assetType);if(ms)(sx[ms.label]=sx[ms.label]||[]).push(t);});
   var ss=Object.keys(sx).sort(function(a,b){return(SESSION_ORDER_MAP[a]||0)-(SESSION_ORDER_MAP[b]||0);}).map(function(k){return{l:k,arr:sx[k]};});
-  var sub={count:'height = entries',avgR:'height = entries \u00b7 colour = avg R',wr:'height = entries \u00b7 colour = win rate',net:'height = entries \u00b7 colour = net P/L'}[M];
+  var sub={count:'height = entries',avgR:'height = avg R size \u00b7 colour = gain/loss',wr:'height & colour = win rate',net:'height = net P/L size \u00b7 colour = gain/loss'}[M];
   function panel(title,bs,xc){
     if(bs.length<2)return'';
     function sv(arr){var v=val(arr);if(v==null)return null;var n=arr.filter(isClosed).length,P=M==='wr'?50:0;return P+(v-P)*(n/(n+3));}
     var max=1,pv=[];
     bs.forEach(function(b){var n0=b.arr.length;max=Math.max(max,n0);pv.push(M==='count'?(n0||null):sv(b.arr));});
     var SC=_vizScaleOf(M,pv);
+    // Bar height follows the selected metric: entries, win rate (0-100%), or size of avg R / net P/L.
+    var hMax=M==='count'?max:M==='wr'?100:Math.max.apply(null,bs.map(function(b){return Math.abs(val(b.arr)||0);}))||1;
     var h='<div class="viz-cp'+(xc||'')+(bs.length>7?' viz-wide':'')+'"><div class="viz-cpt">'+title+'<span>'+sub+'</span></div><div class="viz-cbars">';
     bs.forEach(function(b){
       var n=b.arr.length,v=val(b.arr),cn=b.arr.filter(isClosed).length,col,op=1;
       if(M==='count'){var pc=n?_vizPaint('count',n,SC,G,R,A):null;col=pc?pc.c:A;op=pc?.3+.7*pc.t:1;}
       else if(v==null){col='var(--text3)';op=.25;}
       else{var pp=_vizPaint(M,sv(b.arr),SC,G,R,A);col=pp.c;op=.3+.7*pp.t;}
-      var bh=n?Math.max(5,Math.round(n/max*104)):0,cl=b.arr.filter(isClosed),w=winRate(cl),r=avgRRof(cl);
+      var bh=n?Math.max(5,Math.round((M==='count'?n:Math.abs(v||0))/hMax*104)):0,cl=b.arr.filter(isClosed),w=winRate(cl),r=avgRRof(cl);
       var tip=b.l+': '+n+' entr'+(n===1?'y':'ies')+(cl.length?' \u00b7 '+(w!=null?Math.round(w)+'% win':'')+(r!=null?' \u00b7 '+(r>=0?'+':'\u2212')+Math.abs(r).toFixed(2)+'R avg':''):'');
-      h+='<div class="viz-bc" title="'+escHtml(tip)+'"><div class="viz-bv">'+(n?fmt(M==='count'?n:v):'')+'</div><div class="viz-bb" style="height:'+bh+'px;background:'+col+';opacity:'+op+'"></div><div class="viz-bl">'+escHtml(b.l)+'</div></div>';
+      h+='<div class="viz-bc"'+(n&&_tjDrill?' style="cursor:pointer" tabindex="0" data-drill="'+escHtml(b.arr.map(function(t){return t.id;}).join(','))+'" data-label="'+escHtml(title+': '+b.l)+'"':'')+' title="'+escHtml(tip)+'"><div class="viz-bv">'+(n?fmt(M==='count'?n:v):'')+'</div><div class="viz-bb" style="height:'+bh+'px;background:'+col+';opacity:'+op+'"></div><div class="viz-bl">'+escHtml(b.l)+'</div></div>';
     });
     return h+'</div></div>';
   }
@@ -21205,10 +21268,10 @@ function _vizHeatRender(){
   // columns
   var cols=[],colOf;
   if(S.cols==='session'){
-    var sm={};all.forEach(function(t){var ms=getMarketSession(t.entryTime,t.assetType);if(ms)sm[ms.label]=1;});
+    var sm={};all.forEach(function(t){var ms=analyticsSession(t.entryTime,t.assetType);if(ms)sm[ms.label]=1;});
     cols=Object.keys(sm).sort(function(a,b){return(SESSION_ORDER_MAP[a]||0)-(SESSION_ORDER_MAP[b]||0);}).map(function(k){return{k:k,l:k};});
     if(!cols.length){host.innerHTML='<div class="empty-state"><p>No trades with a market session in the current filter</p></div>';vEl.innerHTML='';lEl.innerHTML='';return;}
-    colOf=function(t){var ms=getMarketSession(t.entryTime,t.assetType);return ms?ms.label:'x';};
+    colOf=function(t){var ms=analyticsSession(t.entryTime,t.assetType);return ms?ms.label:'x';};
   }else if(S.cols==='ltf'){
     var cn={};all.forEach(function(t){var k=String(t.ltf||'').trim()||'\u2014';cn[k]=(cn[k]||0)+1;});
     var ck=Object.keys(cn).sort(function(a,b){return cn[b]-cn[a];}).slice(0,10);
@@ -21382,7 +21445,7 @@ function _renderMarketSessionAnalytics(trades){
   var c=chartColors(true);
   var buckets={};
   trades.forEach(function(t){
-    var ms=getMarketSession(t.entryTime,t.assetType);
+    var ms=analyticsSession(t.entryTime,t.assetType);
     if(!ms)return;
     if(!buckets[ms.label])buckets[ms.label]=[];
     buckets[ms.label].push(t);
@@ -21987,7 +22050,7 @@ function _renderOvSummary(closed,nm){
      ['Asset type',function(t){return t.assetType;}],['LTF entry',function(t){return t.ltf;}],
      ['Weekday',function(t){var d=ent(t);return d?dow[d.getDay()]:null;}],
      ['Entry time',function(t){var d=ent(t);if(!d)return null;var h=Math.floor(d.getHours()/4)*4;return h+':00\u2013'+(h+4)+':00';}],
-     ['Session',function(t){if(!ent(t))return null;try{var s=getMarketSession(t.entryTime,t.assetType);return s&&s.label;}catch(e){return null;}}]
+     ['Session',function(t){if(!ent(t))return null;try{var s=analyticsSession(t.entryTime,t.assetType);return s&&s.label;}catch(e){return null;}}]
     ].forEach(function(d){
       _trdGrp(closed,d[1],nm,3).forEach(function(o){if(o.n<n)seg.push({k:o.k+' ('+d[0].toLowerCase()+')',net:o.net,n:o.n});});
     });
@@ -22029,7 +22092,7 @@ function _renderTrdTabSummaries(trades,nm){
   _renderOvSummary(closed,nm);
   if(!closed.length){['quality','volume','risk','behavioral','tradeinfo','timing','composition'].forEach(function(k){_trdSetSum(k,[]);});return;}
   // Timing
-  var sess=bw(function(t){if(!ent(t))return null;try{var m=getMarketSession(t.entryTime,t.assetType);return m&&m.label;}catch(e){return null;}});
+  var sess=bw(function(t){if(!ent(t))return null;try{var m=analyticsSession(t.entryTime,t.assetType);return m&&m.label;}catch(e){return null;}});
   var wd=bw(function(t){var d=ent(t);return d?dow[d.getDay()]:null;});
   _trdSetSum('timing',[bwRow('Market session',sess),bwRow('Day of week',wd)]);
   // Markets & pairs
