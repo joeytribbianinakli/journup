@@ -216,7 +216,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);fon
 .dash-tri>.dash-fill>.card-body{flex:1;display:flex;flex-direction:column}
 .dash-tri>.dash-fill .chart-wrap{flex:1 0 200px;height:auto}
 .dash-tri>.dash-fill .chart-wrap>canvas{position:absolute;inset:0}
-.dash-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:10px 8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);text-align:center}
+.dash-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:10px 8px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);text-align:center}
 .dash-foot:empty{display:none}
 .dash-foot-l{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px}
 .dash-foot-v{font-size:15px;font-weight:700;color:var(--text);font-family:'DM Mono',monospace;white-space:nowrap}
@@ -2339,11 +2339,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         <div class="card"><div class="card-header"><span class="card-title" id="dash-pair-card-title">By pair</span><div style="display:flex;align-items:center;gap:8px"><div class="dash-mode-toggle" id="dash-pair-mode-toggle"><button type="button" class="dash-mode-btn is-active" data-mode="pair" onclick="dashSetPairChartMode('pair')">Pair</button><button type="button" class="dash-mode-btn" data-mode="assetType" onclick="dashSetPairChartMode('assetType')">Asset</button></div><span id="dash-pair-filter-label"></span></div></div><div class="card-body"><div class="chart-wrap" style="height:200px"><canvas id="chart-pair"></canvas></div></div></div>
         <div class="card dash-fill">
           <div class="card-header"><span class="card-title">Win / Loss</span><span id="dash-wl-filter-label"></span></div>
-          <div class="card-body"><div class="chart-wrap"><canvas id="chart-winloss"></canvas></div><div class="dash-foot" id="dash-winloss-foot"></div></div>
+          <div class="card-body"><div class="dash-foot" id="dash-winloss-foot"></div><div class="chart-wrap"><canvas id="chart-winloss"></canvas></div></div>
         </div>
         <div class="card dash-fill">
           <div class="card-header"><span class="card-title">Exit criteria</span><span id="dash-exit-filter-label"></span></div>
-          <div class="card-body"><div class="chart-wrap"><canvas id="chart-exit"></canvas></div><div class="dash-foot" id="dash-exit-foot"></div></div>
+          <div class="card-body"><div class="dash-foot" id="dash-exit-foot"></div><div class="chart-wrap"><canvas id="chart-exit"></canvas></div></div>
         </div>
       </div>
       <div id="dash-r-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px"></div>
@@ -8367,7 +8367,10 @@ function dbGetAllCached(store){
 // getSetting/setSetting rather than dedicated stores. getSetting falls back
 // to `def` both when the key is missing AND on any read error, so callers
 // always get a usable default shape instead of undefined.
-async function getSetting(key,def){try{var s=await dbGet('settings',key);return s?s.value:def;}catch(e){return def;}}
+// Built-in defaults (from tj_config.json). Used only while a key has no saved value, so saved settings always win.
+var TJ_SEED={"assets":[{"name":"Forex","pairs":["AUD/USD","EUR/USD","GBP/USD","NZD/USD","USD/CAD","USD/CHF","USD/JPY"],"fees":{"spread":{"enabled":false,"value":1.2,"unit":"pips"},"commission":{"enabled":false,"value":0,"unit":"$/unit"},"overnight":{"enabled":false,"value":3e-05,"unit":"$/unit/night"},"exchange":{"enabled":false,"value":0,"unit":"$/trade"},"financing":{"enabled":false,"value":9,"unit":"%/yr, long"},"borrowFee":{"enabled":false,"value":0,"unit":"%/yr, short (n/a for FX)"},"regulatory":{"enabled":false,"value":1,"unit":"\u00d7 SEC+TAF (n/a for FX)"}}},{"name":"Commodity","pairs":["OIL/USD","XAG/USD","XAU/USD"],"fees":{"spread":{"enabled":false,"value":0.3,"unit":"pips"},"commission":{"enabled":false,"value":0,"unit":"$/unit"},"overnight":{"enabled":false,"value":0.0005,"unit":"$/unit/night"},"exchange":{"enabled":false,"value":0,"unit":"$/trade"},"financing":{"enabled":false,"value":9,"unit":"%/yr, long"},"borrowFee":{"enabled":false,"value":1,"unit":"%/yr, short"},"regulatory":{"enabled":false,"value":1,"unit":"\u00d7 SEC+TAF (n/a for CFDs)"}}},{"name":"Index","pairs":["MES","MNQ","NAS100","UK100","US30","US500","VOO"],"fees":{"spread":{"enabled":false,"value":1,"unit":"pts"},"commission":{"enabled":false,"value":0,"unit":"$/unit"},"overnight":{"enabled":false,"value":0.002,"unit":"$/unit/night"},"exchange":{"enabled":false,"value":0,"unit":"$/trade"},"financing":{"enabled":false,"value":9,"unit":"%/yr, long"},"borrowFee":{"enabled":false,"value":1,"unit":"%/yr, short"},"regulatory":{"enabled":false,"value":1,"unit":"\u00d7 SEC+TAF (n/a for CFDs)"}}},{"name":"Stocks","pairs":["AAOI","AAPL","AMD","AMZN","APLD","ASTS","AVGO","BAM.TO","BKNG","CGL.C","CIEN","CRDO","CRWV","GOOG","HOOD","IONQ","IREN","LEN","MELI","META","MRVL","MSFT","NBIS","NFLX","NOK","NOW","NVDA","ORCL","OUST","POW.TO","QBTS","QQQ","QQQM","QTUM","RDDT","RKLB","ROAD","SPCX","TSLA","VST","XEQT.TO"],"fees":{"spread":{"enabled":false,"value":0,"unit":"pips"},"commission":{"enabled":false,"value":0.005,"unit":"$/unit"},"overnight":{"enabled":false,"value":0,"unit":"$/unit/night"},"exchange":{"enabled":false,"value":0,"unit":"$/trade"},"financing":{"enabled":false,"value":9,"unit":"%/yr, long (margin loan)"},"borrowFee":{"enabled":false,"value":1,"unit":"%/yr, short (stock loan)"},"regulatory":{"enabled":false,"value":1,"unit":"\u00d7 SEC+TAF formula"}}},{"name":"Crypto","pairs":["BTC/USD","ETH/USD"],"fees":{"spread":{"enabled":false,"value":0.1,"unit":"%"},"commission":{"enabled":false,"value":0.001,"unit":"% notional"},"overnight":{"enabled":false,"value":0,"unit":"$/unit/night"},"exchange":{"enabled":false,"value":0,"unit":"$/trade"},"financing":{"enabled":false,"value":15,"unit":"%/yr, long (perp funding)"},"borrowFee":{"enabled":false,"value":15,"unit":"%/yr, short (perp funding)"},"regulatory":{"enabled":false,"value":1,"unit":"\u00d7 SEC+TAF (n/a)"}}}],"breakMessage":"Let's read","breakMinutes":3,"checklist":[{"section":"1. Trade rules","items":[{"text":"Not a forced trade","id":"ck_1c93eey","weight":4},{"text":"Physically / mentally / emotionally sound","id":"ck_17s7bpd","weight":3}]},{"section":"2. Narrative","items":[{"text":"Narrative bias","id":"ck_1ybm7hs","weight":3},{"text":"No consolidation/EQHLs","id":"ck_1d8obwk","weight":4}]},{"section":"3. Setup","items":[{"text":"Imbalance","id":"ck_9uyvoh","weight":2}]},{"section":"4. Entry","items":[{"text":"Zone = Bias","id":"ck_k3tkt","weight":4},{"text":"Premium/Discount","id":"ck_135s6sb","weight":4},{"text":"Liquidity sweep","id":"ck_16iat0n","weight":4},{"text":"High momentum (speed, size) + Pullback (fast/slow/liquidity)","id":"ck_5cxwwp","weight":3},{"text":"Strong candle pressure near zones","id":"ck_b6ux2v","weight":3},{"text":"Strong MSS","id":"ck_tgpvqg","weight":2},{"text":"Position sizing","id":"ck_1oxvpym","weight":4},{"text":"EMA - 9, 21, 50","id":"ck_1qat9md","optional":true},{"text":"Early buyers/sellers","id":"ck_15dq405","optional":true}]},{"section":"5. TP check","items":[{"text":"Technical (swing / zone)","id":"ck_jygvo"},{"text":"Not greedy (TP)","id":"ck_1ty03sb","weight":3},{"text":"3+ RR","id":"ck_38tm3r","weight":3}]},{"section":"6. SL check","items":[{"text":"Technical (candle / zone H/L)","id":"ck_e031au"},{"text":"Not greedy (SL)","id":"ck_1ty02ue","weight":3}]}],"dmHiddenFields":["f.qty","f.balance","f.exitTime","f.journalSession","f.assetType","f.tpPlace","f.tpCriteria","f.userRating","f.exit","f.sl","f.targetPrice","f.partialTPs","f.plannedPartials","f.slPlace","f.timeframes","f.entry"],"dmHighlightFields":["actualRR","mistakeError","exitCriteria","ltf","model","targetRR"],"dmTopChips":["status","actualRR","ltf","model","exitCriteria","currency","setupRating","strategy","stars"],"emotionTags":["Calm","Impatient","Fear","FOMO","Anxious","Procrastination","Surprised","Disappointed"],"errorTypes":[{"id":"er_wrqphl","name":"Analysis"},{"id":"er_1eqsbr3","name":"Checklist"},{"id":"er_1hzqk8l","name":"Markup"},{"id":"er_jh1i0e","name":"Zone refinement"},{"id":"er_1e2sf3x","name":"Overthinking"},{"id":"er_1nmgwjs","name":"Aggressive TSL"},{"id":"er_1ht36v4","name":"Profit locking"},{"id":"er_1iv5i5x","name":"No TSL"},{"id":"er_1si2xm4","name":"Logging"},{"id":"er_1dqikjc","name":"Forced"}],"hist-cols":[{"key":"sessionName","visible":true},{"key":"num","visible":true},{"key":"setupRating","visible":true},{"key":"rating","visible":true},{"key":"pair","visible":true},{"key":"type","visible":true},{"key":"result","visible":true},{"key":"plDollar","visible":false},{"key":"netPL","visible":true},{"key":"plPct","visible":false},{"key":"actualRR","visible":true},{"key":"targetRR","visible":true},{"key":"entryTime","visible":true},{"key":"assetType","visible":false},{"key":"entryPrice","visible":false},{"key":"exitPrice","visible":false},{"key":"stopLoss","visible":false},{"key":"qty","visible":false},{"key":"riskpct","visible":true},{"key":"riskDollar","visible":false},{"key":"strategy","visible":true},{"key":"model","visible":true},{"key":"error","visible":true},{"key":"durationMin","visible":true},{"key":"method","visible":false},{"key":"ltf","visible":false},{"key":"loggedAt","visible":true},{"key":"fees","visible":true},{"key":"marketSession","visible":false}],"ledChipDefs":[{"id":"c1","text":"Swing sweep"},{"id":"c2","text":"EQL/H sweep"},{"id":"c3","text":"Strong {dir} momentum"},{"id":"c4","text":"Strong {flow} pressure"},{"id":"c5","text":"{zone} zone"},{"id":"cmx1h1lpcwqu","text":"IDM"},{"id":"cmxdpfpwwf44","text":"Range sweep"}],"reviewSettings":{"weekStart":1},"setupHdrStyle":{"hdr":{"size":12,"bold":true,"italic":false,"underline":false,"strike":false},"txt":{"size":12,"bold":false,"italic":false,"underline":false,"strike":false}},"setupNotesTemplate":"1. Range: \n2. TP: \n3. Zone Idea: \n4. Other info: \n\nPlan (if trade doesn't work out): ","setupRatingWarnTier":"B","setupRatings":[{"name":"S","minScore":52,"color":"#e5b406"},{"name":"A+","minScore":51,"color":"#70b22e"},{"name":"A","minScore":48,"color":"#70b22e"},{"name":"B","minScore":46,"color":"#14c2bf"},{"name":"C","minScore":0,"color":"#ec4646"}],"strategies":[{"id":"st_ilb3jd","name":"S&D - OB"},{"id":"st_12rzib","name":"S&D - FVG - FULL OB"}],"tj-cal-default-view":"month","tj-calc-capital":5000,"tj-custom-theme-colors":{"bg":"#ffffff","accent":"#000000"},"tj-demo-defaults":{"count":25,"riskPct":1,"targetRR":3,"durMode":"days","durHoursMax":24,"durDaysMax":7,"durMixHours":24,"durMixDays":7},"tj-theme":"Pure Black","tj-theme-brightness":100,"tj-theme-contrast":100,"tj-theme-custom-colors":{"bg":"#3b3a3a","surface":"#000000","accent":"#4d7fff"}};
+function tjSeed(key,def){return Object.prototype.hasOwnProperty.call(TJ_SEED,key)?JSON.parse(JSON.stringify(TJ_SEED[key])):def;}
+async function getSetting(key,def){try{var s=await dbGet('settings',key);return s?s.value:tjSeed(key,def);}catch(e){return def;}}
 // Saves one value in the settings store.
 async function setSetting(key,value){await dbPut('settings',{id:key,value:value});}
 // ── Strategy & error-type IDs ── same idea as checklist item ids. Config stores [{id,name}] and trades store
@@ -15530,7 +15533,7 @@ async function getHistColConfig(){
   return def;
 }
 async function saveHistColConfig(cfg){_histColConfigCache=cfg;await setSetting('hist-cols',cfg);ghAutoSyncConfig();}
-function resetColumnConfig(){saveHistColConfig(DEFAULT_HIST_COL_KEYS.map(function(k){return{key:k,visible:true};})).then(function(){renderColumnManager();renderHistory();});toast('Columns reset','ok');}
+function resetColumnConfig(){saveHistColConfig(tjSeed('hist-cols')).then(function(){renderColumnManager();renderHistory();});toast('Columns reset','ok');}
 function openColumnManager(){renderColumnManager().then(function(){document.getElementById('col-manager-modal').classList.add('open');});}
 function closeColumnManager(){document.getElementById('col-manager-modal').classList.remove('open');}
 async function renderColumnManager(){
@@ -22608,7 +22611,7 @@ async function loadSavedThemeFilters(){
   if(savedC==null){var lsC=localStorage.getItem(THEME_CONTRAST_KEY);if(lsC!=null)savedC=lsC;}
   applyThemeFilters(savedB==null?100:savedB,savedC==null?100:savedC);
 }
-function applyThemeVars(name,noPush){
+function applyThemeVars(name,noPush,noSave){
   var t=THEMES[name];if(!t)return;
   var r=document.documentElement.style;
   r.setProperty('--bg',t.bg);r.setProperty('--bg2',t.bg2);r.setProperty('--bg3',t.bg3);r.setProperty('--bg4',t.bg4);
@@ -22619,13 +22622,13 @@ function applyThemeVars(name,noPush){
   // Set color-scheme so native date pickers and form controls match the theme
   var lightThemes=['Cloud','Linen','Sage','Lavender Mist','Seafoam'];
   document.documentElement.style.setProperty('color-scheme',lightThemes.indexOf(name)>=0?'light':'dark');
-  localStorage.setItem('tj-theme',name);
+  if(!noSave)localStorage.setItem('tj-theme',name);
   // Persist to IndexedDB (canonical) and push to config JSON/GitHub
   // noPush=true is the boot-time restore (loadSavedTheme): re-applying the saved theme is not a
   // user change, and pushing here uploaded this device's whole (possibly stale) config 1.5s after
   // every page load — before ghAutoPullOnSetup() had pulled — overwriting other devices' newer
   // config (e.g. a newly added asset/pair) on GitHub.
-  if(typeof setSetting==='function'){setSetting('tj-theme',name).then(function(){if(!noPush)ghAutoSyncConfig();});}
+  if(!noSave&&typeof setSetting==='function'){setSetting('tj-theme',name).then(function(){if(!noPush)ghAutoSyncConfig();});}
 }
 function applyTheme(name){
   applyThemeVars(name);
@@ -22637,8 +22640,10 @@ async function loadSavedTheme(){
   var saved=null;
   try{var s=await dbGet('settings','tj-theme');if(s&&s.value)saved=s.value;}catch(e){}
   if(!saved)saved=localStorage.getItem('tj-theme');
+  var isDefault=!saved;
+  if(isDefault)saved=tjSeed('tj-theme',null);
   if(saved&&LEGACY_THEME_MAP[saved])saved=LEGACY_THEME_MAP[saved];// migrate removed theme names
-  if(saved&&THEMES[saved])applyThemeVars(saved,true); // true = don't push config on boot restore
+  if(saved&&THEMES[saved])applyThemeVars(saved,true,isDefault); // true = don't push config on boot restore
 }
 // ══ Global Esc key handler ════════════════════════
 if(!window._tjKeydownListenerRegistered){
