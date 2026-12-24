@@ -2891,6 +2891,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         .viz-cp{flex:1 1 320px;min-width:0;border:1px solid var(--border);border-radius:8px;padding:12px 12px 8px}
         .viz-cp.viz-wide{flex-basis:560px}
         .viz-wide .viz-bl{white-space:normal}
+        .viz-crow{display:flex;flex-wrap:wrap;gap:14px;width:100%;min-width:0}
+        .viz-crow3>.viz-cp,.viz-crow3>.viz-cp.viz-wide{flex:1 1 280px}
+        .viz-crow2>.viz-cp,.viz-crow2>.viz-cp.viz-wide{flex:1 1 420px}
+        .viz-crow .viz-bl{white-space:normal}
+        @media(max-width:700px){.viz-crow>.viz-cp,.viz-crow>.viz-cp.viz-wide{flex-basis:100%}}
         .viz-cpt{font-size:12px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
         .viz-cpt span{font-size:9.5px;font-weight:500;color:var(--text3)}
         .viz-cbars{display:flex;align-items:flex-end;gap:6px;min-height:150px}
@@ -16046,13 +16051,13 @@ document.addEventListener('click',function(e){
 // ── Sorted bars, cumulative R, Avg R / win-rate overlay ──
 function _tjGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}}
 function _tjPut(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-var _tjMetric=_tjGet('tj-metric','r'),_tjLine=_tjGet('tj-wr-line','1')==='1',_tjPairCharts=_tjGet('tj-pair-charts','0')==='1';
+var _tjMetric=_tjGet('tj-metric-v2','pl'),_tjLine=_tjGet('tj-wr-line','1')==='1',_tjPairCharts=_tjGet('tj-pair-charts','0')==='1';
 function _tjSync(){
   document.querySelectorAll('#trd-metric-ctl [data-m]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-m')===_tjMetric);});
   document.querySelectorAll('#trd-metric-ctl [data-l]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-l')===(_tjLine?'1':'0'));});
 }
 document.addEventListener('DOMContentLoaded',_tjSync);
-function setTjMetric(m){_tjMetric=m;_tjPut('tj-metric',m);_tjSync();renderTradeAnalytics();}
+function setTjMetric(m){_tjMetric=m;_tjPut('tj-metric-v2',m);_tjSync();renderTradeAnalytics();}
 function setTjLine(on){_tjLine=!!on;_tjPut('tj-wr-line',on?'1':'0');_tjSync();renderTradeAnalytics();}
 function setPairCharts(on){
   on=!!on;_tjPairCharts=on;_tjPut('tj-pair-charts',on?'1':'0');
@@ -21164,7 +21169,8 @@ function _vizHeatCharts(all,host,lEl){
     });
     return h+'</div></div>';
   }
-  var out=panel('By time of day',tod)+panel('By weekday',dw)+panel('By chart timeframe',tf)+panel('By month (trend)',mo)+panel('By market session',ss,' viz-cps');
+  function row(cls,p){return p?'<div class="viz-crow '+cls+'">'+p+'</div>':'';}
+  var out=row('viz-crow3',panel('By chart timeframe',tf)+panel('By time of day',tod)+panel('By weekday',dw))+row('viz-crow2',panel('By month (trend)',mo)+panel('By market session',ss,' viz-cps'));
   host.innerHTML=out?'<div class="viz-cgrid">'+out+'</div>':'<div class="empty-state"><p>Not enough data to chart yet</p></div>';
   lEl.innerHTML=M==='count'?'Tallest, brightest bar in each chart = where you take the most entries':'Green = better, red = worse (brighter = stronger vs your own range) \u00b7 slightly dimmer = fewer than 3 closed trades \u00b7 hover a bar for details';
 }
@@ -26114,7 +26120,7 @@ async function ghPushAlertsFile(cfg){
     // Mirrors the same no-op guard ghPushConfigFile() already uses for tj_config.json;
     // this file just never got it, which is why every alert-settings Save/Reset click
     // produced a commit even when nothing but the timestamp actually changed.
-    var sha=null;
+    var sha=null,keptRemote=false;
     try{
       var existingResp=await fetch('https://api.github.com/repos/'+cfg.user+'/'+cfg.repo+'/contents/'+GH_ALERTS_FILE,{
         headers:{'Authorization':'token '+cfg.token,'Accept':'application/vnd.github.v3+json'}
@@ -26124,11 +26130,13 @@ async function ghPushAlertsFile(cfg){
         sha=existingFile.sha||null;
         var existingText=decodeURIComponent(escape(atob(existingFile.content.replace(/\n/g,''))));
         var existingData=JSON.parse(existingText);
+        if(!freshAlerts){payload.alerts=Array.isArray(existingData)?existingData:(existingData.alerts||[]);keptRemote=true;}
         var newCopy=Object.assign({},payload);delete newCopy.exportedAt;
         var oldCopy=Object.assign({},existingData);delete oldCopy.exportedAt;
         if(JSON.stringify(newCopy)===JSON.stringify(oldCopy))return; // no real change — skip push
       }
     }catch(e){ sha=await ghGetFileSHAByPath(cfg,GH_ALERTS_FILE); }
+    if(!freshAlerts&&!keptRemote)return; // can't tell what is newest: don't overwrite
     var content=utf8ToBase64(JSON.stringify(payload,null,2));
     var body={message:'TJ alerts — '+new Date().toISOString().slice(0,16).replace('T',' ')+ghvTag(),content:content};
     if(sha)body.sha=sha;
@@ -26160,6 +26168,7 @@ async function ghPullAlertsFile(cfg, fromBoot){
     if(remote.length && !(fromBoot && cmHasUrl())){
       _paAlerts=remote;
       localStorage.setItem(PA_KEY_ALERTS, JSON.stringify(_paAlerts));
+      localStorage.removeItem('tj-pa-alerts-ver');
     }
     // Restore config
     var c = data.config || {};
@@ -33619,7 +33628,7 @@ function cmPushOnce(mutator, attempt){
 function cmPushAlerts(mutator){
   if(!cmHasUrl()) return Promise.resolve(false);
   return cmQueue(function(){
-    var legacy = function(){ return cmPushAlertsLegacy().then(function(){ return true; }); };
+    var legacy = function(){ return cmPushLegacySafe(mutator); };
     if(_cmLegacy) return legacy();
     return cmPushOnce(mutator, 0).catch(function(err){
       if(cmIsOldWorker(err)){ _cmLegacy = true; return legacy(); } // old worker: behave exactly as before
@@ -33627,6 +33636,23 @@ function cmPushAlerts(mutator){
       toast('⚠️ Saved locally but failed to sync to CloudMonitor (' + err.message + ') — the change may revert on next reload until you retry', 'err');
       return false;
     });
+  });
+}
+// Old Worker (no version token): start from the cloud's list, re-apply only this change, then push.
+// If the list can't be read, nothing is pushed.
+function cmPushLegacySafe(mutator){
+  return cmFetch('/alerts', 'GET').then(function(cloud){
+    if(!Array.isArray(cloud)) throw new Error('Unexpected response from worker');
+    _paAlerts = cloud;
+    cmApplyMutator(mutator);
+    cmPersistLocal();
+    paRender();
+    if(typeof mutator !== 'function') return true;
+    return cmFetch('/alerts', 'POST', _paAlerts).then(function(){ return true; });
+  }).catch(function(err){
+    console.warn('CloudMonitor push failed:', err.message);
+    toast('⚠️ Failed to sync to CloudMonitor (' + err.message + ') — please retry', 'err');
+    return false;
   });
 }
 // Old-worker fallback: the previous push logic, unchanged (plain-array POST + client-side
@@ -33707,6 +33733,17 @@ function cmPullLegacy(){
     return false;
   });
 }
+// Coming back to the app (e.g. a phone tab left in the background): take the cloud's list.
+var _cmResumeAt=0;
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible'||!cmHasUrl()||Date.now()-_cmResumeAt<5000)return;
+  _cmResumeAt=Date.now();
+  cmQueue(function(){
+    return cmFetch('/alerts/ver','GET')
+      .then(function(v){ return !!v && v.ver!==cmGetVer(); })
+      .catch(function(err){ return cmIsOldWorker(err); }); // offline: leave things as they are
+  }).then(function(behind){ if(behind) return cmLoadAlerts(); });
+});
 function cmLoadAlerts(){
   if(!cmHasUrl()) return Promise.resolve();
   cmUpdateBadge('warn', 'Syncing with cloud…');
@@ -33717,7 +33754,7 @@ function cmLoadAlerts(){
     });
     return pull.then(function(replaced){
       if(replaced){
-        paSaveLocalOnly();     // persist locally without re-pushing
+        cmPersistLocal();      // pull only: nothing is written back to the cloud or GitHub
         paPruneOrphanedSymbols();
         paRender();
         paStartMonitoring();
@@ -33734,14 +33771,14 @@ function cmLoadAlerts(){
 // the cloud has none yet (a non-empty cloud list is never overwritten from here),
 // then re-pulls so the page reflects the cloud copy.
 function cmSeedIfCloudEmpty(){
-  if(_cmLegacy) return cmPushAlertsLegacy();
+  if(_cmLegacy) return cmFetch('/alerts', 'GET').then(function(a){ if(Array.isArray(a) && !a.length) return cmPushAlertsLegacy(); });
   return cmFetch('/alerts/full', 'GET').then(function(d){
-    if(d && Array.isArray(d.alerts) && d.alerts.length === 0 && (_paAlerts||[]).length > 0){
+    if(d && d.ver === '0' && Array.isArray(d.alerts) && d.alerts.length === 0 && (_paAlerts||[]).length > 0){
       var nv = cmNewVer();
       return cmFetch('/alerts', 'POST', { alerts: _paAlerts, base: d.ver, ver: nv }).then(function(){ cmSetVer(nv); _cmSyncedOnce = true; });
     }
   }).catch(function(err){
-    if(cmIsOldWorker(err)){ _cmLegacy = true; return cmPushAlertsLegacy(); }
+    if(cmIsOldWorker(err)){ _cmLegacy = true; return cmSeedIfCloudEmpty(); }
     throw err;
   });
 }
@@ -33762,6 +33799,7 @@ function cmSaveAndPush(){
   .then(function(){ return cmSeedIfCloudEmpty(); })
   .then(function(){ return cmLoadAlerts(); })
   .then(function(){
+    ghAutoSyncAlerts();
     toast('Connected to CloudMonitor · ' + (_paAlerts||[]).length + ' alert(s) in sync', 'ok');
   })
   .catch(function(err){
@@ -33791,7 +33829,7 @@ function cmPushLocalToWorker(){
       if(cmIsOldWorker(err)){ _cmLegacy = true; return cmPushAlertsLegacy(); }
       throw err;
     });
-  }).then(function(){ return cmLoadAlerts(); });
+  }).then(function(){ return cmLoadAlerts(); }).then(function(){ ghAutoSyncAlerts(); });
 }
 // Type-to-confirm guard for destructive actions: uses the app's typed-confirm modal; a plain copy of the app
 // without that modal falls back to prompt(). Wrong text never confirms; Cancel/dismiss runs opts.onCancel.
