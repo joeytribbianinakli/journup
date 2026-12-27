@@ -7729,6 +7729,7 @@ document.addEventListener('DOMContentLoaded',function(){
         <div id="retro-view-meta" style="font-size:11px;color:var(--text3);margin-top:2px"></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-ghost btn-icon btn-sm" onclick="copyRetroView()" title="Copy retrospective" aria-label="Copy retrospective"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
         <button class="btn btn-ghost btn-sm" onclick="retroViewEdit()">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           Edit
@@ -28838,6 +28839,46 @@ function openRetroView(sessId){
 function closeRetroView(e){
   document.getElementById('retro-view-overlay').classList.remove('open');
 }
+// Copies the retrospective as rich text (lists, headings, links) with a plain-text version for plain editors.
+function retroPlainText(root){
+  function kids(n,d){return Array.from(n.childNodes).map(function(c){return walk(c,d);}).join('');}
+  function walk(n,d){
+    if(n.nodeType===3)return !n.nodeValue.trim()&&n.nodeValue.indexOf('\n')>=0?'':n.nodeValue.replace(/\s+/g,' ');
+    if(n.nodeType!==1)return'';
+    var tag=n.tagName;
+    if(tag==='BR')return'\n';
+    if(tag==='HR')return'\u0001---\u0001';
+    if(tag==='UL'||tag==='OL'){
+      var i=(parseInt(n.getAttribute('start'),10)||1)-1;
+      return'\u0001'+Array.from(n.children).map(function(c){
+        if(c.tagName!=='LI')return walk(c,d+1);
+        return'\u0001'+'  '.repeat(d)+(tag==='OL'?(++i)+'. ':'• ')+kids(c,d+1).replace(/^[\s\u0001]+|[\s\u0001]+$/g,'')+'\u0001';
+      }).join('')+'\u0001';
+    }
+    var t=kids(n,d),href=tag==='A'&&n.getAttribute('href');
+    if(href)return t===href?t:t+' ('+href+')';
+    if(tag==='TD'||tag==='TH')return t+'\t';
+    return/^(P|DIV|H[1-6]|BLOCKQUOTE|PRE|TR|TABLE)$/.test(tag)?'\u0001'+t+'\u0001':t;
+  }
+  return kids(root,0).replace(/\u0001+/g,'\u0001').replace(/\u0001/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+async function copyRetroView(){
+  var body=document.getElementById('retro-view-body');
+  if(body.querySelector('button[onclick^="closeRetroView"]')||!body.textContent.trim()&&!body.querySelector('img')){toast('Nothing to copy yet','err');return;}
+  var box=body.cloneNode(true);
+  box.querySelectorAll('a[onclick]').forEach(function(a){a.removeAttribute('onclick');a.removeAttribute('style');});
+  var html=box.innerHTML,text=retroPlainText(box),ok=false;
+  try{
+    await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+    ok=true;
+  }catch(e){
+    var h=function(ev){ev.clipboardData.setData('text/html',html);ev.clipboardData.setData('text/plain',text);ev.preventDefault();ok=true;};
+    document.addEventListener('copy',h);
+    try{document.execCommand('copy');}catch(e2){}
+    document.removeEventListener('copy',h);
+  }
+  toast(ok?'Retrospective copied':'Could not copy',ok?'ok':'err');
+}
 function retroViewEdit(){
   closeRetroView();
   if(_retroViewSessionId)editSessionById(_retroViewSessionId);
@@ -38113,7 +38154,7 @@ async function reviewRender(){
   var nActive=['type','ccy','ses','asset','pair','dir','strat','res'].filter(function(k){return F[k];}).length;
   rvEl('rv-fsum').textContent=(nActive?nActive+' filter'+(nActive>1?'s':'')+' active':'All sessions · all trades')+' · '+trades.length+' taken, '+skipped.length+' skipped';
   _rv.ai={mode:mode,from:from,to:to,trades:trades,skipped:skipped,sessions:sessions,F:F,fees:fees,reviews:rd.reviews};
-  root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvPatternsHtml(mode,trades,emoTags)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades,skipped,_rv.pending)+rvFormHtml(_rv.cur,prev,trades,st);
+  root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvPatternsHtml(mode,trades,emoTags)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades,skipped,_rv.pending,sessMap)+rvFormHtml(_rv.cur,prev,trades,st);
   rvMakeCollapsible(root);
   if(_rv.pending.length){var det=root.querySelector('details.rv-det');if(det)det.open=true;}
   rvRenderStrip();rvUpdateStatusUI();
@@ -38272,7 +38313,7 @@ function rvRetroHtml(mode,from,to,trades,sessions,F,open){
   }).join(''):'<div class="rv-empty">No sessions traded in this period.</div>';
   return'<div class="rv-card"><div class="rv-h">Session retros in this '+REVIEW_NOUN[mode]+' ('+list.length+')</div>'+body+'</div>';
 }
-function rvTradesHtml(taken,skipped,pending){
+function rvTradesHtml(taken,skipped,pending,sessMap){
   var shown={},out={};taken.concat(skipped).forEach(function(t){shown[t.id]=true;});
   var extra=enrichSkippedPL((pending||[]).filter(function(t){return !shown[t.id];}));
   extra.forEach(function(t){out[t.id]=true;});
@@ -38282,11 +38323,21 @@ function rvTradesHtml(taken,skipped,pending){
     var errs=tradeActiveErrors(t).join(', ');
     return'<tr class="rv-click'+(t.reviewed?'':' rv-pend')+'" onclick="openDetail(\''+t.id+'\')"><td>'+escHtml(String(t.num||''))+' '+escHtml(t.pair||'')+(out[t.id]?' <small style="color:var(--text3)">(outside filters)</small>':'')+'</td><td>'+(t.reviewed?'<span class="rv-pos">✓ Yes</span>':'<span style="color:var(--amber)">Pending</span>')+'</td><td>'+(isNaN(ms)?'':rvFmt(rvYmd(new Date(ms)),true))+'</td><td>'+escHtml(t.type||'')+'</td><td title="'+escHtml(tradeStrategyName(t))+'">'+escHtml(tradeStrategyName(t))+'</td><td>'+res+'</td><td class="'+(t.actualRR>0?'rv-pos':t.actualRR<0?'rv-neg':'')+'">'+(t.actualRR!=null?t.actualRR.toFixed(2):'—')+'</td><td class="'+(t.plDollar>0?'rv-pos':t.plDollar<0?'rv-neg':'')+'">'+((t.plDollar!=null)?rvMoney(t.plDollar):'—')+'</td><td title="'+escHtml(errs)+'">'+escHtml(errs)+'</td></tr>';
   }
+  // Sub-headings per session (oldest session first); trades keep their date order inside each.
+  function bySession(list){
+    var g={},ids=[];
+    list.forEach(function(t){if(!g[t.sessionId]){g[t.sessionId]=[];ids.push(t.sessionId);}g[t.sessionId].push(t);});
+    ids.sort(function(a,b){return new Date((sessMap[a]||{}).startDate||0)-new Date((sessMap[b]||{}).startDate||0);});
+    return ids.map(function(k){
+      var a=g[k],left=a.filter(function(t){return !t.reviewed;}).length;
+      return'<tr><td colspan="9" style="max-width:none;text-align:left;font-family:inherit;font-weight:600;color:var(--text2);padding:10px 6px 4px 14px">'+escHtml((sessMap[k]||{}).name||k)+' ('+a.length+')'+(left?' <span style="color:var(--amber)">· '+left+' pending</span>':'')+'</td></tr>'+a.map(row).join('');
+    }).join('');
+  }
   function section(name,list,isSkipped){
     var all=list.concat(extra.filter(function(t){return !!t.skipped===isSkipped;})).sort(function(a,b){return _loggedMsOf(a)-_loggedMsOf(b);});
     var left=all.filter(function(t){return !t.reviewed;}).length;
     return'<tr><td colspan="9" style="max-width:none;text-align:left;font-family:inherit;font-weight:700;padding-top:12px">'+name+' ('+all.length+')'+(left?' <span style="color:var(--amber)">· '+left+' pending</span>':'')+'</td></tr>'
-      +(all.length?all.map(row).join(''):'<tr><td colspan="9" style="max-width:none;text-align:left;font-family:inherit;color:var(--text3)">None in this period</td></tr>');
+      +(all.length?bySession(all):'<tr><td colspan="9" style="max-width:none;text-align:left;font-family:inherit;color:var(--text3)">None in this period</td></tr>');
   }
   var rows=section('Taken trades',taken,false)+section('Skipped trades',skipped,true);
   var total=taken.length+skipped.length+extra.length;
