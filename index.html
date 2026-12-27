@@ -30691,8 +30691,23 @@ function aiPack(items,max){
 }
 // Batch notes of a run that has not finished (memory only), so a retry resumes instead of re-reading
 var _aiNotes=new Map();
-// Sends the stats and trade blocks to the AI provider (in batches if too large) and resolves with the report text.
+// The normal analysis never sees the retro, so it is the same with or without it. A second request adds the RETRO CHECK section.
 async function aiAnalyzeAll(stats,blocks,depth,hasSkipped,signal,progress){
+  var i=stats.search(/\n\nMY (RETROSPECTIVE FOR THIS SESSION|SESSION RETROSPECTIVES) \(/);
+  if(i<0)return aiAnalyzeMain(stats,blocks,depth,hasSkipped,signal,progress);
+  var base=stats.slice(0,i),retro=stats.slice(i);
+  var report=await aiAnalyzeMain(base,blocks,depth,hasSkipped,signal,progress),check;
+  progress('Checking your retro against the trades…');
+  var data=base+'\n\nEVERY TRADE ('+blocks.length+'):\n'+blocks.join('\n\n'),prov=aiGetConfig().provider||'openrouter';
+  if(data.length>(prov==='openrouter'||prov==='gemini'?220000:40000))data=base+'\n\nANALYSIS OF ALL THE TRADES:\n'+report; // too long to send twice
+  try{
+    check=await aiCallRetry('Write one section only, about my retrospective. Compare it with the statistics and trades below, under three lists headed exactly "Supported by the trades:", "Contradicted by the trades:" and "Not enough data to tell:". Use up to '+(depth==='deep'?8:4)+' short bullets per list, each naming the retro point and citing figures or trade refs. Do not repeat a general analysis.\n\n'+data+retro,signal);
+    check=check.replace(/^\s*=+\s*RETRO CHECK\s*=+\s*/i,'').trim();
+  }catch(e){if(signal.aborted)throw e;check='The retro check could not run ('+e.message+'). Run the analysis again to retry.';}
+  return report+'\n\n=== RETRO CHECK ===\n'+check;
+}
+// Sends the stats and trade blocks to the AI provider (in batches if too large) and resolves with the report text.
+async function aiAnalyzeMain(stats,blocks,depth,hasSkipped,signal,progress){
   var used=[];
   async function note(prompt){
     var key=aiModelLabel()+'\n'+prompt;used.push(key);
@@ -38618,7 +38633,7 @@ function aixRetros(sessions,list,partial){
   var have=sessions.filter(function(s){return ids.has(s.id)&&rvHasText(s.retrospective);}).sort(function(a,b){return new Date(a.startDate||0)-new Date(b.startDate||0);});
   if(!have.length)return{n:0,text:''};
   var one=ids.size===1,cap=Math.max(600,Math.min(15000,Math.floor(30000/have.length))); // shortened when there are many
-  return{n:have.length,text:'\n\n'+(one?'MY RETROSPECTIVE FOR THIS SESSION':'MY SESSION RETROSPECTIVES')+' (in MISTAKES and ACTION PLAN, also say where the trades support or contradict '+(one?'it':'them')+(partial?'; the trades listed may be only a filtered part of '+(one?'the session':'each session'):'')+'):\n'
+  return{n:have.length,text:'\n\n'+(one?'MY RETROSPECTIVE FOR THIS SESSION':'MY SESSION RETROSPECTIVES')+' (for the retro check'+(partial?'; the trades listed may be only a filtered part of '+(one?'the session':'each session'):'')+'):\n'
     +have.map(function(s){return(one?'':'SESSION: '+(s.name||s.id)+'\n')+aixText(s.retrospective).slice(0,cap);}).join('\n\n')};
 }
 // Builds the report job for History (sessionId null) or one session. Returns a job; does not call the AI.
@@ -38643,9 +38658,9 @@ async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var ses=sid?sessions.find(function(s){return s.id===sid;}):null;
   var blocks=sent.map(function(t){return aiTradeBlock(t,ctx);});
   var stats=aiStatsText(m,ctx,ses);
-  var rt=sessionId||withRetro?aixRetros(sessions,sent,!sessionId):{n:0,text:''},retro=!!rt.text;
+  var rt=withRetro?aixRetros(sessions,sent,!sessionId):{n:0,text:''},retro=!!rt.text;
   stats+=rt.text;
-  var retroN=sessionId?0:aixRetros(sessions,trades.concat(optional),true).n;
+  var retroN=aixRetros(sessions,trades.concat(optional),true).n;
   var retroNote=retro?(rt.n>1?' · Retros included ('+rt.n+')':' · Retro included'):' · Retro not included';
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
   return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!withRetro,retroN:retroN,canRetro:retroN>0,key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
@@ -38723,7 +38738,7 @@ async function aixReviewJob(withSkipped){
 // Groups report sections under tabs. Display only: every section is moved, none dropped.
 var AIX_GROUPS=[['Action plan',/ACTION PLAN|FOCUS|PRIORIT|GOALS FOR|KEEP, STOP|IMPROVEMENT SCOPE|PROCESS CHANGES|LAST GOAL/],
   ['Strengths & mistakes',/GOOD|STRENGTH|MISTAKE|LEAK|HABIT|EDGE|LESSON|SAID|IMPROVING|FOLLOW|GOALS SET|CHANGED/],
-  ['Execution & risk',/SETUP|ENTRIES|RISK|SKIPPED/],['Psychology, timing & journal',/./]];
+  ['Execution & risk',/SETUP|ENTRIES|RISK|SKIPPED/],['Psychology, timing & journal',/^(?!RETRO CHECK)./],['Retro check',/^RETRO CHECK/]];
 function aixTabs(host){
   if(!host||host.children.length<5)return;
   var items=Array.from(host.children).map(function(el){
@@ -38977,7 +38992,7 @@ async function aixOpen(where,sessionId){
     var build=function(retro,skip){return where==='review'?aixReviewJob(skip):aixHistoryJob(sessionId,retro,skip);};
     var base=await build(false,false);
     if(_aix.job!==token)return;
-    var askRetro=where==='history'&&!!base.canRetro,askSkip=base.skippedN>0,jobs=[];
+    var askRetro=where!=='review'&&!!base.canRetro,askSkip=base.skippedN>0,jobs=[];
     for(var r of askRetro?[true,false]:[false])for(var k of askSkip?[false,true]:[false]){
       jobs.push(!r&&!k?base:await build(r,k));
       if(_aix.job!==token)return;
