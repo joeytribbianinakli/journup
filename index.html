@@ -4409,6 +4409,13 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       #page-review .rv-fg label{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:4px}
       #page-review .rv-fg select,#page-review .rv-fg input{width:100%}
       #page-review .rv-h{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+      #page-review .rv-tog{background:none;border:0;padding:0;margin:0;width:100%;display:flex;align-items:center;gap:8px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-align:left;cursor:pointer}
+      #page-review .rv-tog:before{content:'▸';font-size:12px;transition:transform .15s}
+      #page-review .rv-tog[aria-expanded="true"]:before{transform:rotate(90deg)}
+      #page-review .rv-tog:hover{color:var(--text)}
+      #page-review .rv-tog:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+      #page-review .rv-closed>.rv-h{margin-bottom:0}
+      #page-review .rv-closed>:not(.rv-h){display:none!important}
       #page-review .rv-pct{font-size:11px;font-weight:600;opacity:.85}
       /* Performance: plain text rows in three columns (no boxes) */
       #page-review .rv-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 36px}
@@ -4427,6 +4434,8 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       #page-review table.rv-t th:first-child,#page-review table.rv-t td:first-child{text-align:left}
       #page-review table.rv-t td{padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;font-family:'DM Mono',monospace;color:var(--text2)}
       #page-review table.rv-t td:first-child{font-family:inherit;color:var(--text);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #page-review details.rv-det table.rv-t td.rv-pos{color:var(--green)}
+      #page-review details.rv-det table.rv-t td.rv-neg{color:var(--red)}
       #page-review table.rv-t tr.rv-click{cursor:pointer}
       #page-review table.rv-t tr.rv-click:hover td{background:var(--bg3)}
       #page-review details.rv-det>summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);list-style:none;display:flex;align-items:center;gap:6px;padding:2px 0}
@@ -38105,8 +38114,25 @@ async function reviewRender(){
   rvEl('rv-fsum').textContent=(nActive?nActive+' filter'+(nActive>1?'s':'')+' active':'All sessions · all trades')+' · '+trades.length+' taken, '+skipped.length+' skipped';
   _rv.ai={mode:mode,from:from,to:to,trades:trades,skipped:skipped,sessions:sessions,F:F,fees:fees,reviews:rd.reviews};
   root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvPatternsHtml(mode,trades,emoTags)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades,skipped,_rv.pending)+rvFormHtml(_rv.cur,prev,trades,st);
+  rvMakeCollapsible(root);
   if(_rv.pending.length){var det=root.querySelector('details.rv-det');if(det)det.open=true;}
   rvRenderStrip();rvUpdateStatusUI();
+}
+// Collapsible sections (all but the "Your … review" form). Open by default; choices last until the page is reloaded.
+function rvMakeCollapsible(root){
+  var closed=_rv.closed||(_rv.closed={});
+  Array.prototype.forEach.call(root.children,function(card,i){
+    var det=card.querySelector(':scope>details.rv-det');
+    if(det){det.open=!closed[i];det.firstElementChild.addEventListener('click',function(){closed[i]=det.open;});return;}
+    var h=card.querySelector(':scope>.rv-h');
+    if(!h||card.querySelector('.rv-qblock'))return;
+    var b=document.createElement('button');b.type='button';b.className='rv-tog';
+    while(h.firstChild)b.appendChild(h.firstChild);
+    h.appendChild(b);
+    var set=function(c){card.classList.toggle('rv-closed',c);b.setAttribute('aria-expanded',String(!c));};
+    b.addEventListener('click',function(){closed[i]=!closed[i];set(closed[i]);});
+    set(!!closed[i]);
+  });
 }
 function rvStatsHtml(trades,fees,sessMap){
   var n=trades.length;
@@ -38254,7 +38280,7 @@ function rvTradesHtml(taken,skipped,pending){
   function row(t){
     var ms=_loggedMsOf(t),res=t.winLoss===1?'<span class="rv-pos">W</span>':t.winLoss===0?'<span class="rv-neg">L</span>':t.winLoss===0.5?'BE':'Open';
     var errs=tradeActiveErrors(t).join(', ');
-    return'<tr class="rv-click'+(t.reviewed?'':' rv-pend')+'" onclick="openDetail(\''+t.id+'\')"><td>'+escHtml(String(t.num||''))+' '+escHtml(t.pair||'')+(out[t.id]?' <small style="color:var(--text3)">(outside filters)</small>':'')+'</td><td>'+(t.reviewed?'<span class="rv-pos">✓ Yes</span>':'<span style="color:var(--amber)">Pending</span>')+'</td><td>'+(isNaN(ms)?'':rvFmt(rvYmd(new Date(ms)),true))+'</td><td>'+escHtml(t.type||'')+'</td><td title="'+escHtml(tradeStrategyName(t))+'">'+escHtml(tradeStrategyName(t))+'</td><td>'+res+'</td><td class="'+((t.actualRR||0)<0?'rv-neg':'')+'">'+(t.actualRR!=null?t.actualRR.toFixed(2):'—')+'</td><td class="'+((t.plDollar||0)<0?'rv-neg':'rv-pos')+'">'+((t.plDollar!=null)?rvMoney(t.plDollar):'—')+'</td><td title="'+escHtml(errs)+'">'+escHtml(errs)+'</td></tr>';
+    return'<tr class="rv-click'+(t.reviewed?'':' rv-pend')+'" onclick="openDetail(\''+t.id+'\')"><td>'+escHtml(String(t.num||''))+' '+escHtml(t.pair||'')+(out[t.id]?' <small style="color:var(--text3)">(outside filters)</small>':'')+'</td><td>'+(t.reviewed?'<span class="rv-pos">✓ Yes</span>':'<span style="color:var(--amber)">Pending</span>')+'</td><td>'+(isNaN(ms)?'':rvFmt(rvYmd(new Date(ms)),true))+'</td><td>'+escHtml(t.type||'')+'</td><td title="'+escHtml(tradeStrategyName(t))+'">'+escHtml(tradeStrategyName(t))+'</td><td>'+res+'</td><td class="'+(t.actualRR>0?'rv-pos':t.actualRR<0?'rv-neg':'')+'">'+(t.actualRR!=null?t.actualRR.toFixed(2):'—')+'</td><td class="'+(t.plDollar>0?'rv-pos':t.plDollar<0?'rv-neg':'')+'">'+((t.plDollar!=null)?rvMoney(t.plDollar):'—')+'</td><td title="'+escHtml(errs)+'">'+escHtml(errs)+'</td></tr>';
   }
   function section(name,list,isSkipped){
     var all=list.concat(extra.filter(function(t){return !!t.skipped===isSkipped;})).sort(function(a,b){return _loggedMsOf(a)-_loggedMsOf(b);});
