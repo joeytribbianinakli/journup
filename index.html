@@ -38192,7 +38192,7 @@ function rvStatsHtml(trades,fees,sessMap){
     return'<div><div class="rv-h">'+title+'</div><table class="rv-t"><thead><tr><th>&nbsp;</th><th>#</th><th>Win%</th><th>Avg R</th><th>Σ R</th></tr></thead><tbody>'
       +rows.slice(0,8).map(function(r){return(r.id?'<tr class="rv-click" style="cursor:pointer" onclick="editSessionById(\''+escHtml(r.id)+'\')">':'<tr'+drillAttr(r.arr)+'>')+'<td title="'+escHtml(r.name)+'">'+escHtml(r.name)+'</td><td>'+r.n+'</td><td>'+(r.wr==null?'—':r.wr.toFixed(0)+'%')+'</td><td class="'+(r.avg!=null&&r.avg<0?'rv-neg':'')+'">'+(r.avg==null?'—':r.avg.toFixed(2))+'</td><td class="'+(r.tot<0?'rv-neg':r.tot>0?'rv-pos':'')+'">'+r.tot.toFixed(2)+'</td></tr>';}).join('')+more+'</tbody></table></div>';
   }
-  return'<div class="rv-card"><div class="rv-h">Performance</div>'+tiles
+  return'<div class="rv-card"><div class="rv-h">Performance <span style="font-weight:500;text-transform:none;letter-spacing:0">(taken trades only)</span></div>'+tiles
     +'<div class="rv-tables">'+grp('By strategy',function(t){return tradeStrategyName(t);})+grp('By pair',function(t){return t.pair;})+grp('By session',function(t){return t.sessionId;},function(k){return sessMap[k]?(sessMap[k].name||k):k;},true)+'</div></div>';
 }
 function rvHasText(h){return !!(h&&String(h).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').trim());}
