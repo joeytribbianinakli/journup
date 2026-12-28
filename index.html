@@ -12404,13 +12404,21 @@ function isSessionActive(sess){
   var notEnded=!sess.endDate||sess.endDate>=today;
   return !!(started&&notEnded);
 }
+// Promise form of the "type WORD to confirm" modal: true only once the word has been typed.
+function confirmByTyping(opts){
+  return new Promise(function(resolve){
+    openTypeConfirmModal(Object.assign({},opts,{onConfirm:function(){resolve(true);},onCancel:function(){resolve(false);}}));
+  });
+}
 async function deleteSession(id){
   var sess=await dbGet('sessions',id);
   var trades=await dbGetAll('trades');
   var sessTrades=trades.filter(function(t){return t.sessionId===id;});
   var tradeCnt=sessTrades.length;
-  var msg='Delete this session'+(tradeCnt?' and its '+tradeCnt+' trade'+(tradeCnt>1?'s':''):'')+'?\n\nNote: Cloudinary images are kept so restores work correctly.';
-  if(!confirm(msg))return;
+  var msg='Delete '+(sess&&sess.name?'"'+sess.name+'"':'this session')+(tradeCnt?' and its '+tradeCnt+' trade'+(tradeCnt>1?'s':''):'')+'?\n\nNote: Cloudinary images are kept so restores work correctly.';
+  if(!await confirmByTyping({title:'Delete session?',message:msg,expectedWord:'DELETE',confirmLabel:'Delete'}))return;
+  // The dialog doesn't freeze the app like confirm() did, so re-read in case a sync changed the trades meanwhile.
+  sessTrades=(await dbGetAll('trades')).filter(function(t){return t.sessionId===id;});
   var safeName=(sess&&sess.name?sess.name.replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,60):'session');
   // Skip snapshot for demo sessions — no real data worth preserving.
   // Check both the stored flag (new sessions) and trade ID pattern (sessions created before the flag was added).
@@ -12454,7 +12462,11 @@ async function markSessionReviewed(sessionId,value){
   var _msg=value
     ?'Mark all '+_n+' trade'+(_n===1?'':'s')+' in this session as reviewed?'
     :'Mark all '+_n+' trade'+(_n===1?'':'s')+' in this session as NOT reviewed?\n\nThis resets the review status of every trade in the session.';
-  if(!confirm(_msg))return;
+  if(value){if(!confirm(_msg))return;}
+  else{
+    if(!await confirmByTyping({title:'Unmark session?',message:_msg,expectedWord:'UNMARK',confirmLabel:'Unmark'}))return;
+    sTrades=(await dbGetAll('trades')).filter(function(t){return t.sessionId===sessionId;});
+  }
   for(var i=0;i<sTrades.length;i++){
     if(!!sTrades[i].reviewed!==value){sTrades[i].reviewed=value;await dbPut('trades',sTrades[i]);}
   }
@@ -12500,6 +12512,7 @@ async function renderSessionsList(){
     return'<div class="session-item'+(s.archived?' archived':'')+'" style="cursor:pointer" onclick="editSessionById(\''+s.id+'\')"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+escHtml(s.name)+activeBadge+archivedBadge+reviewBadge+'</div><div class="session-meta">'+escHtml(dateStr)+' · '+count+' trade'+(count===1?'':'s')+' (<span style="color:var(--green)">'+takenCnt+' taken</span> · <span style="color:var(--amber)">'+skippedCnt+' skipped</span>)'+equityStr+resumeHint+(s.notes?' · '+escHtml(s.notes.slice(0,50)):'')+'</div>'+'</div>'
       +'<div style="display:flex;gap:6px">'
       +'<button type="button" class="aix-btn" onclick="event.stopPropagation();aixOpen(\'session\',\''+s.id+'\')" title="Analyze this session"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>AI Analyze</button>'
+      +'<button class="btn btn-ghost btn-sm" style="color:var(--green)" onclick="event.stopPropagation();viewSessionAnalytics(\''+s.id+'\')" title="Open this session in Trade Analytics">Analytics</button>'
       +reviewBtn
       +'<button class="btn btn-ghost btn-sm" style="color:var(--accent)" onclick="event.stopPropagation();viewSessionTrades(\''+s.id+'\')" title="Open this session in Trade history">View trades</button>'
       +'<button class="btn btn-ghost btn-sm" style="color:var(--purple)" onclick="event.stopPropagation();openRetroView(\''+s.id+'\')" title="View/add retrospective">Retro</button>'
@@ -12568,6 +12581,36 @@ async function viewSessionTrades(sessionId){
     saveHistFilterPref('flt-session');
     nav('history',document.querySelector('.nav-item[onclick*="nav(\'history\'"]'));
   }catch(err){toast('Could not open trades: '+err.message,'err');console.error(err);}
+}
+// ── Sessions page → "Analytics" ──────────────────────────────────────────────
+// Same idea as viewSessionTrades: open Trade Analytics on this session, with any filter that
+// would hide some of its trades cleared (pair, direction, error type, logged date).
+async function viewSessionAnalytics(sessionId){
+  try{
+    var ses=(await dbGetAllCached('sessions')).find(function(x){return x.id===sessionId;});
+    if(!ses)return;
+    if(ses.archived){toast('Archived sessions are hidden from Trade Analytics — unarchive it to view its analytics','err');return;}
+    function setFilter(id,val){
+      var el=document.getElementById(id);if(!el)return;
+      el.value=val;
+      syncGlobalFilter(id);
+    }
+    var wantDemo=!!ses.isDemo||sessionTypeOf(ses)==='demo';
+    if(!!_dashDemoMode!==wantDemo){_dashDemoMode=wantDemo;_histDemoMode=wantDemo;_syncDemoButtons(wantDemo);}
+    setFilter('trd-sessiontype-filter',sessionTypeOf(ses));
+    saveSessionTypeFilterPref('trd-sessiontype-filter');
+    var cEl=document.getElementById('trd-ccy-filter');
+    if(cEl&&cEl.value&&cEl.value!==sessionCcyOf(ses)){setFilter('trd-ccy-filter','');saveSessionTypeFilterPref('trd-ccy-filter');}
+    ['trd-pair-filter','trd-direction-filter','trd-error-filter'].forEach(function(id){setFilter(id,'');});
+    setFilter('trd-skipped-filter','taken');
+    if(loggedRangeActive()){_loggedSetRange('','');loggedRangeUpdateUI();}
+    await populateSessionSelects();
+    var sF=document.getElementById('trd-session-filter');
+    sF.value=sessionId;
+    if(sF.value!==sessionId){toast('Could not find that session in the Analytics filters','err');return;}
+    syncGlobalFilter('trd-session-filter');
+    nav('trade-analytics',document.querySelector('.nav-item[onclick*="nav(\'trade-analytics\'"]'));
+  }catch(err){toast('Could not open analytics: '+err.message,'err');console.error(err);}
 }
 async function populateSessionSelects(restoreSessionId){
   // Re-assert any globally-synced "Session type" value across every page's session-type
@@ -29836,7 +29879,7 @@ function aiLoadConfig(){
     // Auto-fetch models for the active provider if a key is saved
     var activeKeyMap={nvidia:cfg.nvidiaKey,openrouter:cfg.openrouterKey,groq:cfg.groqKey,gemini:cfg.geminiKey,cohere:cfg.cohereKey};
     if(activeKeyMap[_aiProvider]){
-      aiFetchModels(_aiProvider);
+      aiAutoModels(_aiProvider);
     }
   }catch(e){}
 }
@@ -29958,7 +30001,7 @@ function aiUpdateProviderStatus(){
   }
 }
 // Model picker shown on the analyzer page and in the analysis window; it changes the global setting.
-var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'},_aiPickBusy={},_aiPickAt={};
+var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'},_aiPickBusy={};
 function aiPickOptions(p){
   var sel=document.getElementById('ai-'+p+'-model');
   return sel?[].filter.call(sel.options,function(o){return o.value&&!aiDead(p,o.value);}):[];
@@ -29977,17 +30020,16 @@ function aiPickRender(){
   });
   document.querySelectorAll('.ai-pick').forEach(function(s){s.innerHTML=html;s.value=now;});
 }
-// force: fetch the list again (at most once a minute) even if one is already loaded.
+// force: also check a list that is already loaded (fetches only if it is from an earlier day).
 function aiPickRefresh(force){
   aiPickRender();
   var cfg=aiGetConfig();
   Object.keys(AI_PICK_NAMES).forEach(function(p){
     var key=cfg[p+'Key'],input=document.getElementById('ai-'+p+'-key');
-    if(!key||!input||_aiPickBusy[p]||(force?Date.now()-(_aiPickAt[p]||0)<60000:aiPickOptions(p).length>1))return;
-    if(force&&p==='openrouter')_aiHealth={}; // check again which models are up
+    if(!key||!input||_aiPickBusy[p]||(!force&&aiPickOptions(p).length>1))return;
     if(!input.value)input.value=key;
     _aiPickBusy[p]=true;
-    aiFetchModels(p).catch(function(){}).then(function(ok){if(ok)_aiPickAt[p]=Date.now();_aiPickBusy[p]=false;aiPickRender();});
+    aiAutoModels(p).catch(function(){}).then(function(){_aiPickBusy[p]=false;aiPickRender();});
   });
 }
 function aiPickModel(v){
@@ -30020,7 +30062,7 @@ function aiSetProvider(provider,btn){
   var hasKey=keyEl&&keyEl.value.trim();
   var hasRanked=sel&&sel.options.length>1;
   if(hasKey&&!hasRanked){
-    aiFetchModels(provider);
+    aiAutoModels(provider);
   } else if(sel&&(!sel.options.length||sel.options[0].value==='')){
     sel.innerHTML='<option value="">— press ↺ to load models —</option>';
   }
@@ -30133,6 +30175,24 @@ function aiRankModels(rawList, provider, limit){
   });
 }
 // Fills a provider's AI model dropdown using the API key entered in settings.
+// Automatic loading asks the provider once a day (per browser); after that the saved list is reused.
+// The ↺ buttons call aiFetchModels directly, so they always fetch and replace the saved list.
+var _aiAutoBusy={};
+function aiAutoModels(provider){
+  var keyEl=document.getElementById('ai-'+provider+'-key'),sel=document.getElementById('ai-'+provider+'-model');
+  var key=keyEl?keyEl.value.trim():'',c=null;
+  try{c=JSON.parse(localStorage.getItem('tj-ai-models-'+provider));}catch(e){}
+  if(sel&&key&&c&&c.day===new Date().toDateString()&&c.k===aixHash(key)&&c.opts&&c.opts.length){
+    var saved=aiGetConfig()[provider+'Model'];
+    sel.innerHTML=c.opts.map(function(o){return'<option value="'+escHtml(o[0])+'">'+escHtml(o[1])+'</option>';}).join('');
+    sel.value=c.opts.some(function(o){return o[0]===saved;})?saved:c.opts[0][0];
+    sel.disabled=false;
+    return Promise.resolve(true);
+  }
+  if(provider==='openrouter'&&c&&c.day!==new Date().toDateString())_aiHealth={}; // new day: check again which models are up
+  if(!_aiAutoBusy[provider])_aiAutoBusy[provider]=aiFetchModels(provider).finally(function(){delete _aiAutoBusy[provider];});
+  return _aiAutoBusy[provider];
+}
 async function aiFetchModels(provider){
   var keyEl=document.getElementById('ai-'+provider+'-key');
   var sel=document.getElementById('ai-'+provider+'-model');
@@ -30193,6 +30253,7 @@ async function aiFetchModels(provider){
   if(status)status.textContent=downNote?'⚠ your saved model is down — showing the top working one, press Save to switch':'✓ top '+top5.length+' for analysis'+(skipN>0?' ('+skipN+' down, skipped)':'')+' of '+rawList.length+' models';
   setTimeout(function(){if(status)status.textContent='';},downNote?10000:4000);
   sel.disabled=false;
+  try{localStorage.setItem('tj-ai-models-'+provider,JSON.stringify({day:new Date().toDateString(),k:aixHash(key),opts:top5.map(function(m){return[m.id,m.label];})}));}catch(e){}
   return true;
 }
 // ── Global best-pick tracker ─────────────────────────────
