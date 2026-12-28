@@ -39055,53 +39055,29 @@ var _aiFinish='',_aiCutOff=false;
 var AI_CUT_NOTE='<div class="ai-error-box" style="margin-bottom:10px">Part of this analysis hit the model’s reply length limit and may be incomplete. Try Standard depth or a model with a longer reply limit.</div>';
 async function aiCallRetry(prompt,signal,system){
   var r=await aiCallOnce(prompt,signal,system),cut=/^(length|MAX_TOKENS)$/.test(_aiFinish);
-  for(var k=0;cut&&k<2&&aiSpare();k++){
+  function sections(t){return t.split(/(?=^[ \t]*===[^\n]*===[ \t]*$)/m).filter(function(x){return /^[ \t]*===/.test(x);});}
+  function title(x){return x.match(/===\s*(.*?)\s*===/)[1].toUpperCase();}
+  var had=0;
+  for(var k=0;cut&&k<6;k++){
+    // A cut-off report keeps its finished sections and asks only for the rest, so the request barely grows.
+    var parts=sections(r),done=parts.slice(0,-1),sectioned=done.length>0;
+    if(sectioned?done.length<=had:(k>=2||!aiSpare()))break;
+    had=done.length;
+    var ask=sectioned
+      ?'These sections are already written: '+done.map(title).join('; ')+'. Write only the remaining sections from the instructions, starting with === '+title(parts[parts.length-1])+' ===. Do not repeat the finished ones.'
+      :'This is what you wrote so far:\n'+r+'\n\nContinue from exactly where it stops. Do not repeat anything or add an introduction.';
     var more;
-    try{more=await aiCallOnce(prompt+'\n\nYour reply hit the length limit. This is what you wrote so far:\n'+r+'\n\nContinue from exactly where it stops. Do not repeat anything or add an introduction.',signal,system);}
+    try{more=await aiCallOnce(prompt+'\n\n---\nYour reply hit the length limit. '+ask,signal,system);}
     catch(e){if(signal.aborted)throw e;break;}
-    r+=(/^\s*===/.test(more)?'\n':'')+more;cut=/^(length|MAX_TOKENS)$/.test(_aiFinish);
+    if(sectioned){
+      var names=done.map(title),fresh=sections(more).filter(function(x){return names.indexOf(title(x))<0;});
+      if(!fresh.length)break;
+      r=done.join('').replace(/\s*$/,'\n')+fresh.join('');
+    } else r+=(/^\s*===/.test(more)?'\n':'')+more;
+    cut=/^(length|MAX_TOKENS)$/.test(_aiFinish);
   }
   if(cut)_aiCutOff=true;
   return r;
-}
-try{localStorage.removeItem('tj-ai-plans');}catch(e){} // plans saved by earlier versions
-function aiRefMap(trades,names){
-  var map={},byNum={},full={};
-  trades.forEach(function(t){
-    if(!t.num)return;
-    byNum['#'+t.num]=(byNum['#'+t.num]||[]).concat(t.id);
-    var k='#'+t.num+' ['+(names[t.sessionId]||'no session')+']';full[k]=(full[k]||[]).concat(t.id);
-  });
-  [byNum,full].forEach(function(o){Object.keys(o).forEach(function(k){if(o[k].length===1)map[k]=o[k][0];});});
-  return map; // ambiguous numbers are left unlinked
-}
-function aixLink(root,map){
-  if(!root||!map)return;
-  var keys=Object.keys(map).sort(function(a,b){return b.length-a.length;});
-  if(!keys.length)return;
-  var re=new RegExp('('+keys.map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).concat('#\\d+').join('|')+')(?!\\d)','g');
-  var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[],n;
-  while((n=walk.nextNode()))if(n.nodeValue.indexOf('#')>=0)nodes.push(n);
-  nodes.forEach(function(node){
-    var frag=document.createDocumentFragment();
-    node.nodeValue.split(re).forEach(function(part,i){
-      var id=i%2?map[part]:null;
-      if(!id){frag.appendChild(document.createTextNode(part));return;}
-      var a=document.createElement('a');a.href='#';a.className='aix-ref';a.textContent=part;
-      a.onclick=function(e){e.preventDefault();openDetail(id);};
-      frag.appendChild(a);
-    });
-    node.parentNode.replaceChild(frag,node);
-  });
-}
-function aixModal(){
-  var o=document.getElementById('aix-overlay');if(o)return o;
-  o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
-  o.innerHTML='<div class="aix-box" role="dialog" aria-modal="true" aria-labelledby="aix-title"><div class="aix-head"><div><div id="aix-title"></div><div id="aix-sub"></div><select id="aix-model" class="ai-pick" aria-label="AI model" onchange="aiPickModel(this.value)"></select><div class="ai-limits" aria-live="polite" style="font-size:11px;color:var(--text3)"></div></div>'
-    +'<button class="btn btn-ghost btn-sm" id="aix-copy" onclick="navigator.clipboard.writeText(_aix.text).then(function(){toast(\'Analysis copied\')})">Copy</button>'
-    +'<button class="btn btn-ghost btn-sm" id="aix-again" onclick="aixAgain()" style="gap:5px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Run again</button>'
-    +'<button class="dm-review-btn" id="aix-min" onclick="aixMin()" title="Minimize" aria-label="Minimize" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 19h14"/></svg></button><button class="dm-review-btn" id="aix-set" onclick="aixSettings()" title="AI settings (provider &amp; model)" aria-label="AI settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="dm-review-btn" id="aix-full" onclick="aixFull()" title="Full window" aria-label="Full window"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg></button><button class="btn btn-ghost btn-sm btn-icon" id="aix-x" onclick="aixDismiss()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="aix-body"></div></div>';
-  document.body.appendChild(o);aixFull(true);return o;
 }
 function aiModelLabel(){
   var cfg=aiGetConfig(),p=cfg.provider||'openrouter';
