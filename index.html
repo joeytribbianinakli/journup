@@ -38876,6 +38876,7 @@ setTimeout(reviewUpdateNavBadge,2500);
 .aix-ask .aix-head{border:0;padding:18px 20px 0}
 .aix-ask #aix-title{font-size:15px}
 .aix-ask #aix-x{display:none}
+.aix-ask .ai-limits{display:none}
 .aix-box.aix-ask #aix-body{padding:20px 20px 16px}
 .aix-ask-btns{display:flex;justify-content:flex-end;gap:8px}
 </style>
@@ -39086,6 +39087,66 @@ function aiModelLabel(){
   return (names[p]||p)+' · '+(mdl||'no model selected');
 }
 var AIX_ICON_EXPAND='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M3 16v5h5"/><path d="M21 16v5h-5"/></svg>',AIX_ICON_SHRINK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
+// The AI Analyze popup, built on first use. Returns the overlay; its first child is the box.
+function aixModal(){
+  var o=document.getElementById('aix-overlay');if(o)return o;
+  var btn=function(id,html,label){return'<button type="button" class="btn btn-ghost btn-sm" id="'+id+'" title="'+label+'" aria-label="'+label+'">'+html+'</button>';};
+  o=document.createElement('div');o.id='aix-overlay';o.className='modal-overlay';
+  o.innerHTML='<div class="aix-box" role="dialog" aria-labelledby="aix-title"><div class="aix-head">'
+    +'<div><div id="aix-title"></div><div id="aix-sub"></div><select id="aix-model" class="ai-pick" aria-label="AI model"></select>'
+    +'<div class="ai-limits" aria-live="polite" style="font-size:11px;color:var(--text3)"></div></div>'
+    +btn('aix-copy','Copy','Copy report')+btn('aix-again','Run again','Run again')+btn('aix-set','Settings','AI settings')
+    +btn('aix-min','Minimize','Minimize')+btn('aix-full','','Full window')+btn('aix-x','✕','Close')
+    +'</div><div id="aix-body"></div></div>';
+  document.body.appendChild(o);
+  var on=function(id,fn){document.getElementById(id).onclick=fn;};
+  on('aix-copy',aixCopy);on('aix-again',aixAgain);on('aix-set',aixSettings);on('aix-min',aixMin);
+  on('aix-full',function(){aixFull();});on('aix-x',aixDismiss);
+  document.getElementById('aix-model').onchange=function(){aiPickModel(this.value);};
+  aixFull(true); // restores the full-window choice
+  return o;
+}
+function aixCopy(){
+  var text=_aix.text||'';if(!text)return;
+  function done(ok){toast(ok?'Copied to clipboard':'Copy failed — select and copy manually',ok?'ok':'err');}
+  function fallback(){
+    var t=document.createElement('textarea'),ok=false;t.value=text;t.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(t);t.select();try{ok=document.execCommand('copy');}catch(e){}t.remove();done(ok);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){done(true);}).catch(fallback);
+  else fallback();
+}
+// Trade numbers the report may mention, mapped to trade ids. A number shared by two sessions is only linked with its session name.
+function aiRefMap(list,names){
+  var map={};
+  list.forEach(function(t){
+    if(!t.num)return;
+    map[t.num]=map[t.num]===undefined||map[t.num]===t.id?t.id:'';
+    map[t.num+'|'+(names[t.sessionId]||'no session')]=t.id;
+  });
+  return map;
+}
+// Turns "#12" or "#12 [Session]" in a drawn report into a link that opens that trade.
+function aixLink(host,refs){
+  if(!host||!refs)return;
+  var walker=document.createTreeWalker(host,NodeFilter.SHOW_TEXT),nodes=[],n;
+  while((n=walker.nextNode()))if(/#\d/.test(n.nodeValue)&&!n.parentNode.closest('a,button'))nodes.push(n);
+  nodes.forEach(function(node){
+    var text=node.nodeValue,re=/#(\d+)\b(?:[ \t]*\[([^\]\n]*)\])?/g,m,last=0,frag=document.createDocumentFragment();
+    while((m=re.exec(text))){
+      var named=m[2]!==undefined&&refs[m[1]+'|'+m[2]],id=named||refs[m[1]];
+      if(!id)continue;
+      var label=named?m[0]:'#'+m[1],a=document.createElement('a');
+      a.className='aix-ref';a.href=tradeRefUrl(id);a.textContent=label;
+      a.onclick=(function(tid){return function(e){return openTradeRef(e,tid);};})(id);
+      frag.appendChild(document.createTextNode(text.slice(last,m.index)));frag.appendChild(a);
+      last=m.index+label.length;
+    }
+    if(!last)return;
+    frag.appendChild(document.createTextNode(text.slice(last)));
+    node.parentNode.replaceChild(frag,node);
+  });
+}
 function aixFull(init){
   var o=document.getElementById('aix-overlay'),b=document.getElementById('aix-full');if(!o||!b)return;
   var on;
