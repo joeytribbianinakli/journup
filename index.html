@@ -30304,14 +30304,40 @@ function aiRemember(id,val){
   if(val===undefined)return o[id]&&Date.now()-o[id].at<6048e5?o[id].v:undefined;
   o[id]={v:val,at:Date.now()};try{localStorage.setItem('tj-ai-limit-memory',JSON.stringify(o));}catch(e){}
 }
-// Ask for a long reply first. If the provider refuses that size, step down once and remember it.
+// Token limit learned from the provider's own refusal, for the current run only.
+var _aiFit=null;
+// Reads "limit X, requested Y" style numbers. Returns null when the provider gives none.
+function aiNoteFit(id,why,reply,chars,floor){
+  function num(re){var m=why.match(re);return m?+m[1].replace(/,/g,''):0;}
+  var limit=num(/(?:\blimit\b|maximum context length is|context window (?:of|is)|tokens allowed)\D{0,3}(\d[\d,]*)/i);
+  var only=num(/(?:resulted in|input token count|prompt is too long)\D{0,3}(\d[\d,]*)/i);
+  var total=num(/\brequested(?: about)?\D{0,3}(\d[\d,]*)/i);
+  var input=only||(total>reply?total-reply:total);
+  if(!limit||!input)return null;
+  _aiFit={id:id,limit:limit,cpt:chars/input,floor:floor};
+  return _aiFit;
+}
+// Reply tokens left beside a prompt of this many characters.
+function aiRoom(chars){return Math.floor(_aiFit.limit*0.97-chars/_aiFit.cpt);}
+// Ask for a long reply first. If the provider states its limit, fit the reply beside the prompt;
+// otherwise step down once and remember it. The reply cap never goes far below the smallest step.
 async function aiPostFit(url,headers,limits,makeBody,abortSig){
   var id=url.split('?')[0]+'|'+(makeBody(0).model||''),known=_aiRunSmall[id]||aiRemember(id)==='small',why='';
-  for(var i=known?limits.length-1:0;;i++){
-    var r=await fetch(url,{method:'POST',headers:headers,body:JSON.stringify(makeBody(limits[i])),signal:aiReqSignal(abortSig)});
+  var i=known?limits.length-1:0,n=limits[i],floor=limits[limits.length-1],min=floor*0.75,fitted=false;
+  if(_aiFit&&_aiFit.id===id){var room=aiRoom(JSON.stringify(makeBody(n)).length);if(room<n)n=room>=min?room:floor;}
+  for(;;){
+    var body=JSON.stringify(makeBody(n));
+    var r=await fetch(url,{method:'POST',headers:headers,body:body,signal:aiReqSignal(abortSig)});
     if(r.ok&&i&&!known)aiKeepSmall(id,why);
-    if(i>=limits.length-1||[400,413,422].indexOf(r.status)<0||!aiSpare())return r;
+    if([400,413,422].indexOf(r.status)<0)return r;
     why=await r.clone().text().catch(function(){return'';});
+    if(aiNoteFit(id,why,n,body.length,floor)){
+      var fit=aiRoom(body.length);
+      if(fitted||fit<min||fit>=n||!aiSpare())return r; // too long: the caller reads the trades in batches
+      n=fit;fitted=true;continue;
+    }
+    if(i>=limits.length-1||!aiSpare())return r;
+    n=limits[++i];
   }
 }
 var _aiPhase='';
@@ -30388,6 +30414,7 @@ async function aiCallLLM(prompt,systemPrompt){
       });
       if(!resp2.ok){
         var err=await resp2.json().catch(function(){return{};});var em=aiOpenRouterError(err,resp2.status);
+        aiNoteFit('openrouter|'+model2,em,plan.max_tokens,systemPrompt.length+prompt.length,plain.max_tokens);
         if(resp2.status===400&&plan!==plain&&aiSpare()){why=em;plans=[plain];pi=-1;continue;} // this model does not accept these settings
         aiMarkBadModel(model2,em);throw new Error(em);
       }
@@ -30761,8 +30788,12 @@ async function aiCallOnce(prompt,signal,system){
       if(!signal.aborted&&aiNoteDead(msg)){aiPickRender();throw new Error(msg+' — this model is now hidden; pick another one.');}
       // daily limits will not clear by waiting, so stop at once; empty replies get one retry, busy errors three
       if(signal.aborted||aiTooLarge(msg)||/per.?day|daily/i.test(msg)||i>=(empty?1:3)||!/429|503|rate.?limit|too many requests|quota|overloaded|empty reply/i.test(msg))throw e;
-      if(!aiSpare())throw e;
-      var wait=empty?3000:Math.min(60000,15000*(i+1));
+      var t=msg.match(/(?:try again|retry) in\s*(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)(ms|s))?/i);
+      var told=t?(+t[1]||0)*3600000+(+t[2]||0)*60000+(+t[3]||0)*(t[4]==='ms'?1:1000):0;
+      if(told>180000)throw e;
+      // a wait the provider asked for does not use up the spare-request budget
+      if(!told&&!aiSpare())throw e;
+      var wait=empty?3000:told?Math.ceil(told)+1000:Math.min(60000,15000*(i+1));
       aiNotify((empty?'The model returned an empty reply':'The provider is busy ('+msg.slice(0,120)+')')+' — retrying in '+Math.round(wait/1000)+'s (attempt '+(i+2)+' of '+(empty?2:4)+')…');
       await aiWait(wait,signal);
     }
@@ -30793,6 +30824,7 @@ async function aiAnalyzeMain(stats,blocks,depth,hasSkipped,signal,progress){
     finally{_aiCutOff=_aiCutOff||before;}
   }
   function done_(report){used.forEach(function(k){_aiNotes.delete(k);});return report;}
+  _aiFit=null;
   var all=stats+'\n\nEVERY TRADE ('+blocks.length+'):\n'+blocks.join('\n\n');
   // OpenRouter and Gemini models usually take very long input: one request, and the model sees every trade together.
   // If a model says it is too long, the batched path below still runs.
@@ -30802,7 +30834,9 @@ async function aiAnalyzeMain(stats,blocks,depth,hasSkipped,signal,progress){
     try{return await aiCallRetry(aiReportPrompt(all,depth,hasSkipped),signal);}
     catch(e){if(!aiTooLarge(e.message))throw e;}
   }
-  var queue=aiPack(blocks,20000),notes=[],done=0;
+  // Characters of data that fit beside the instructions, if the provider told us its limit
+  function space(used){return _aiFit?Math.floor((_aiFit.limit*0.97-_aiFit.floor)*_aiFit.cpt)-AI_SYSTEM.length-used:0;}
+  var batch=space(600),queue=aiPack(blocks,batch>0?Math.min(20000,batch):20000),notes=[],done=0;
   while(queue.length){
     var b=queue.shift();
     progress('Reading trades '+(done+1)+'–'+(done+b.length)+' of '+blocks.length+'…');
@@ -30814,7 +30848,8 @@ async function aiAnalyzeMain(stats,blocks,depth,hasSkipped,signal,progress){
       var h=Math.ceil(b.length/2);queue.unshift(b.slice(0,h),b.slice(h));
     }
   }
-  for(var limit=Math.max(24000,55000-stats.length);;){
+  var fits=space(stats.length+aiReportPrompt('',depth,hasSkipped).length+100);
+  for(var limit=Math.max(24000,55000-stats.length),limit=fits>0?Math.min(limit,fits):limit;;){
     while(notes.length>1&&notes.join('\n\n').length>limit){
       progress('Combining findings…');
       var merged=[],size=notes.join('\n\n').length,i=0;
