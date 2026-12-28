@@ -29771,7 +29771,7 @@ async function aiAnalyzerInit(){
   await aiPopulateSessionFilter();
   aiLoadConfig();
   aiUpdateProviderStatus();
-  aiPickRefresh();
+  aiPickRefresh(true);
 }
 function aiToggleDemoMode(){
   _toggleDemoType('ai-sessiontype-filter');
@@ -29958,7 +29958,7 @@ function aiUpdateProviderStatus(){
   }
 }
 // Model picker shown on the analyzer page and in the analysis window; it changes the global setting.
-var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'},_aiPickBusy={};
+var AI_PICK_NAMES={nvidia:'NVIDIA',openrouter:'OpenRouter',groq:'Groq',gemini:'Gemini',cohere:'Cohere'},_aiPickBusy={},_aiPickAt={};
 function aiPickOptions(p){
   var sel=document.getElementById('ai-'+p+'-model');
   return sel?[].filter.call(sel.options,function(o){return o.value&&!aiDead(p,o.value);}):[];
@@ -29977,15 +29977,17 @@ function aiPickRender(){
   });
   document.querySelectorAll('.ai-pick').forEach(function(s){s.innerHTML=html;s.value=now;});
 }
-function aiPickRefresh(){
+// force: fetch the list again (at most once a minute) even if one is already loaded.
+function aiPickRefresh(force){
   aiPickRender();
   var cfg=aiGetConfig();
   Object.keys(AI_PICK_NAMES).forEach(function(p){
     var key=cfg[p+'Key'],input=document.getElementById('ai-'+p+'-key');
-    if(!key||!input||_aiPickBusy[p]||aiPickOptions(p).length>1)return;
+    if(!key||!input||_aiPickBusy[p]||(force?Date.now()-(_aiPickAt[p]||0)<60000:aiPickOptions(p).length>1))return;
+    if(force&&p==='openrouter')_aiHealth={}; // check again which models are up
     if(!input.value)input.value=key;
     _aiPickBusy[p]=true;
-    aiFetchModels(p).catch(function(){}).then(function(){_aiPickBusy[p]=false;aiPickRender();});
+    aiFetchModels(p).catch(function(){}).then(function(ok){if(ok)_aiPickAt[p]=Date.now();_aiPickBusy[p]=false;aiPickRender();});
   });
 }
 function aiPickModel(v){
@@ -30835,7 +30837,7 @@ async function runAiAnalysis(retro,withSkipped){
     }
     var sessionInfo=sesF?allSessions.find(function(s){return s.id===sesF;}):null;
     // P/L in the AI report is net of fees, like the Dashboard/Analytics (originals untouched)
-    var metrics=aiComputeMetrics(await _trdNetCopies(trades),allSessions);
+    var metrics=aiComputeMetrics(await _trdNetCopies(aiCanon(trades)),allSessions);
     if(!metrics){
       container.innerHTML='<div class="ai-error-box">No trades found to analyze with the current filters. Log some trades first.</div>';
       if(btn){btn.disabled=false;btn.style.display='';}
@@ -30856,13 +30858,28 @@ async function runAiAnalysis(retro,withSkipped){
     aixModal().firstChild.classList.remove('aix-ask');
     document.getElementById('aix-title').textContent='AI analysis';
     document.getElementById('aix-sub').textContent=sub;
-    _aix.job={sub:sub,key:stats+'\n'+blocks.join('\n'),m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
+    _aix.job={sub:sub,key:aiReportKey(allSessions,sent,metrics,ctx,blocks,retro,depth),m:metrics,ses:sessionInfo,typeF:typeF,count:trades.length,refs:aiRefMap(sent,ctx.names),
       run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
-    aixRun();
+    var saved=aixSavedFor(_aix.job);
+    if(!saved){aixRun();return;}
+    var job=_aixPageJob=_aix.job;
+    job.at=saved.at;
+    document.getElementById('aix-sub').textContent=sub+' · Previously generated';
+    aixShow(job,saved.text,saved.cut,true);
+    container.insertAdjacentHTML('afterbegin','<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:11px;color:var(--text3)">Showing the saved report for the same trades and choices.<button type="button" class="btn btn-ghost btn-sm" onclick="aixRunPage()">Run again</button></div>');
+    aixPageBtns(false);_aix.label='Analysis ready';aixSync();
   }catch(e){
     container.innerHTML='<div class="ai-error-box"><strong>Analysis failed:</strong> '+escHtml(e.message||'Unknown error')+'</div>';
     aixPageBtns(false);
   }
+}
+var _aixPageJob=null;
+function aixRunPage(){
+  if(_aix.ctl||!_aixPageJob)return;
+  _aix.job=_aixPageJob;
+  document.getElementById('aix-title').textContent='AI analysis';
+  document.getElementById('aix-sub').textContent=_aixPageJob.sub;
+  aixRun();
 }
 // Map AI color word to CSS variable
 function aiColor(c){return c==='green'?'var(--green)':c==='red'?'var(--red)':'var(--amber)';}
@@ -38638,6 +38655,12 @@ function aixRetros(sessions,list,partial){
   return{n:have.length,text:'\n\n'+(one?'MY RETROSPECTIVE FOR THIS SESSION':'MY SESSION RETROSPECTIVES')+' (for the retro check'+(partial?'; the trades listed may be only a filtered part of '+(one?'the session':'each session'):'')+'):\n'
     +have.map(function(s){return(one?'':'SESSION: '+(s.name||s.id)+'\n')+aixText(s.retrospective).slice(0,cap);}).join('\n\n')};
 }
+// Saved reports are matched on the data, not on which page asked: same trades, retro choice and depth = same report.
+function aiCanon(list){return list.slice().sort(function(a,z){return(aiDate(a)||0)-(aiDate(z)||0)||(+a.num||0)-(+z.num||0)||String(a.id).localeCompare(String(z.id));});}
+function aiReportKey(sessions,sent,m,ctx,blocks,retro,depth){
+  var one=new Set(sent.map(function(t){return t.sessionId;})).size===1?sessions.find(function(s){return s.id===sent[0].sessionId;}):null;
+  return aiStatsText(m,ctx,one)+(retro?aixRetros(sessions,sent,false).text:'')+'\n'+blocks.slice().sort().join('\n')+'\n'+depth;
+}
 // Builds the report job for History (sessionId null) or one session. Returns a job; does not call the AI.
 async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var sessions=await dbGetAllCached('sessions');
@@ -38651,7 +38674,7 @@ async function aixHistoryJob(sessionId,withRetro,withSkipped){
   }
   if(withSkipped)trades=trades.concat(optional);
   var skipNote=optional.length?(withSkipped?' · Skipped included ('+optional.length+')':' · Skipped not included'):'';
-  var m=aiComputeMetrics(await _trdNetCopies(trades),sessions);
+  var m=aiComputeMetrics(await _trdNetCopies(aiCanon(trades)),sessions);
   var ctx=await aiContext(sessions);
   ctx.multi=new Set(trades.map(function(t){return t.sessionId;})).size>1;
   trades.forEach(function(t){ctx.gross[t.id]=parseFloat(t.plDollar)||0;});
@@ -38665,7 +38688,7 @@ async function aixHistoryJob(sessionId,withRetro,withSkipped){
   var retroN=aixRetros(sessions,trades.concat(optional),true).n;
   var retroNote=retro?(rt.n>1?' · Retros included ('+rt.n+')':' · Retro included'):' · Retro not included';
   var depth=(document.getElementById('ai-depth-filter')||{}).value||'standard';
-  return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!withRetro,retroN:retroN,canRetro:retroN>0,key:stats+'\n'+blocks.join('\n'),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
+  return{skippedN:optional.length,skipOn:!!withSkipped,retroOn:!!withRetro,retroN:retroN,canRetro:retroN>0,key:aiReportKey(sessions,sent,m,ctx,blocks,withRetro,depth),title:sessionId?'Session analysis':'Trade history analysis',sub:sessionId?((ses&&ses.name)||'Session')+' · '+sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote:sent.length+' trade'+(sent.length===1?'':'s')+retroNote+skipNote,refs:aiRefMap(sent,ctx.names),m:m,ses:ses,typeF:(m.trades.some(function(t){return t.skipped;})?'skipped':'taken'),overviewTitle:(ses?'':'Trades Overview (current filters)'),
     run:function(signal,progress){return aiAnalyzeAll(stats,blocks,depth,sent.some(function(t){return t.skipped;}),signal,progress);}};
 }
 // Builds the report job for the current Review period. job.kind is the period type (weekly, monthly...).
@@ -38983,6 +39006,7 @@ async function aixOpen(where,sessionId){
   if(_aix.ctl){aixRestore();toast('An analysis is already running. Stop it to start another.');return;}
   _aix.label='';_aix.done=false;
   var o=aixModal(),token=_aix.job={};
+  aiPickRefresh(true);
   o.classList.add('open');
   o.firstChild.classList.remove('aix-ask');
   document.getElementById('aix-title').textContent='AI analysis';
