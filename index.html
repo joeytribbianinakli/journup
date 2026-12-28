@@ -4365,9 +4365,12 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       #page-review .rv-mode{background:none;border:none;color:var(--text2);font-size:12px;font-weight:600;padding:6px 14px;border-radius:5px;cursor:pointer;font-family:inherit}
       #page-review .rv-mode:hover{color:var(--text)}
       #page-review .rv-mode.on{background:var(--accent);color:#fff}
-      #page-review .rv-period{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+      #page-review .rv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+      #page-review .rv-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+      #page-review #rv-start-btn{margin-left:auto}
+      #page-review #rv-sub-txt:empty,#page-review #rv-start-why:empty{display:none}
+      #page-review .rv-period{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
       #page-review .rv-label{font-size:17px;font-weight:700;color:var(--text);line-height:1.2}
-      #page-review #rv-sub{flex:0 0 100%;margin:-4px 0 0 38px}
       #page-review #rv-period-btn{min-width:230px;text-align:center;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:5px 10px;font-family:inherit;cursor:pointer}
       #page-review #rv-pop{position:absolute;top:100%;left:0;margin-top:4px;z-index:30;width:min(270px,80vw);background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
       #page-review #rv-pop[hidden]{display:none}
@@ -4469,15 +4472,22 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
       .rv-nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:9px;font-weight:700;min-width:16px;height:16px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
       </style>
       <div class="rv-card">
-        <div class="rv-modes" id="rv-modes"></div>
-        <div class="rv-period">
+        <div class="rv-top">
+          <div class="rv-modes" id="rv-modes"></div>
+          <div class="rv-period">
           <button class="btn btn-ghost btn-sm" onclick="reviewShift(-1)" title="Previous period" style="width:28px;justify-content:center;padding-left:0;padding-right:0">‹</button>
           <div style="position:relative"><button type="button" class="rv-label" id="rv-period-btn" onclick="reviewPickToggle(event)" title="Choose a period" aria-haspopup="true"></button><div id="rv-pop" hidden onclick="event.stopPropagation()"></div></div>
           <button class="btn btn-ghost btn-sm" onclick="reviewShift(1)" title="Next period" style="width:28px;justify-content:center;padding-left:0;padding-right:0">›</button>
           <button class="btn btn-ghost btn-sm" onclick="reviewLatest()" id="rv-latest-btn">This week</button>
-          <span style="display:inline-flex;align-items:center;gap:8px"><span class="rv-chip" id="rv-count"></span><span class="rv-chip" id="rv-status-chip"></span></span>
+          </div>
+        </div>
+        <div class="rv-actions">
+          <span class="rv-chip" id="rv-status-chip"></span>
+          <span class="rv-chip" id="rv-count"></span>
+          <span class="rv-sub" id="rv-sub-txt"></span>
           <span class="rv-due">Due by <input type="date" id="rv-due" onchange="reviewSetDue(this.value)" title="Default: the first Sunday on or after the period's last day. Pick another date to override."></span>
-          <div class="rv-sub" id="rv-sub"></div>
+          <span id="rv-start-why" style="font-size:11px;color:var(--amber)"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="rv-start-btn" onclick="rvFlowStart()" disabled>Start review</button>
         </div>
       </div>
       <div class="rv-card">
@@ -12781,6 +12791,7 @@ var _currentPage='dashboard';
 // Switches the visible page and highlights btn in the sidebar. Leaving the log form or calculator clears it, except on some moves within the trade-entry flow.
 function nav(id,btn){
   drillClose();
+  rvFlowOnNav(id);
   var _navPrevPage=_currentPage;
   // Reset log form when navigating away — but preserve it if going back to calc within the flow
   if(_currentPage==='log'&&id!=='log'){
@@ -12848,7 +12859,7 @@ function nav(id,btn){
   if(id==='calendar'){calPopulateSessionFilter().then(function(){calJumpToMostRecent().then(function(){renderCalendar();});});}
   if(id==='ai-analyzer'){aiAnalyzerInit();}
   if(id==='fxstreet'){fxsOnPageEnter();}
-  if(id==='trade-analytics'){populateSessionSelects().then(function(){populateTrdFilters().then(function(){renderTradeAnalytics();});});}
+  if(id==='trade-analytics'){populateSessionSelects().then(function(){populateTrdFilters().then(function(){rvFlowResetFilters();renderTradeAnalytics();});});}
   if(id==='edge'){populateSessionSelects().then(function(){populateEdgFilters().then(function(){renderEdgeAnalyzer();});});}
   if(id==='fx-tracker'){fxRender();fxDoFetch();}
 }
@@ -38113,9 +38124,7 @@ async function reviewInit(){
 function rvSyncHeader(){
   var st=_rv.settings;
   rvEl('rv-modes').innerHTML=REVIEW_MODES.map(function(m){return'<button class="rv-mode'+(m===_rv.mode?' on':'')+'" onclick="reviewSetMode(\''+m+'\')">'+REVIEW_MODE_LABEL[m]+'</button>';}).join('');
-  var sub=rvFmt(_rv.from)+' → '+rvFmt(_rv.to);
-  if(_rv.custom)sub+=' · custom range';else if(_rv.offset===0)sub+=' · current '+REVIEW_NOUN[_rv.mode]+' (in progress)';
-  rvEl('rv-sub').textContent=sub;
+  rvEl('rv-sub-txt').textContent=_rv.custom?'custom range':'';
   rvEl('rv-period-btn').textContent=rvLabel(_rv.mode,_rv.from,_rv.to)+' ▾';rvEl('rv-pop').hidden=true;
   rvEl('rv-latest-btn').textContent='This '+REVIEW_NOUN[_rv.mode];
   var f=rvEl('rv-from'),t=rvEl('rv-to');if(f.value!==_rv.from)f.value=_rv.from;if(t.value!==_rv.to)t.value=_rv.to;
@@ -38236,6 +38245,7 @@ async function reviewRender(){
   trades.sort(function(a,b){return _loggedMsOf(a)-_loggedMsOf(b);});
   var fees={};
   for(var i=0;i<trades.length;i++){try{var fr=await computeTradeFeesAsync(trades[i]);fees[trades[i].id]=(fr&&fr.total)||0;}catch(e){fees[trades[i].id]=0;}}
+  if(mode==='weekly'&&!_rv.custom)await rvAutoDone([{from:from,to:to}]);
   var rd=await getReviewsData(),emoTags=await getEmotionTags();
   if(tok!==_rv.tok)return; // a newer render started while fees were computing
   _rv.reviews=rd.reviews;
@@ -38252,7 +38262,7 @@ async function reviewRender(){
   root.innerHTML=rvStatsHtml(trades,fees,sessMap)+rvPatternsHtml(mode,trades,emoTags)+rvRollupHtml(mode,from,to,trades,sessions,F,rd.reviews)+rvTradesHtml(trades,skipped,_rv.pending,sessMap)+rvFormHtml(_rv.cur,prev,trades,st);
   rvMakeCollapsible(root);
   if(_rv.pending.length){var det=root.querySelector('details.rv-det');if(det)det.open=true;}
-  rvRenderStrip();rvUpdateStatusUI();
+  rvRenderStrip();rvUpdateStatusUI();rvFlowAfterRender();
 }
 // Collapsible sections (all but the "Your … review" form). Open by default; choices last until the page is reloaded.
 function rvMakeCollapsible(root){
@@ -38448,6 +38458,7 @@ function rvFormHtml(cur,prev,trades,st){
   var seg=function(k,opts){return'<div class="rv-seg">'+opts.map(function(o){return'<button type="button" class="'+o[2]+(cur[k]===o[0]?' on':'')+'" data-rvk="'+k+'" data-rvv="'+o[0]+'" onclick="reviewVerdict(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div>';};
   var ta=function(k,ph,rows){return'<textarea class="rv-ta" style="min-height:'+(rows||78)+'px" placeholder="'+ph+'" oninput="reviewField(\''+k+'\',this.value)">'+escHtml(cur[k]||'')+'</textarea>';};
   return'<div class="rv-card"><div class="rv-h">Your '+noun+' review</div>'
+   +rvFlowNotesHtml(cur)
    +'<div class="rv-qblock"><div class="rv-q">1 · Did I fulfil the goal set in my previous review?</div>'+prevFocus+seg('goalMet',[['yes','Yes','g'],['partly','Partly','a'],['no','No','r']])+ta('goalNote','What worked / what got in the way…',60)+'</div>'
    +'<div class="rv-qblock"><div class="rv-q">2 · Did I repeat mistakes from previous sessions / reviews?</div>'+errHtml+prevLearn+seg('mistakes',[['no','No','g'],['some','Some','a'],['yes','Yes','r']])+ta('mistakesNote','Which mistakes came back, and why…',60)+'</div>'
    +'<div class="rv-qblock"><div class="rv-q">3 · What did I learn this '+noun+'?</div>'+ta('learned','Key lessons, patterns, insights…')+'</div>'
@@ -38565,6 +38576,7 @@ function rvMissing(c){
 }
 function rvUpdateStatusUI(){
   var c=_rv.cur,st=_rv.settings;if(!c||!st)return;
+  rvFlowGate(c);
   var s=rvStatus(c,st),chip=rvEl('rv-status-chip');
   if(chip){chip.className='rv-chip '+s.cls;chip.textContent=s.txt;}
   var due=rvEl('rv-due');if(due){var v=rvDueOf(c,st);if(due.value!==v)due.value=v;}
@@ -38605,23 +38617,178 @@ async function reviewToggleDone(){
     if(c!==_rv.cur)return;
     if(_rv.pending.length){toast('Mark all trades in this period as reviewed first','err');return;}
   }
-  c.done=done;c.doneAt=done?Date.now():null;
+  c.done=done;c.doneAt=done?Date.now():null;if(!done)c.autoDone=false;
   clearTimeout(_rv.saveTimer);_rv.saveTimer=null;
   await rvSaveNow();
   toast(c.done?'Review marked as done':'Review reopened','ok');
+}
+// ── Guided review: 1 retros / past reviews → 2 analytics → 3 figures + the 4 questions ──
+var _rvFlow=null;
+function rvFlowChildPending(c){
+  var child=REVIEW_CHILD[c.mode];if(!child)return 0;
+  var ws=_rv.settings.weekStart,today=rvYmd(new Date()),n=0,p=rvContaining(child,c.from,ws);
+  if(p.from<c.from)p=rvShift(child,p.from,1,ws);
+  for(var i=0;i<120&&p.from<=c.to&&p.from<=today;i++,p=rvShift(child,p.from,1,ws)){
+    var id=rvId(child,p.from,p.to);
+    if((_rv.all||[]).some(function(t){return t.day>=p.from&&t.day<=p.to;})&&!(_rv.reviews||[]).some(function(r){return r.id===id&&r.done;}))n++;
+  }
+  return n;
+}
+function rvFlowGate(c){
+  var b=rvEl('rv-start-btn');if(!b)return;
+  var t=(_rv.pending||[]).length,k=rvFlowChildPending(c),why=[];
+  if(t)why.push(t+' trade'+(t===1?'':'s'));
+  if(k)why.push(k+' '+REVIEW_MODE_LABEL[REVIEW_CHILD[c.mode]].toLowerCase()+' review'+(k===1?'':'s'));
+  b.disabled=!!why.length;b.style.opacity=why.length?'.45':'';b.style.cursor=why.length?'not-allowed':'';
+  rvEl('rv-start-why').textContent=why.length?'Still to review: '+why.join(', '):'';
+}
+function rvFlowStart(){
+  var c=_rv.cur;if(!c||rvEl('rv-start-btn').disabled)return;
+  _rvFlow={id:c.id,mode:c.mode,from:c.from,to:c.to,step:1,min:false,prevRange:null};
+  rvFlowGo(1);
+}
+function rvFlowGo(step){
+  var f=_rvFlow;if(!f)return;
+  f.step=step;f.min=false;f.scroll=step!==2;
+  var page=step===2?'trade-analytics':'review';
+  if(step===2||_currentPage!==page)nav(page,document.querySelector('.nav-item[onclick*="\''+page+'\'"]'));
+  else if(step!==2)rvFlowScroll();
+  rvFlowPaint();
+}
+// Analytics shows the review period during step 2; your own date range comes back afterwards.
+function rvFlowOnNav(id){
+  var f=_rvFlow;if(!f)return;
+  if(f.step===2&&id==='trade-analytics'){
+    if(!f.prevRange)f.prevRange={from:_loggedRange.from,to:_loggedRange.to};
+    _loggedSetRange(f.from,f.to);loggedRangeUpdateUI();
+  }else rvFlowRestore();
+}
+// Step 2 covers every trade in the date window: all other filters go to "All" until you leave the step.
+function rvFlowResetFilters(){
+  var f=_rvFlow;if(!f||f.step!==2||_currentPage!=='trade-analytics')return;
+  var keep=f.prevFilters||{};
+  ['sessiontype','ccy','session','pair','direction','error','skipped'].forEach(function(k){
+    var el=rvEl('trd-'+k+'-filter');if(!el)return;
+    if(!(el.id in keep))keep[el.id]=el.value;
+    el.value=k==='skipped'?'taken':'';
+  });
+  f.prevFilters=keep;_loggedRefreshSummaries();
+}
+function rvFlowRestore(){
+  var f=_rvFlow;if(!f)return;
+  if(f.prevFilters){Object.keys(f.prevFilters).forEach(function(id){var el=rvEl(id);if(el)el.value=f.prevFilters[id];});f.prevFilters=null;_loggedRefreshSummaries();}
+  if(!f.prevRange)return;
+  _loggedSetRange(f.prevRange.from,f.prevRange.to);f.prevRange=null;loggedRangeUpdateUI();
+}
+function rvFlowScroll(){
+  var f=_rvFlow,root=rvEl('rv-body');if(!f||!root)return;
+  var el=f.step===1?root.children[2]:root;if(!el)return;
+  f.scroll=false;el.classList.remove('rv-closed');el.scrollIntoView({block:'start'});
+}
+function rvFlowAfterRender(){
+  var f=_rvFlow;if(!f)return;
+  if(_rv.cur.id!==f.id){rvFlowEnd();toast('Guided review closed because the period changed. Your notes are saved.','ok');return;}
+  if(f.scroll&&_currentPage==='review')rvFlowScroll();
+}
+function rvFlowNote(el){
+  if(!_rvFlow||!_rv.cur||_rv.cur.id!==_rvFlow.id)return;
+  reviewField(el.getAttribute('data-rvn'),el.value);
+  var box=rvEl('rv-notes');if(box)box.outerHTML=rvFlowNotesHtml(_rv.cur);
+}
+function rvFlowNotesHtml(cur){
+  var body=[['retroNotes',REVIEW_CHILD[cur.mode]?'From past reviews':'From session retros'],['statsNotes','From analytics']]
+    .filter(function(n){return String(cur[n[0]]||'').trim();})
+    .map(function(n){return'<div style="font-size:11px;color:var(--text3);margin:8px 0 2px">'+n[1]+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+linkifyRetroHtml(escHtml(cur[n[0]]),_rv.numToId)+'</div>';}).join('');
+  return'<div class="rv-qblock" id="rv-notes"'+(body?'':' hidden')+'><div class="rv-q">Review notes</div>'+body+'</div>';
+}
+function rvFlowEnd(){
+  rvFlowRestore();_rvFlow=null;
+  var d=rvEl('rv-flow');if(d)d.remove();
+}
+function rvFlowClose(){
+  var redraw=_rvFlow&&_rvFlow.step===2&&_currentPage==='trade-analytics';
+  rvFlowEnd();rvFlush();if(redraw)renderTradeAnalytics();
+}
+function rvFlowToQuestions(){
+  if(_currentPage!=='review'){rvFlowGo(3);return;}
+  var el=rvEl('rv-notes');if(el)(el.hidden?el.parentElement:el).scrollIntoView({block:'start'});
+  _rvFlow.min=true;rvFlowPaint();
+}
+function rvFlowMin(){_rvFlow.min=!_rvFlow.min;rvFlowPaint();}
+function rvFlowPaint(){
+  var f=_rvFlow;if(!f)return;
+  var d=rvEl('rv-flow');
+  if(!d){d=document.createElement('div');d.id='rv-flow';d.setAttribute('role','region');d.setAttribute('aria-label','Guided review');
+    d.style.cssText='position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:250;width:min(360px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:var(--bg2);border:1px solid var(--accent);border-radius:var(--radius-lg);padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.35);color:var(--text)';
+    document.body.appendChild(d);}
+  var weekly=!REVIEW_CHILD[f.mode],names=[weekly?'Retros':'Past reviews','Analytics','Review'];
+  var btn=function(label,fn,primary){return'<button type="button" class="btn btn-sm '+(primary?'btn-primary':'btn-ghost')+'" onclick="'+fn+'">'+label+'</button>';};
+  var h='<div style="display:flex;gap:6px;align-items:center"><b style="font-size:12px;margin-right:auto">'+escHtml(rvLabel(f.mode,f.from,f.to))+'</b>'+btn(f.min?'Show':'Hide','rvFlowMin()')+btn('Exit','rvFlowClose()')+'</div>'
+    +'<div style="display:flex;gap:4px;margin-top:8px">'+names.map(function(n,i){return btn((i+1)+'. '+n,'rvFlowGo('+(i+1)+')',f.step===i+1);}).join('')+'</div>';
+  if(!f.min){
+    var tip=f.step===1?(weekly?'Read the session retros and note what stands out.':'Read the '+REVIEW_MODE_LABEL[REVIEW_CHILD[f.mode]].toLowerCase()+' reviews and note what stands out.'):f.step===2?'Analytics shows all taken trades logged in this period. Your earlier filters come back afterwards.':'Check the figures and your notes, answer the 4 questions, then mark the review as done.';
+    h+='<div style="font-size:11px;color:var(--text2);margin:8px 0">'+tip+'</div>';
+    if(f.step<3){var k=f.step===1?'retroNotes':'statsNotes';
+      h+='<textarea data-rvn="'+k+'" oninput="rvFlowNote(this)" aria-label="Notes" placeholder="Notes (saved with this review)" style="width:100%;box-sizing:border-box;min-height:110px;resize:vertical;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px;font:inherit;font-size:12px">'+escHtml((_rv.cur&&_rv.cur.id===f.id&&_rv.cur[k])||'')+'</textarea>';}
+    h+='<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px">'+(f.step>1?btn('Back','rvFlowGo('+(f.step-1)+')'):'')+(f.step<3?btn('Next','rvFlowGo('+(f.step+1)+')',true):btn('Go to questions','rvFlowToQuestions()',true))+'</div>';
+  }
+  d.innerHTML=h;
 }
 async function reviewSetDue(v){
   var c=_rv.cur;if(!c)return;
   var def=rvDefaultDue(c.to);
   c.dueDate=(v&&v!==def)?v:'';
   clearTimeout(_rv.saveTimer);_rv.saveTimer=null;
-  var has=!!(c.goalMet||c.goalNote||c.mistakes||c.mistakesNote||c.learned||c.focus||c.dueDate||c.done)||_rv.reviews.some(function(r){return r.id===c.id;});
+  var has=!!(c.goalMet||c.goalNote||c.mistakes||c.mistakesNote||c.learned||c.focus||c.retroNotes||c.statsNotes||c.dueDate||c.done)||_rv.reviews.some(function(r){return r.id===c.id;});
   if(has)await rvSaveNow();else{rvUpdateStatusUI();rvRenderStrip();}
+}
+// ── Auto-done: a week with no trades (taken or skipped) is marked done on/after its due date ──
+var RV_NO_TRADES='No trades';
+// What was actually written in that week's answer (not the auto "No trades" text or carried-over points).
+function rvOwn(r,k){var f=(r.autoFill||{})[k],v=f&&r[k]===f.after?f.before:r[k];return String(v||'').replace(/\r/g,'').replace(/^No trades\.?[ \t]*(\n|$)/,'').trim();}
+async function rvAutoDone(periods){
+  var st=_rv.settings||await rvLoadSettings(),today=rvYmd(new Date());
+  var sess={};(await dbGetAllCached('sessions')).forEach(function(s){if(!s.isDemo)sess[s.id]=1;});
+  var days=(await dbGetAllCached('trades')).filter(function(t){return sess[t.sessionId]&&!isNaN(_loggedMsOf(t));}).map(function(t){return rvYmd(new Date(_loggedMsOf(t)));});
+  if(!days.length)return; // empty or not-yet-loaded journal: change nothing
+  var d=await getReviewsData(),changed=false,notes=['goalNote','mistakesNote','learned','focus'];
+  (periods||[-1,0].map(function(n){return rvPeriod('weekly',n,st.weekStart);})).forEach(function(p){
+    var id=rvId('weekly',p.from,p.to),rec=d.reviews.find(function(r){return r.id===id;}),auto=!!(rec&&rec.autoDone);
+    if(days.some(function(x){return x>=p.from&&x<=p.to;})){
+      // a trade was added after the auto-mark: reopen so it gets reviewed
+      if(auto){rec.done=false;rec.doneAt=null;delete rec.autoDone;notes.forEach(function(k){var f=(rec.autoFill||{})[k];if(f){if(rec[k]===f.after)rec[k]=f.before;}else if(rec[k]===RV_NO_TRADES)rec[k]='';});delete rec.autoFill;changed=true;}
+      return;
+    }
+    if(!auto){
+      if(rec&&(rec.done||rec.autoDone===false))return; // already done, or you reopened it
+      if(p.from>today||today<rvDueOf(rec||{to:p.to})||!days.some(function(x){return x<p.from;}))return;
+      // updatedAt=1 so that anything you actually typed (here or on another device) always wins a sync merge
+      if(!rec){rec=rvBlank('weekly',p.from,p.to);rec.createdAt=Date.now();rec.updatedAt=1;d.reviews.push(rec);}
+      rec.done=true;rec.doneAt=Date.now();rec.autoDone=true;changed=true;
+    }
+    // carry forward the points of the latest earlier weekly review that has any
+    var src=d.reviews.filter(function(r){return r.mode==='weekly'&&r.to<p.from&&notes.some(function(k){return rvOwn(r,k);});}).sort(function(a,b){return a.to<b.to?1:-1;})[0];
+    rec.autoFill=rec.autoFill||{};
+    notes.forEach(function(k){
+      var f=rec.autoFill[k],v=String(rec[k]||'');
+      if(f?v!==f.after:auto&&v!==RV_NO_TRADES)return; // you edited this answer: leave it alone
+      var before=f?f.before:(v.trim()===RV_NO_TRADES?'':v),pts=src?rvOwn(src,k):'';
+      // head the points with the week they were written in (keep an existing heading)
+      if(pts&&!/^Points from /.test(pts))pts='Points from '+rvLabel('weekly',src.from,src.to)+':\n'+pts;
+      var after=(before.trim()?before:RV_NO_TRADES+(pts?'.':''))+(pts?'\n\n'+pts:'');
+      if(!f||after!==v){rec[k]=after;rec.autoFill[k]={before:before,after:after};changed=true;}
+    });
+  });
+  if(!changed)return;
+  await saveReviewsData(d);
+  _rv.reviews=d.reviews;
+  if(typeof ghAutoSyncReviews==='function')ghAutoSyncReviews();
 }
 // ── Sidebar badge: reviews of a cadence you use whose last finished period is overdue ──
 async function reviewUpdateNavBadge(){
   try{
     var btn=rvEl('nav-review');if(!btn)return;
+    await rvAutoDone();
     var st=_rv.settings||await rvLoadSettings(),rd=await getReviewsData(),today=rvYmd(new Date()),n=0;
     REVIEW_MODES.forEach(function(m){
       if(m!==st.mode&&!rd.reviews.some(function(r){return r.mode===m;}))return;
@@ -39205,14 +39372,14 @@ function aixShow(job,text,cut,page){
   #page-sessions .session-item{flex-direction:column;align-items:stretch;gap:8px}
   #page-sessions .session-item>div:last-child{flex-wrap:wrap}
   #page-sessions .session-meta{overflow-wrap:anywhere}
-  #page-review #rv-sub{flex-basis:calc(100% - 38px)}
   #page-calculator .calc-row2>.calc-field:has(#calc-balance){grid-column:1/-1}
   #page-price-alerts .pa-grid{grid-template-columns:minmax(0,1fr)}
   #page-price-alerts :has(>#pa-src-toggle){grid-template-columns:minmax(0,1fr)!important;row-gap:8px}
   #page-price-alerts :has(>#pa-src-toggle)>*{justify-self:start!important;flex-wrap:wrap}
   body:has(.detail-overlay.open) .trade-tracker{display:none}
 }
-@media(max-width:380px){
+@media(max-width:480px){
+  #page-review .rv-period{gap:4px}
   #page-review #rv-period-btn{min-width:0;font-size:15px;padding:5px 8px}
 }
 </style>
