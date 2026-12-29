@@ -21386,15 +21386,14 @@ function _vizHeatCharts(all,host,lEl){
   var BL=['12\u20134a','4\u20138a','8a\u201312p','12\u20134p','4\u20138p','8p\u201312a'];
   var tod=BL.map(function(l){return{l:l,arr:[]};});
   all.forEach(function(t){var h=parseInt(String(t.entryTime).slice(11,13),10);if(!isNaN(h))tod[Math.floor(h/4)].arr.push(t);});
-  while(tod.length&&!tod[0].arr.length)tod.shift();while(tod.length&&!tod[tod.length-1].arr.length)tod.pop();
   var dw=[1,2,3,4,5,6,0].map(function(d){return{l:DN[d],arr:[],d:d};});
   all.forEach(function(t){var d=new Date(t.entryTime).getDay();dw.forEach(function(x){if(x.d===d)x.arr.push(t);});});
-  dw=dw.filter(function(x){return x.arr.length||(x.d>=1&&x.d<=5);});
   var mm={};all.forEach(function(t){var k=String(t.entryTime).slice(0,7);(mm[k]=mm[k]||[]).push(t);});
   var mo=Object.keys(mm).sort().slice(-12).map(function(k){return{l:MN[parseInt(k.slice(5,7),10)-1]+" '"+k.slice(2,4),arr:mm[k]};});
   var lm={};all.forEach(function(t){var k=String(t.ltf||'').trim();if(k)(lm[k]=lm[k]||[]).push(t);});
-  var lk=Object.keys(lm).sort(function(a,b){return lm[b].length-lm[a].length;}).slice(0,8).sort(function(a,b){return(_vizTfMin(a)-_vizTfMin(b))||a.localeCompare(b);});
-  var tf=lk.map(function(k){return{l:k,arr:lm[k]};});
+  var lk=Array.prototype.map.call(document.querySelectorAll('#opt-ltf .opt-pill'),function(p){return p.getAttribute('data-val');});
+  Object.keys(lm).forEach(function(k){if(lk.indexOf(k)<0)lk.push(k);});
+  var tf=lk.map(function(k){return{l:k,arr:lm[k]||[]};});
   var sx={};all.forEach(function(t){var ms=analyticsSession(t.entryTime,t.assetType);if(ms)(sx[ms.label]=sx[ms.label]||[]).push(t);});
   var ss=Object.keys(sx).sort(function(a,b){return(SESSION_ORDER_MAP[a]||0)-(SESSION_ORDER_MAP[b]||0);}).map(function(k){return{l:k,arr:sx[k]};});
   var sub={count:'length = entries',avgR:'height = avg R size \u00b7 colour = gain/loss',wr:'height & colour = win rate',net:'height = net P/L size \u00b7 colour = gain/loss'}[M];
@@ -21419,7 +21418,7 @@ function _vizHeatCharts(all,host,lEl){
       var bh=n?Math.max(5,Math.round((M==='count'?n:Math.abs(v||0))/hMax*104)):0,cl=b.arr.filter(isClosed),w=winRate(cl),r=avgRRof(cl);
       var tip=b.l+': '+n+' entr'+(n===1?'y':'ies')+(cl.length?' \u00b7 '+(w!=null?Math.round(w)+'% win':'')+(r!=null?' \u00b7 '+(r>=0?'+':'\u2212')+Math.abs(r).toFixed(2)+'R avg':''):'');
       var head='<div class="viz-bc"'+(n&&_tjDrill?' style="cursor:pointer" tabindex="0" data-drill="'+escHtml(b.arr.map(function(t){return t.id;}).join(','))+'" data-label="'+escHtml(title+': '+b.l)+'"':'')+' title="'+escHtml(tip)+'">';
-      if(M==='count'){h+=head+'<div class="viz-bl">'+escHtml(b.l)+'</div><div class="viz-bt"><div class="viz-bb" style="width:'+(n?Math.max(3,Math.round(n/hMax*100)):0)+'%;background:'+col+';opacity:'+op+'"></div></div><div class="viz-bv">'+(n||'')+'</div></div>';return;}
+      if(M==='count'){h+=head+'<div class="viz-bl">'+escHtml(b.l)+'</div><div class="viz-bt"><div class="viz-bb" style="width:'+(n?Math.max(3,Math.round(n/hMax*100)):0)+'%;background:'+col+';opacity:'+op+'"></div></div><div class="viz-bv">'+n+'</div></div>';return;}
       h+=head+'<div class="viz-bv">'+(n?fmt(v):'')+'</div><div class="viz-bb" style="height:'+bh+'px;background:'+col+';opacity:'+op+'"></div><div class="viz-bl">'+escHtml(b.l)+'</div></div>';
     });
     return h+'</div>'+(M==='count'?'':_vizCountLine(bs))+'</div>';
