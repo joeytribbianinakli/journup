@@ -1067,6 +1067,12 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .session-item:last-child{border-bottom:none}
 .session-item.archived{opacity:.5}
 .session-meta{font-size:10px;color:var(--text3);margin-top:2px}
+.sess-actions{display:flex;align-items:center;gap:10px}
+.sess-btn-group{display:flex;align-items:center;gap:8px;padding:3px;border:1px solid var(--border2);border-radius:var(--radius)}
+.sess-btn-group .btn{height:26px}
+.sess-btn-group .sess-icon-btn{width:30px;padding:0;justify-content:center}
+.btn.sess-analytics,.sess-btn-group .sess-analytics{color:var(--green);background:rgba(52,201,122,.14);border-color:rgba(52,201,122,.3)}
+.btn.sess-analytics:hover,.sess-btn-group .sess-analytics:hover{color:var(--green);background:rgba(52,201,122,.24);border-color:rgba(52,201,122,.45)}
 .sess-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:3px;font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-left:5px}
 .sess-badge-active{background:rgba(52,201,122,.12);color:var(--green);border:1px solid rgba(52,201,122,.25)}
 .sess-badge-archived{background:rgba(107,115,138,.1);color:var(--text3);border:1px solid var(--border)}
@@ -2121,6 +2127,23 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
 #trd-view-menu::backdrop{background:rgba(0,0,0,.25)}
 @media(max-width:700px){#trd-view-menu{left:0!important;right:0;top:auto!important;bottom:0;width:100%;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
 </style>
+<style id="motion-coverage">
+/* Fills the gaps in the motion system above. Animations replay each time an element goes from display:none to visible. */
+@media (prefers-reduced-motion:no-preference){
+.ai-bar,.aix-btn,.aix-ref,.calc-info-toggle,.calc-toggle-wrap,.cl-row,.dm-cust-row,.er-ch,.er-check,.er-more,.er-panel,.hist-chip,.img-del,.led-chip-x,.lightbox-close,.logged-range-life,.meth-toolbar-btn,.mob-menu-btn,.note-img-x,.pa-cloud-header,.pa-group-header,.rv-click,.rv-ftop,.rv-mode,.rv-pchip,.setup-tpl-btn,.stf-b,.theme-group-header,.theme-slider-reset,.tjdp-link,.tref-item,.tt-count,.tt-icon-btn,.vm-i,.wl-group-header{
+  transition:color .18s ease,background-color .18s ease,border-color .18s ease,opacity .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+#trd-view-menu,#hist-filter-panel,#stg-alert-panels,#pa-cloud-panel,#pa-provider-panel-body,#pa-tg-panel-body,#pa-discord-panel-body,#pa-tpl-panel-body,#pa-add-panel,#wl-add-panel,#wl-detail-panel,#fxs-next-panel,#asset-fees-panel,#cal-detail-panel,#sess-retro-panel,#ghv-sync-pill,#rv-flow,.pa-cloud-body,.theme-group-body,.wl-group-body,#page-calculator .calc-info-body.open,#page-review .rv-fgrid.open,#trd-view-menu .vm-help.open,.analysis-body.open,.cond-box.visible,.lightbox-nav.show,.lightbox-counter.show,#page-fxstreet.active{
+  animation:motion-in .22s ease backwards;
+}
+@keyframes motion-in{from{opacity:0}to{opacity:1}}
+/* Closing fade for popups. Browsers without support close instantly, as before. */
+@supports (transition-behavior:allow-discrete){
+  .modal-overlay,.detail-overlay,.lightbox{transition:opacity .18s ease,display .18s allow-discrete}
+  .modal-overlay:not(.open):not([style*="display"]),.detail-overlay:not(.open):not([style*="display"]),.lightbox:not(.open):not([style*="display"]){opacity:0;pointer-events:none}
+}
+}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -2182,6 +2205,30 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </button>
       </div></div>
     </div>
+    <div class="nav-section" data-section="manage">
+      <button type="button" class="nav-section-header" onclick="toggleNavSection('manage')">
+        <svg class="nav-section-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        <span class="nav-section-title">Manage</span>
+        <span class="nav-section-count">5</span>
+      </button>
+      <div class="nav-section-collapse"><div class="nav-section-body">
+        <button class="nav-item" onclick="nav('sessions',this)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Sessions
+        </button>
+        <button class="nav-item" onclick="nav('checklist-editor',this)">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Checklist
+        </button>
+        <button class="nav-item" onclick="openStrategyManager()">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Strategies
+        </button>
+        <button class="nav-item" onclick="openAssetManager()">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Assets &amp; pairs
+        </button>
+        <button class="nav-item" onclick="nav('backup',this)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings
+        </button>
+      </div></div>
+    </div>
     <div class="nav-section" data-section="market-tools">
       <button type="button" class="nav-section-header" onclick="toggleNavSection('market-tools')">
         <svg class="nav-section-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
@@ -2204,30 +2251,6 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </button>
         <button class="nav-item" onclick="nav('fx-tracker',this)">
           <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>USD/CAD Tracker
-        </button>
-      </div></div>
-    </div>
-    <div class="nav-section" data-section="manage">
-      <button type="button" class="nav-section-header" onclick="toggleNavSection('manage')">
-        <svg class="nav-section-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
-        <span class="nav-section-title">Manage</span>
-        <span class="nav-section-count">5</span>
-      </button>
-      <div class="nav-section-collapse"><div class="nav-section-body">
-        <button class="nav-item" onclick="nav('sessions',this)">
-          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Sessions
-        </button>
-        <button class="nav-item" onclick="nav('checklist-editor',this)">
-          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Checklist
-        </button>
-        <button class="nav-item" onclick="openStrategyManager()">
-          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Strategies
-        </button>
-        <button class="nav-item" onclick="openAssetManager()">
-          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Assets &amp; pairs
-        </button>
-        <button class="nav-item" onclick="nav('backup',this)">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings
         </button>
       </div></div>
     </div>
@@ -4265,13 +4288,14 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
               Filters
             </button>
             <span id="hist-filter-summary" style="font-size:11px;font-weight:500;color:var(--text3);padding-left:8px;border-left:1px solid var(--border)"></span>
-            <button class="btn btn-ghost btn-sm" id="hist-edit-session-btn" style="display:none" onclick="event.stopPropagation();histEditSelectedSession()" title="View this session">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              View session
-            </button>
           </div>
           <div style="display:flex;gap:6px;align-items:center">
             <button type="button" class="aix-btn" onclick="event.stopPropagation();aixOpen('history')"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>AI Analyze</button>
+            <button type="button" class="btn btn-ghost btn-sm sess-analytics" style="height:26px;padding:0 10px;font-weight:600" onclick="event.stopPropagation();histOpenAnalytics()" title="Open Trade Analytics for the selected session">Analytics</button>
+            <button class="btn btn-ghost btn-sm" id="hist-edit-session-btn" style="display:none;height:26px;padding:0 10px;font-weight:600;border-color:var(--border2)" onclick="event.stopPropagation();histEditSelectedSession()" title="View this session">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              View session
+            </button>
             <input type="text" id="flt-search" placeholder="Search pair, notes, lessons…" oninput="_debouncedRenderHistory()" onclick="event.stopPropagation()" style="font-size:12px;padding:6px 10px;width:180px">
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openColumnManager()" title="Customize columns">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="18"/><rect x="14" y="3" width="7" height="18"/></svg>
@@ -12519,14 +12543,20 @@ async function renderSessionsList(){
       reviewBtn='<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();markSessionReviewed(\''+s.id+'\',true)" title="Mark every trade in this session as reviewed">Mark reviewed</button>';
     }
     return'<div class="session-item'+(s.archived?' archived':'')+'" style="cursor:pointer" onclick="editSessionById(\''+s.id+'\')"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+escHtml(s.name)+activeBadge+archivedBadge+reviewBadge+'</div><div class="session-meta">'+escHtml(dateStr)+' · '+count+' trade'+(count===1?'':'s')+' (<span style="color:var(--green)">'+takenCnt+' taken</span> · <span style="color:var(--amber)">'+skippedCnt+' skipped</span>)'+equityStr+resumeHint+(s.notes?' · '+escHtml(s.notes.slice(0,50)):'')+'</div>'+'</div>'
-      +'<div style="display:flex;gap:6px">'
+      +'<div class="sess-actions">'
+      +'<div class="sess-btn-group">'
       +'<button type="button" class="aix-btn" onclick="event.stopPropagation();aixOpen(\'session\',\''+s.id+'\')" title="Analyze this session"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>AI Analyze</button>'
-      +'<button class="btn btn-ghost btn-sm" style="color:var(--green)" onclick="event.stopPropagation();viewSessionAnalytics(\''+s.id+'\')" title="Open this session in Trade Analytics">Analytics</button>'
+      +'<button class="btn btn-ghost btn-sm sess-analytics" onclick="event.stopPropagation();viewSessionAnalytics(\''+s.id+'\')" title="Open this session in Trade Analytics">Analytics</button>'
+      +'</div>'
+      +'<div class="sess-btn-group">'
       +reviewBtn
-      +'<button class="btn btn-ghost btn-sm" style="color:var(--accent)" onclick="event.stopPropagation();viewSessionTrades(\''+s.id+'\')" title="Open this session in Trade history">View trades</button>'
       +'<button class="btn btn-ghost btn-sm" style="color:var(--purple)" onclick="event.stopPropagation();openRetroView(\''+s.id+'\')" title="View/add retrospective">Retro</button>'
-      +'<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editSessionById(\''+s.id+'\')">Edit</button>'
-      +'<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteSession(\''+s.id+'\')">Delete</button></div></div>';
+      +'</div>'
+      +'<div class="sess-btn-group">'
+      +'<button type="button" class="btn btn-ghost btn-sm sess-icon-btn" style="color:var(--accent)" onclick="event.stopPropagation();viewSessionTrades(\''+s.id+'\')" title="View trades" aria-label="View trades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>'
+      +'<button type="button" class="btn btn-ghost btn-sm sess-icon-btn" onclick="event.stopPropagation();editSessionById(\''+s.id+'\')" title="Edit session" aria-label="Edit session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>'
+      +'<button type="button" class="btn btn-danger btn-sm sess-icon-btn" onclick="event.stopPropagation();deleteSession(\''+s.id+'\')" title="Delete session" aria-label="Delete session"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg></button>'
+      +'</div></div></div>';
   }
   // Group sessions into their category (session type) sections, in a fixed display order.
   var order=['live','paperlive','backtest','demo'];
@@ -15803,6 +15833,11 @@ function guardedRender(name, fn) {
 function histEditSelectedSession(){
   var sel=document.getElementById('flt-session');
   if(sel&&sel.value)editSessionById(sel.value);
+}
+function histOpenAnalytics(){
+  var sel=document.getElementById('flt-session');
+  if(sel&&sel.value)viewSessionAnalytics(sel.value);
+  else nav('trade-analytics',document.querySelector('.nav-item[onclick*="trade-analytics"]'));
 }
 function updateHistEditSessionBtn(){
   var sel=document.getElementById('flt-session'),btn=document.getElementById('hist-edit-session-btn');
