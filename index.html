@@ -11104,7 +11104,7 @@ function setViewSym(arr){_viewSym=(arr&&arr.length&&arr.every(function(t){return
 // Mixed USD+CAD: two grouped bars per category (one per currency) so nothing is added across currencies.
 function _nOf(arrs){return(arrs||[]).map(function(a){return a&&a.length!=null?a.length:0;});}
 function plDs(label,plData,arrs,c,kind){
-  var d=_plDsBase(label,plData,arrs,c,kind);if(kind==='avg')d[0]._arrs=arrs;d[0]._t=arrs;return d;
+  var d=_plDsBase(label,plData,arrs,c,kind);if(kind==='avg')d[0]._arrs=arrs;if(!d[0]._t)d[0]._t=arrs;return d;
 }
 function _plDsBase(label,plData,arrs,c,kind){
   var all=[].concat.apply([],arrs);
@@ -11113,8 +11113,9 @@ function _plDsBase(label,plData,arrs,c,kind){
     var x=a.filter(function(t){return tradeCcy(t)===cc;});if(!x.length)return 0;
     var sm=x.reduce(function(q,t){return q+(t.plDollar||0);},0);
     return parseFloat((kind==='total'?sm:sm/x.length).toFixed(2));});};
-  return[{label:label+' (USD $)',data:f('USD'),backgroundColor:c.accent,borderRadius:4,_mixed:true,_n:_nOf(arrs)},
-         {label:label+' (CAD $)',data:f('CAD'),backgroundColor:c.amber,borderRadius:4,_mixed:true,_n:_nOf(arrs)}];
+  var g=function(cc){return arrs.map(function(a){return a.filter(function(t){return tradeCcy(t)===cc;});});};
+  return[{_all:arrs,_t:g('USD'),_seg:'USD',label:label+' (USD $)',data:f('USD'),backgroundColor:c.accent,borderRadius:4,_mixed:true,_n:_nOf(arrs)},
+         {_t:g('CAD'),_seg:'CAD',label:label+' (CAD $)',data:f('CAD'),backgroundColor:c.amber,borderRadius:4,_mixed:true,_n:_nOf(arrs)}];
 }
 function avgPLtxt(arr,v){
   if(v==null)return'\u2014';
@@ -16300,10 +16301,11 @@ var _zeroStubs={id:'zeroStubs',afterDatasetsDraw:function(ch){
 function _drillFind(e,els,chart){
   var cv=chart.canvas;if(!_tjDrill)return null;
   // a click anywhere in a bar's row or column counts, so short and empty-looking bars work too
-  if(!els.length)els=chart.getElementsAtEventForMode(e,'index',{intersect:false,axis:chart.options.indexAxis==='y'?'y':'x'},true);
+  var miss=!els.length;
+  if(miss)els=chart.getElementsAtEventForMode(e,'index',{intersect:false,axis:chart.options.indexAxis==='y'?'y':'x'},true);
   if(!els.length)return null;
-  var i=els[0].index,ds=chart.data.datasets,own=(ds[els[0].datasetIndex]||{})._t||(ds[0]||{})._t,d=cv._drill,card=cv.closest('.card'),ct=card&&card.querySelector('.card-title');
-  if(own)d={arrs:own,labels:chart.data.labels,title:ct?_cardName(ct):'Trades'};
+  var i=els[0].index,ds=chart.data.datasets,hit=miss?{}:ds[els[0].datasetIndex]||{},own=hit._t||(ds[0]||{})._all||(ds[0]||{})._t,d=cv._drill,card=cv.closest('.card'),ct=card&&card.querySelector('.card-title');
+  if(own)d={arrs:own,labels:chart.data.labels,title:(ct?_cardName(ct):'Trades')+(hit._seg?' · '+hit._seg:'')};
   if(!d)return null;
   var arr=d.arrs[i];if(!arr||!arr.length)return null;
   return{cv:cv,d:d,i:i,arr:arr};
@@ -18709,7 +18711,7 @@ async function _renderDashboardImpl(){
   var sk=Object.keys(sM);
   if(charts.strat)charts.strat.destroy();
   var _cvStrat=document.getElementById('chart-strategy');
-  if(_cvStrat)charts.strat=safeChart(_cvStrat.getContext('2d'),{type:'bar',data:{labels:sk.map(function(k){return k.length>16?k.slice(0,16)+'…':k}),datasets:[{_t:sk.map(function(k){return trades.filter(function(t){return (tradeStrategyName(t)||'?').split('(')[0].trim()===k;});}),label:'Wins',data:sk.map(function(k){return sM[k].w}),backgroundColor:chartColors(true).green},{label:'Losses',data:sk.map(function(k){return sM[k].l}),backgroundColor:chartColors(true).red},{label:'Breakeven',data:sk.map(function(k){return sM[k].b}),backgroundColor:chartColors(true).amber}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:chartColors().legend,font:{size:10},padding:7,boxWidth:9}}},scales:{x:{stacked:true,ticks:{color:chartColors().tick,font:{size:10}},grid:{display:false}},y:{stacked:true,ticks:{color:chartColors().tick,font:{size:10},stepSize:1},grid:{color:chartColors().grid}}}},plugins:[barValueLabelsPlugin('barVL11234')]});
+  if(_cvStrat)charts.strat=safeChart(_cvStrat.getContext('2d'),{type:'bar',data:{labels:sk.map(function(k){return k.length>16?k.slice(0,16)+'…':k}),datasets:[{_all:sk.map(function(k){return trades.filter(function(t){return (tradeStrategyName(t)||'?').split('(')[0].trim()===k;});}),_t:sk.map(function(k){return trades.filter(function(t){return t.winLoss===1&&(tradeStrategyName(t)||'?').split('(')[0].trim()===k;});}),_seg:'Wins',label:'Wins',data:sk.map(function(k){return sM[k].w}),backgroundColor:chartColors(true).green},{_t:sk.map(function(k){return trades.filter(function(t){return t.winLoss===0&&(tradeStrategyName(t)||'?').split('(')[0].trim()===k;});}),_seg:'Losses',label:'Losses',data:sk.map(function(k){return sM[k].l}),backgroundColor:chartColors(true).red},{_t:sk.map(function(k){return trades.filter(function(t){return t.winLoss===0.5&&(tradeStrategyName(t)||'?').split('(')[0].trim()===k;});}),_seg:'Breakeven',label:'Breakeven',data:sk.map(function(k){return sM[k].b}),backgroundColor:chartColors(true).amber}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:chartColors().legend,font:{size:10},padding:7,boxWidth:9}}},scales:{x:{stacked:true,ticks:{color:chartColors().tick,font:{size:10}},grid:{display:false}},y:{stacked:true,ticks:{color:chartColors().tick,font:{size:10},stepSize:1},grid:{color:chartColors().grid}}}},plugins:[barValueLabelsPlugin('barVL11234')]});
   var pGroupKeyFn=(dashPairChartMode==='assetType')?function(t){return t.assetType||'Uncategorized';}:function(t){return t.pair;};
   var pM={};trades.forEach(function(t){var pk_=pGroupKeyFn(t);pM[pk_]=(pM[pk_]||0)+1});var pG={};trades.forEach(function(t){if(t.assetType)pG[pGroupKeyFn(t)]=t.assetType;});var _grp=function(k){return dashPairChartMode==='assetType'?'':(pG[k]||'Uncategorized');};var pk=Object.keys(pM).sort(function(a,b){var x=_grp(a),y=_grp(b);return((x==='Uncategorized')-(y==='Uncategorized'))||x.localeCompare(y)||a.localeCompare(b);});
   var pairPalette=chartColors(true).palette;
@@ -19215,14 +19217,14 @@ async function drillOpen(row){
     var n=row.closest('#page-review')?null:_trdNetMap[t.id], // Review shows P/L before fees
       pl=n?n.net:parseFloat(t.plDollar)||0;
     var res=t.winLoss===1?'Win':t.winLoss===0?'Loss':t.winLoss===0.5?'BE':'Open';
-    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td>'+res+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td></tr>';
+    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td>'+res+'</td><td class="mono">'+(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—')+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':'')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td></tr>';
   }).join('');
   drillClose();
   var m=document.createElement('div');
   m.id='drill-modal';m.className='modal-overlay open';m.style.zIndex='190'; // below the trade popup, so closing it returns here
   m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:640px;max-height:80vh;display:flex;flex-direction:column">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)"><b style="font-size:13px">'+escHtml(title)+' ('+list.length+')</b><button class="btn btn-ghost btn-sm" onclick="drillClose()">Close</button></div>'
-    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>R</th><th>P/L</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
+    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>Target R</th><th>R</th><th>P/L</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
   m.addEventListener('click',function(e){
     if(e.target===m){drillClose();return;}
     var tr=e.target.closest('tr[data-tid]');if(!tr)return;
@@ -20737,11 +20739,14 @@ function _renderTargetEfficiencyAnalytics(trades){
   trades=trades||[];
   var c=chartColors(true);
   var withTarget=trades.filter(function(t){return t.targetRR!=null&&t.targetRR>0&&t.actualRR!=null;});
-  var wins=withTarget.filter(function(t){return t.winLoss===1;});
-  var losses=withTarget.filter(function(t){return t.winLoss!==1;});
   var _gr=function(t){return t.grossRR!=null?t.grossRR:t.actualRR;};
-  var hitBeat=wins.filter(function(t){return _gr(t)>=t.targetRR;});
-  var cutShort=wins.filter(function(t){return _gr(t)<t.targetRR;});
+  // Price rounding can leave a filled target a few hundredths of R short (e.g. 2.98R on a 3R plan).
+  var _hit=function(t){return _gr(t)>=parseFloat(t.targetRR)-0.05-1e-9;};
+  var wins=withTarget.filter(function(t){return t.winLoss===1||(t.winLoss!=null&&_hit(t));});
+  var losses=withTarget.filter(function(t){return t.winLoss!=null&&wins.indexOf(t)===-1;});
+  
+  var hitBeat=wins.filter(_hit);
+  var cutShort=wins.filter(function(t){return !_hit(t);});
   var captureRatios=wins.map(function(t){return (_gr(t)/t.targetRR)*100;});
   var avgCapture=captureRatios.length?captureRatios.reduce(function(a,v){return a+v;},0)/captureRatios.length:null;
   var hitPct=wins.length?(hitBeat.length/wins.length*100):null;
@@ -20751,11 +20756,11 @@ function _renderTargetEfficiencyAnalytics(trades){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">'+thInfo('Trades with target set','Trades that had a planned target RR, so planned and actual R can be compared.')+'</div><div class="stat-value">'+withTarget.length+'</div><div class="stat-sub">of '+trades.length+' in current filter</div></div>'+
       '<div class="stat-card purple"><div class="stat-label">'+thInfo('Avg target capture','Actual R as a percentage of the planned target R, averaged.')+'</div><div class="stat-value" style="font-size:20px">'+(avgCapture!=null?avgCapture.toFixed(0)+'%':'—')+'</div><div class="stat-sub">'+(wins.length?'avg of actual÷planned R · '+wins.length+' winners':'no winners with a target')+'</div></div>'+
-      '<div class="stat-card '+(hitPct!=null?'green':'')+'"><div class="stat-label">'+thInfo('Hit or beat target','Share of trades with a target that closed at or beyond the planned R.')+'</div><div class="stat-value">'+(hitPct!=null?hitPct.toFixed(0)+'%':'—')+'</div><div class="stat-sub">'+(wins.length?hitBeat.length+' of '+wins.length+' winners':'no winners with a target')+'</div></div>'+
+      '<div class="stat-card '+(hitPct!=null?'green':'')+'"><div class="stat-label">'+thInfo('Hit or beat target','Share of winning trades with a target that closed at or beyond the planned R (within 0.05R, to allow for price rounding).')+'</div><div class="stat-value">'+(hitPct!=null?hitPct.toFixed(0)+'%':'—')+'</div><div class="stat-sub">'+(wins.length?hitBeat.length+' of '+wins.length+' winners':'no winners with a target')+'</div></div>'+
       '<div class="stat-card '+(cutPct!=null?'amber':'')+'"><div class="stat-label">'+thInfo('Cut short of target','Winning trades that closed before reaching the planned target R.')+'</div><div class="stat-value">'+(cutPct!=null?cutPct.toFixed(0)+'%':'—')+'</div><div class="stat-sub">exited before reaching the plan</div></div>';
   }
   // ── Outcome-vs-plan counts ──
-  var catLabels=['Hit/beat target','Cut short','Loss'];
+  var catLabels=['Hit/beat target','Cut short','Loss/BE'];
   var catArrs=[hitBeat,cutShort,losses];
   var catColors=[c.green,c.amber,c.red];
   var countData=catArrs.map(function(a){return a.length;});
