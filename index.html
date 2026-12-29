@@ -3240,17 +3240,17 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
         </div>
         <div class="meth-item">
           <div class="meth-header" onclick="toggleCollapsible('edg-meth-sqn','edg-meth-chev-sqn')">
-            <span class="meth-term">SQN / t-stat</span><span class="meth-teaser">Van Tharp's System Quality Number — a quality score for the edge.</span>
+            <span class="meth-term">SQN</span><span class="meth-teaser">Van Tharp's System Quality Number — a quality score for the edge.</span>
             <svg id="edg-meth-chev-sqn" class="meth-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
           <div class="meth-body" id="edg-meth-sqn" style="display:none">Expectancy ÷ (std. dev ÷ √n) — Van Tharp's System Quality Number; also the test statistic for "is mean R different from zero". Rule of thumb: &lt;1.0 poor, 1.0–1.6 below average, 1.7–2.5 average, 2.6–3.9 good, 4.0–6.9 excellent, 7.0+ exceptional (and worth double-checking for errors).</div>
         </div>
         <div class="meth-item">
           <div class="meth-header" onclick="toggleCollapsible('edg-meth-pval','edg-meth-chev-pval')">
-            <span class="meth-term">p-value</span><span class="meth-teaser">Odds your edge is really zero and you're just seeing noise. Below 0.05 = significant.</span>
+            <span class="meth-term">p-value</span><span class="meth-teaser">Odds your edge is really zero and you're just seeing noise. Below 0.025 = significant.</span>
             <svg id="edg-meth-chev-pval" class="meth-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
-          <div class="meth-body" id="edg-meth-pval" style="display:none">One-tailed probability of seeing an expectancy this far from zero, in the observed direction, if the true long-run edge were exactly zero (exact Student's t-distribution, n−1 degrees of freedom — not a normal approximation, which would understate this at small n). Below 0.05 is the conventional "statistically significant" bar.</div>
+          <div class="meth-body" id="edg-meth-pval" style="display:none">One-tailed probability of seeing an expectancy this far from zero, in the observed direction, if the true long-run edge were exactly zero (exact Student's t-distribution, n−1 degrees of freedom — not a normal approximation, which would understate this at small n). Below 0.025 counts as significant here, which matches the 95% CI clearing zero.</div>
         </div>
         <div class="meth-item">
           <div class="meth-header" onclick="toggleCollapsible('edg-meth-ci','edg-meth-chev-ci')">
@@ -3287,7 +3287,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
             <span class="meth-term">Breakeven win rate</span><span class="meth-teaser">The win rate you'd need just to break even, given your win/loss sizes.</span>
             <svg id="edg-meth-chev-be" class="meth-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
-          <div class="meth-body" id="edg-meth-be" style="display:none">100 ÷ (1 + payoff ratio) — the win rate you'd need just to break even given your current avg win/loss size.</div>
+          <div class="meth-body" id="edg-meth-be" style="display:none">100 ÷ (1 + payoff ratio), compared with a win rate that leaves out breakevens (within ±0.1R) — the win rate you'd need just to break even given your current avg win/loss size.</div>
         </div>
 
         <div class="meth-group-label">Robustness checks</div>
@@ -3313,7 +3313,7 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <div class="meth-body" id="edg-meth-runs" style="display:none">A Wald-Wolfowitz test on the chronological win/loss sequence (breakevens excluded) — counts how many "runs" (streaks of the same outcome) actually occurred vs. how many independent, randomly-ordered trades would be expected to produce, then checks whether that gap is bigger than chance explains. This is different from every other check above: those ask whether the <i>average</i> R is real; this asks whether the trades behind that average were actually independent, which the t-test, CI, and bootstrap all assume. Needs 20+ decisive (non-breakeven) trades with at least 5 wins and 5 losses to compute. Too <i>few</i> runs means wins and losses are clustering — a sign of tilt, revenge trading after a loss, or a market regime that came and went — and will downgrade an otherwise-green verdict, since it means the significance test above is more confident than the data supports. Too <i>many</i> runs (excessive alternating) is flagged too, but doesn't move the verdict — it's unusual rather than a known risk pattern.</div>
         </div>
 
-        <div class="meth-callout rule"><b>"Statistically significant edge" (green) requires all of:</b> 30+ R-tracked trades, at least 30 days between the first and last of them, and the 95% CI staying above zero. A p-value below 0.05 alone is not enough — a handful of trades can pass that test by luck, and trades clustered in a short window only ever test one market regime. Below either floor, the verdict caps at amber even if the math already looks significant.</div>
+        <div class="meth-callout rule"><b>"Statistically significant edge" (green) requires all of:</b> 30+ R-tracked trades, at least 30 days between the first and last of them, and the 95% CI staying above zero. A low p-value alone is not enough — a handful of trades can pass that test by luck, and trades clustered in a short window only ever test one market regime. Below either floor, the verdict caps at amber even if the math already looks significant.</div>
         <div class="meth-callout caveat">This is a statistical estimate from historical data, not a guarantee — it assumes trades are independent and R is roughly stable over time, which is rarely perfectly true in live markets. It also can't correct for filter-shopping: slicing by enough pairs, sessions, or directions will eventually turn up a subset that looks "significant" by chance alone, so treat a good result on a narrow filter with extra skepticism, not less. Use it as one input, not the whole decision.</div>
       </div>
     </div>
@@ -14099,6 +14099,7 @@ var _recBusy=false;
 async function reconcileQuoteRates(){
   if(_recBusy)return 0;_recBusy=true;var n=0,miss=0,sess={};
   try{
+    n+=await restoreNetOutcomes();
     var trades=(await dbGetAll('trades')).filter(function(t){return t.pair&&parseFloat(t.exitPrice)>0&&pairCcys(t.pair).q!==tradeCcy(t);});
     var dayOf=function(t){return String(t.exitTime||t.entryTime||t.savedAt||'').slice(0,10);};
     var need=function(t){return needsQuoteRate(t.pair,tradeCcy(t))&&dayOf(t)&&!(ctxFromTrade(t).q>0&&(t.quoteRateSrc==='manual'||t.quoteRateDate>=dayOf(t)));};
@@ -14121,6 +14122,22 @@ async function reconcileQuoteRates(){
   _recBusy=false;return n;
 }
 // ── Win / Loss / Break-even is decided on NET P/L (after fees) ──
+var BE_R=0.1; // net result within ±0.1R counts as breakeven
+// Imports, restores and syncs rebuild trades from prices alone (no grossRR), so costs must be applied again.
+function _needsNet(t){
+  if(!t||t.skipped||t.winLoss==null||t.winLoss==='')return false;
+  if(!(parseFloat(t.entryPrice)>0&&parseFloat(t.exitPrice)>0&&parseFloat(t.qty)>0))return false;
+  return t.grossRR==null||(Math.abs(t.actualRR)<=BE_R&&t.winLoss!==0.5);
+}
+async function restoreNetOutcomes(){
+  var n=0;
+  for(var t of await dbGetAll('trades')){
+    if(!_needsNet(t))continue;
+    await applyNetOutcome(t);
+    if(t.grossRR!=null){await dbPut('trades',t);n++;}
+  }
+  return n;
+}
 function netOutcome(v){var c=Math.round(v*100);return c>0?1:(c<0?0:0.5);}
 // Gross R comes from prices; net R takes fees off as a share of the money at risk at the stop.
 function applyNetR(t,fee){
@@ -14132,6 +14149,7 @@ function applyNetR(t,fee){
   var risk=(hasSl&&qty>0)?toAccountPL(Math.abs(e-sl)*qty,t.pair,x||e,t):risk$;
   t.grossRR=parseFloat(g.toFixed(3));
   t.actualRR=(fee>0&&risk>0)?parseFloat((g-fee/risk).toFixed(3)):t.grossRR;
+  if(t.winLoss!=null&&t.winLoss!==''&&Math.abs(t.actualRR)<=BE_R)t.winLoss=0.5;
   return t;
 }
 async function applyNetOutcome(t){
@@ -14620,7 +14638,7 @@ function _showNetOutcome(fee){
   var risk=(e&&sl&&e!==sl&&q)?toAccountPL(Math.abs(e-sl)*q,pr,v('f-exit')||e):v('f-acct')*v('f-riskpct')/100;
   var ae=document.getElementById('c-arr');
   if(fee>0&&risk>0&&ae&&ae.textContent!=='—'&&isFinite(window._grossArr)){var nr=window._grossArr-fee/risk;ae.textContent=nr.toFixed(2)+'R';ae.className='ci-val '+(nr>=0?'pos':'neg');var ad=document.getElementById('tp-arr-display');if(ad)ad.value=nr.toFixed(2)+'R';}
-  var o=netOutcome(g-fee),txt=o===1?'Win':(o===0?'Loss':'Break-even');
+  var o=(risk>0&&Math.abs(g-fee)/risk<=BE_R)?0.5:netOutcome(g-fee),txt=o===1?'Win':(o===0?'Loss':'Break-even');
   d.value=txt+(d.value.indexOf('(partial)')>=0?' (partial)':'');d.style.color=o===1?'var(--green)':(o===0?'var(--red)':'var(--amber)');
   if(h)h.value=String(o);var st=document.getElementById('c-status');if(st)st.textContent=txt;
 }
@@ -20020,10 +20038,11 @@ function _edgeBootstrapCI(rs,B){
   var n=rs.length;
   if(n<10)return {low:null,high:null,mean:null};
   B=B||2000;
-  var means=new Array(B);
+  var means=new Array(B),seed=0x9E3779B9; // fixed seed: same trades, same verdict
+  var rand=function(){seed=(seed+0x6D2B79F5)|0;var t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
   for(var b=0;b<B;b++){
     var sum=0;
-    for(var i=0;i<n;i++){ sum+=rs[Math.floor(Math.random()*n)]; }
+    for(var i=0;i<n;i++){ sum+=rs[Math.floor(rand()*n)]; }
     means[b]=sum/n;
   }
   means.sort(function(a,c){return a-c;});
@@ -20090,14 +20109,15 @@ function computeEdgeStats(trades){
   var tWidth=(ciLow!=null&&ciHigh!=null)?(ciHigh-ciLow):null;
   var bootWidthRatio=(bootWidth!=null&&tWidth&&tWidth>0)?(bootWidth/tWidth):null;
   var bootDisagrees=(bootCiLow!=null&&ciLow!=null)&&(((ciLow>0)!==(bootCiLow>0))||(bootWidthRatio!=null&&bootWidthRatio>=1.5));
-  var winRs=rs.filter(function(r){return r>0;});
-  var lossRs=rs.filter(function(r){return r<0;});
-  var winRate=n?winRs.length/n*100:null;
+  var winRs=rs.filter(function(r){return r>BE_R;});
+  var lossRs=rs.filter(function(r){return r<-BE_R;});
+  var beCount=n-winRs.length-lossRs.length,decisive=winRs.length+lossRs.length;
+  var winRate=decisive?winRs.length/decisive*100:null;
   var avgWinR=winRs.length?winRs.reduce(function(a,v){return a+v;},0)/winRs.length:null;
   var avgLossR=lossRs.length?lossRs.reduce(function(a,v){return a+v;},0)/lossRs.length:null;
   var payoff=(avgWinR!=null&&avgLossR)?avgWinR/Math.abs(avgLossR):null;
-  var grossWin=winRs.reduce(function(a,v){return a+v;},0);
-  var grossLoss=Math.abs(lossRs.reduce(function(a,v){return a+v;},0));
+  var grossWin=rs.filter(function(r){return r>0;}).reduce(function(a,v){return a+v;},0);
+  var grossLoss=Math.abs(rs.filter(function(r){return r<0;}).reduce(function(a,v){return a+v;},0));
   var profitFactor=grossLoss>0?grossWin/grossLoss:(grossWin>0?Infinity:null);
   var breakevenWR=(payoff!=null)?100/(1+payoff):null;
   // ── Outlier contribution check — how much of total R comes from the single best
@@ -20144,7 +20164,7 @@ function computeEdgeStats(trades){
   // that's "too few runs" (wins and losses clustering) means trades aren't independent
   // draws, which the t-test and CI both assume — so a clustered sequence can pass the
   // significance bar on paper while actually resting on a run of correlated outcomes.
-  var runsSigns=rs.filter(function(r){return r!==0;}).map(function(r){return r>0?1:-1;});
+  var runsSigns=rs.filter(function(r){return Math.abs(r)>BE_R;}).map(function(r){return r>0?1:-1;});
   var runsTest=_edgeRunsTest(runsSigns);
   var runsClustered=(runsTest.pValue!=null&&runsTest.pValue<0.05&&runsTest.z<0);
   var runsAlternating=(runsTest.pValue!=null&&runsTest.pValue<0.05&&runsTest.z>0);
@@ -20169,16 +20189,19 @@ function computeEdgeStats(trades){
   if(n<10){
     verdict={level:'gray',label:'Not enough data yet',
       desc:'Only <b>'+n+'</b> R-tracked trade'+(n===1?'':'s')+' in this filter. You need a meaningfully larger sample — <b>30+ trades</b> is a reasonable starting bar — before any win-rate or expectancy number here means much.'};
+  } else if(mean<=0&&n<MIN_N_GREEN&&!(ciHigh<0)){
+    verdict={level:'amber',label:'Negative so far — not conclusive',
+      desc:'Average R is <b>'+mean.toFixed(2)+'R</b> over '+n+' trades, but the 95% range ('+(ciLow!=null?ciLow.toFixed(2):'—')+'R to '+(ciHigh!=null?ciHigh.toFixed(2):'—')+'R) still includes positive values. Too few trades to call it a losing system; don\'t size up.'};
   } else if(mean<=0){
-    verdict={level:'red',label:'No edge — losing expectancy',
-      desc:'Average R per trade is <b>'+mean.toFixed(2)+'R</b> across '+n+' trades, with a 95% confidence interval of <b>'+(ciLow!=null?ciLow.toFixed(2):'—')+'R to '+(ciHigh!=null?ciHigh.toFixed(2):'—')+'R</b>'+(ciHigh!=null&&ciHigh>0?' — technically still touching positive territory, but the average itself is already negative':' — which doesn\'t even reach positive territory')+'. On the numbers logged so far, this approach loses money over the long run before you even factor in noise. Look for a filter combination (pair, session, setup) that changes this before sizing up.'};
+    verdict={level:'red',label:ciHigh<0?'No edge — losing expectancy':'No edge shown — expectancy not positive',
+      desc:'Average R per trade is <b>'+mean.toFixed(2)+'R</b> across '+n+' trades, with a 95% confidence interval of <b>'+(ciLow!=null?ciLow.toFixed(2):'—')+'R to '+(ciHigh!=null?ciHigh.toFixed(2):'—')+'R</b>'+(ciHigh!=null&&ciHigh>0?' — technically still touching positive territory, but the average itself is already negative':' — which doesn\'t even reach positive territory')+'. On the numbers logged so far, there is no edge here. Look for a filter combination (pair, session, setup) that changes this before sizing up.'};
   } else if(n<MIN_N_GREEN){
     verdict={level:'amber',label:'Promising, but sample is still too small to trust',
-      desc:'Average R is <b>+'+mean.toFixed(2)+'R</b> per trade, which is a good sign, but with only '+n+' trades'+(pValue!=null&&pValue<0.05&&ciLow!=null&&ciLow>0?' — even though the confidence interval already clears zero — this tool won\'t call it a confirmed edge below <b>'+MIN_N_GREEN+' trades</b>. A handful of consistent trades can pass a significance test by chance; more data is the only way to rule that out.':' the confidence interval ('+ (ciLow!=null?ciLow.toFixed(2):'—')+'R to '+(ciHigh!=null?ciHigh.toFixed(2):'—')+'R) is too wide to call this confirmed.')+(nRequired?' At this rate, roughly <b>'+nRequired+'</b> R-tracked trades total would be needed to reach significance.':'')};
+      desc:'Average R is <b>+'+mean.toFixed(2)+'R</b> per trade, which is a good sign, but with only '+n+' trades'+(pValue!=null&&pValue<0.025&&ciLow!=null&&ciLow>0?' — even though the confidence interval already clears zero — this tool won\'t call it a confirmed edge below <b>'+MIN_N_GREEN+' trades</b>. A handful of consistent trades can pass a significance test by chance; more data is the only way to rule that out.':' the confidence interval ('+ (ciLow!=null?ciLow.toFixed(2):'—')+'R to '+(ciHigh!=null?ciHigh.toFixed(2):'—')+'R) is too wide to call this confirmed.')+(nRequired?' At this rate, roughly <b>'+nRequired+'</b> R-tracked trades total would be needed to reach significance.':'')};
   } else if(spanDays!=null&&spanDays<MIN_SPAN_GREEN){
     verdict={level:'amber',label:'Enough trades, but not enough time covered',
       desc:'You have <b>'+n+'</b> R-tracked trades with a promising average of <b>+'+mean.toFixed(2)+'R</b>, but they all fall within a <b>'+spanDays+'-day</b> window ('+(tradesPerWeek?tradesPerWeek.toFixed(1)+' trades/week':'clustered')+'). That\'s essentially one market regime — this tool wants at least <b>'+MIN_SPAN_GREEN+' days</b> of history before calling an edge confirmed, so the same approach has been tested against more than one set of conditions.'};
-  } else if(pValue!=null&&pValue<0.05&&ciLow!=null&&ciLow>0){
+  } else if(pValue!=null&&pValue<0.025&&ciLow!=null&&ciLow>0){
     verdict={level:'green',label:'Statistically significant edge',
       desc:'Average R is <b>+'+mean.toFixed(2)+'R</b> per trade over '+n+' trades'+(spanDays!=null?' spanning '+spanDays+' days':'')+', and the 95% confidence interval (<b>'+ciLow.toFixed(2)+'R to '+ciHigh.toFixed(2)+'R</b>) stays above zero (p ≈ '+pValue.toFixed(3)+'). This is unlikely to be pure noise — but a real edge can still degrade, so keep tracking it.'};
   } else {
@@ -20235,7 +20258,8 @@ function computeEdgeStats(trades){
       verdict.desc+=' <b>Also worth checking:</b> a runs test on the win/loss sequence found only <b>'+runsTest.runs+'</b> streaks across '+runsTest.N+' decisive trades, vs. <b>'+runsTest.expRuns.toFixed(1)+'</b> expected by chance (p ≈ '+runsTest.pValue.toFixed(3)+') — wins and losses are clustering, which undermines the independence the significance test assumes.';
     }
   }
-  return {n:n,rs:rs,mean:mean,stdDev:stdDev,se:se,tStat:tStat,pValue:pValue,ciLow:ciLow,ciHigh:ciHigh,
+  var sqn=(stdDev>0)?mean/stdDev*Math.sqrt(Math.min(n,100)):null;
+  return {sqn:sqn,beCount:beCount,n:n,rs:rs,mean:mean,stdDev:stdDev,se:se,tStat:tStat,pValue:pValue,ciLow:ciLow,ciHigh:ciHigh,
     spanStart:spanStart,spanEnd:spanEnd,spanDays:spanDays,tradesPerWeek:tradesPerWeek,
     winRate:winRate,avgWinR:avgWinR,avgLossR:avgLossR,payoff:payoff,profitFactor:profitFactor,
     breakevenWR:breakevenWR,nRequired:nRequired,
@@ -20313,8 +20337,8 @@ async function _renderEdgeAnalyzerImpl(){
   trades=trades.slice().sort(tradeCloseSort); // R curve / rolling expectancy in the order trades closed
   var filterSig=[sesF,pairF,dirF,errF,skipF,demoOn?'demo':'live','lr:'+_loggedRange.from+'~'+_loggedRange.to].join('|');
   _renderEdgeFilterViewNote(_edgeTrackFilterView(filterSig));
-  var grossStats=computeEdgeStats(trades.map(function(t){return t.grossRR!=null?Object.assign({},t,{actualRR:t.grossRR}):t;}));
   var feeInfo=await _edgeComputeNetTrades(trades);
+  var grossStats=computeEdgeStats(feeInfo.netTrades.map(function(t){return t.grossRR!=null?Object.assign({},t,{actualRR:t.grossRR}):t;}));
   var netStats=computeEdgeStats(feeInfo.netTrades);
   _renderEdgeVerdict(netStats,trades.length,grossStats,feeInfo);
   _renderEdgeCoreStats(netStats,trades.length,grossStats,feeInfo);
@@ -20346,7 +20370,7 @@ function _renderEdgeCoreStats(stats,totalFiltered,grossStats,feeInfo){
     var hasFees=feeInfo&&feeInfo.adjustedCount>0;
     core.innerHTML=
       '<div class="stat-card"><div class="stat-label">R-tracked trades</div><div class="stat-value">'+stats.n+'</div><div class="stat-sub">of '+totalFiltered+' in current filter</div></div>'+
-      '<div class="stat-card '+(stats.winRate!=null?(stats.winRate>=50?'green':'amber'):'')+'"><div class="stat-label">Win rate</div><div class="stat-value">'+(stats.winRate!=null?stats.winRate.toFixed(1)+'%':'—')+'</div><div class="stat-sub">'+(stats.breakevenWR!=null?'breakeven needs '+stats.breakevenWR.toFixed(1)+'%':'—')+'</div></div>'+
+      '<div class="stat-card '+(stats.winRate!=null?(stats.winRate>=50?'green':'amber'):'')+'"><div class="stat-label">Win rate</div><div class="stat-value">'+(stats.winRate!=null?stats.winRate.toFixed(1)+'%':'—')+'</div><div class="stat-sub">'+(stats.breakevenWR!=null?(stats.beCount?stats.beCount+' BE excluded · ':'')+'breakeven needs '+stats.breakevenWR.toFixed(1)+'%':'—')+'</div></div>'+
       '<div class="stat-card '+(stats.mean!=null?(stats.mean>0?'green':'red'):'')+'"><div class="stat-label">Expectancy (net)</div><div class="stat-value '+(stats.mean!=null?(stats.mean>0?'pos':'neg'):'')+'">'+(stats.mean!=null?(stats.mean>=0?'+':'')+stats.mean.toFixed(2)+'R':'—')+'</div><div class="stat-sub">'+(hasFees&&grossStats&&grossStats.mean!=null?'gross was '+_edgeSigned(grossStats.mean)+'R':'avg R per trade')+'</div></div>'+
       '<div class="stat-card '+(stats.profitFactor!=null?(stats.profitFactor>=1.5?'green':(stats.profitFactor>=1?'amber':'red')):'')+'"><div class="stat-label">Profit factor</div><div class="stat-value">'+(stats.profitFactor!=null?(isFinite(stats.profitFactor)?stats.profitFactor.toFixed(2):'∞'):'—')+'</div><div class="stat-sub">total win R ÷ total loss R'+(hasFees?' (net)':'')+'</div></div>'+
       '<div class="stat-card '+(stats.payoff!=null?(stats.payoff>=1?'green':'amber'):'')+'"><div class="stat-label">Payoff ratio</div><div class="stat-value">'+(stats.payoff!=null?stats.payoff.toFixed(2)+':1':'—')+'</div><div class="stat-sub">avg win R ÷ avg loss R</div></div>'+
@@ -20361,11 +20385,11 @@ function _renderEdgeCoreStats(stats,totalFiltered,grossStats,feeInfo){
   if(stat){
     stat.innerHTML=
       '<div class="stat-card"><div class="stat-label">Std. deviation (R)</div><div class="stat-value" style="font-size:18px">'+(stats.stdDev!=null?stats.stdDev.toFixed(2)+'R':'—')+'</div><div class="stat-sub">spread of outcomes</div></div>'+
-      '<div class="stat-card '+(stats.tStat!=null?(stats.tStat>=2?'green':(stats.tStat>0?'amber':'red')):'')+'"><div class="stat-label">SQN / t-stat</div><div class="stat-value" style="font-size:18px">'+(stats.tStat!=null?stats.tStat.toFixed(2):'—')+'</div><div class="stat-sub">'+_edgeSqnLabel(stats.tStat)+'</div></div>'+
-      '<div class="stat-card '+(stats.pValue!=null?(stats.pValue<0.05?(stats.mean>0?'green':'red'):'amber'):'')+'"><div class="stat-label">p-value (one-tailed)</div><div class="stat-value" style="font-size:18px">'+(stats.pValue!=null?stats.pValue.toFixed(3):'—')+'</div><div class="stat-sub">'+(stats.pValue!=null?(stats.pValue<0.05?(stats.mean>0?'below .05 — significant edge':'below .05 — significantly losing'):'above .05 — not yet significant'):'—')+'</div></div>'+
+      '<div class="stat-card '+(stats.sqn!=null?(stats.sqn>=2?'green':(stats.sqn>0?'amber':'red')):'')+'"><div class="stat-label">SQN</div><div class="stat-value" style="font-size:18px">'+(stats.sqn!=null?stats.sqn.toFixed(2):'—')+'</div><div class="stat-sub">'+_edgeSqnLabel(stats.sqn)+'</div></div>'+
+      '<div class="stat-card '+(stats.pValue!=null?(stats.pValue<0.025?(stats.mean>0?'green':'red'):'amber'):'')+'"><div class="stat-label">p-value (one-tailed)</div><div class="stat-value" style="font-size:18px">'+(stats.pValue!=null?stats.pValue.toFixed(3):'—')+'</div><div class="stat-sub">'+(stats.pValue!=null?(stats.pValue<0.025?(stats.mean>0?'below .025 — significant edge':'below .025 — significantly losing'):'above .025 — not yet significant'):'—')+'</div></div>'+
       '<div class="stat-card"><div class="stat-label">95% confidence interval</div><div class="stat-value" style="font-size:15px">'+(stats.ciLow!=null?stats.ciLow.toFixed(2)+'R to '+stats.ciHigh.toFixed(2)+'R':'—')+'</div><div class="stat-sub">plausible range of true expectancy</div></div>'+
       '<div class="stat-card '+(stats.bootCiLow!=null?(stats.bootDisagrees?'amber':'green'):'')+'"><div class="stat-label">Bootstrap 95% CI</div><div class="stat-value" style="font-size:15px">'+(stats.bootCiLow!=null?stats.bootCiLow.toFixed(2)+'R to '+stats.bootCiHigh.toFixed(2)+'R':'—')+'</div><div class="stat-sub">'+(stats.bootCiLow!=null?(stats.bootDisagrees?'⚠ disagrees with t-based CI':'agrees — no shape assumed'):'needs 10+ trades')+'</div></div>'+
-      '<div class="stat-card"><div class="stat-label">Trades to confirm</div><div class="stat-value" style="font-size:18px">'+(stats.nRequired!=null?'~'+stats.nRequired:(stats.n>=(stats.nRequired||0)&&stats.mean>0?'reached':'—'))+'</div><div class="stat-sub">est. total needed for p&lt;.05</div></div>';
+      '<div class="stat-card"><div class="stat-label">Trades to confirm</div><div class="stat-value" style="font-size:18px">'+(stats.nRequired!=null?'~'+stats.nRequired:(stats.n>=(stats.nRequired||0)&&stats.mean>0?'reached':'—'))+'</div><div class="stat-sub">est. total needed for p&lt;.025</div></div>';
   }
 }
 // ── Net-of-fees adjustment ──────────────────────────────────────────────
@@ -20378,6 +20402,7 @@ function _renderEdgeCoreStats(stats,totalFiltered,grossStats,feeInfo){
 // trades missing qty/entry-price/risk-dollar data fall back to their gross R (treated as
 // zero-fee) since no cost can be estimated for them without that data.
 async function _edgeComputeNetTrades(trades){
+  trades=await Promise.all(trades.map(async function(t){if(!_needsNet(t))return t;var c=Object.assign({},t);await applyNetOutcome(c);return c;}));
   var n=0,tot=0;
   trades.forEach(function(t){if(t.grossRR!=null&&t.actualRR!=null&&t.grossRR!==t.actualRR){n++;tot+=t.grossRR-t.actualRR;}});
   return {netTrades:trades,adjustedCount:n,totalCount:trades.length,avgFeeR:n?tot/n:0};
@@ -26571,6 +26596,7 @@ function ghvAdapters(){
         }
         // Like the original pull, GitHub's session/trade values are taken as they are. The one exception is a session that BOTH
         // devices changed: each device only knew its own trades when it worked out the equity, so that session is recalculated.
+        try{await restoreNetOutcomes();}catch(e){console.warn('Net restore:',e.message);}
         var localSess={};
         (plan.localKeys||[]).forEach(function(k){var r=plan.merged[k];if(!r)return;if(k.charAt(0)==='t'&&r.sessionId)localSess[r.sessionId]=1;else if(k.charAt(0)==='s')localSess[r.id]=1;});
         var sids=Object.keys(sess).filter(function(id){return localSess[id];});
