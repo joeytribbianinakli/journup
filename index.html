@@ -30262,6 +30262,10 @@ function aiAutoModels(provider){
   if(!_aiAutoBusy[provider])_aiAutoBusy[provider]=aiFetchModels(provider).finally(function(){delete _aiAutoBusy[provider];});
   return _aiAutoBusy[provider];
 }
+// NVIDIA refuses calls made straight from a web page, so they go through your price-alerts Worker when one is saved.
+function aiStored(k){try{return(localStorage.getItem(k)||'').trim();}catch(e){return'';}}
+function aiNvidiaUrl(path){var w=aiStored('cm-worker-url').replace(/\/+$/,'');return w?w+'/nvidia'+path:'https://integrate.api.nvidia.com'+path;}
+function aiNvidiaHeaders(h){var s=aiStored('cm-worker-secret');if(s&&aiStored('cm-worker-url'))h['X-Worker-Secret']=s;return h;}
 async function aiFetchModels(provider){
   var keyEl=document.getElementById('ai-'+provider+'-key');
   var sel=document.getElementById('ai-'+provider+'-model');
@@ -30275,7 +30279,7 @@ async function aiFetchModels(provider){
   try{
     var r,d;
     if(provider==='nvidia'){
-      r=await fetch('https://integrate.api.nvidia.com/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
+      r=await fetch(aiNvidiaUrl('/v1/models'),{headers:aiNvidiaHeaders({'Authorization':'Bearer '+key}),signal:AbortSignal.timeout(12000)});
       if(r.ok){d=await r.json();rawList=d.data||[];}
     } else if(provider==='openrouter'){
       r=await fetch('https://openrouter.ai/api/v1/models',{headers:{'Authorization':'Bearer '+key},signal:AbortSignal.timeout(12000)});
@@ -30446,7 +30450,7 @@ async function aiCallLLM(prompt,systemPrompt){
     if(!nvkey)throw new Error('NVIDIA API key not set. Configure it in Settings → AI Provider.');
     var nvmodel=cfg.nvidiaModel;
     if(!nvmodel)throw new Error('No model selected. Click ↺ to load models, then pick one and Save.');
-    var nvresp=await aiPostFit('https://integrate.api.nvidia.com/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+nvkey},[16384,4096],function(n){
+    var nvresp=await aiPostFit(aiNvidiaUrl('/v1/chat/completions'),aiNvidiaHeaders({'Content-Type':'application/json','Authorization':'Bearer '+nvkey}),[16384,4096],function(n){
       return {model:nvmodel,messages:[{role:'system',content:systemPrompt},{role:'user',content:prompt}],max_tokens:n,temperature:0.2,stream:true};
     },abortSig);
     if(!nvresp.ok){var nverr=await nvresp.json().catch(function(){return{};});throw new Error((nverr.error&&nverr.error.message)||'NVIDIA error: HTTP '+nvresp.status);}
@@ -35024,6 +35028,10 @@ function cfDownloadWorker(){
  *   Requires two Worker secrets, set directly in the Cloudflare dashboard —
  *   never sent from the page: CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
  *
+ * NVIDIA relay for the journal's AI analysis (NVIDIA refuses calls from a web page):
+ *   GET /nvidia/v1/models and POST /nvidia/v1/chat/completions
+ *   Your NVIDIA key is passed through and is not stored.
+ *
  * Alert list versioning (stops a stale device overwriting a newer list):
  *   KV 'alerts' stays a plain array (GET /alerts is unchanged). A separate KV
  *   key 'alerts_ver' holds an opaque version token ('0' when never set).
@@ -35056,7 +35064,7 @@ function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Worker-Secret',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Worker-Secret, Authorization',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -35088,6 +35096,18 @@ async function handleRequest(request) {
   var url = new URL(request.url);
   var path = url.pathname.replace(/\\/+$/, '');
   var method = request.method;
+
+  if ((path === '/nvidia/v1/models' && method === 'GET') || (path === '/nvidia/v1/chat/completions' && method === 'POST')) {
+    var nvHead = { 'Authorization': request.headers.get('Authorization') || '', 'Content-Type': 'application/json' };
+    var nvRes = await fetch('https://integrate.api.nvidia.com' + path.slice(7), {
+      method: method, headers: nvHead, body: method === 'POST' ? await request.text() : undefined
+    });
+    // the reply is streamed straight back, with its status
+    return new Response(nvRes.body, {
+      status: nvRes.status,
+      headers: Object.assign({ 'Content-Type': nvRes.headers.get('Content-Type') || 'application/json' }, corsHeaders(origin))
+    });
+  }
 
   if (path === '/config' && method === 'POST') {
     var body = await request.json().catch(function() { return null; });
