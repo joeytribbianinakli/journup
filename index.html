@@ -1549,6 +1549,10 @@ tr[data-drill]{cursor:pointer}tr[data-drill]:hover td{background:var(--bg3)}
 /* ══════════════════════════════════════
    RESPONSIVE — Phone (≤600px / 6.7")
 ══════════════════════════════════════ */
+/* Phones: full screen mode fills the whole screen. Regular mode stays a bottom sheet, so tapping above it closes it. */
+@media(max-width:600px){
+  .detail-overlay.review-mode #detail-modal{height:100vh;height:100dvh;max-height:100vh!important;max-height:100dvh!important;border-radius:0!important;overflow:hidden!important}
+}
 @media(max-width:600px){
   /* Sidebar — slide-in drawer */
   .sidebar{
@@ -18248,15 +18252,8 @@ function _dmReviewDefaultPanelW(){return _dmReviewModeActive?Math.round(Math.min
 // Mirrors the width key/default above, but for the mobile stacked-layout's
 // draggable top-panel height (see _dmIsMobileLayout branch in the resizer).
 function _dmReviewPanelHeightKey(){return _dmReviewModeActive?'tj-review-panel-h':'tj-detail-panel-h';}
-// Toggled by the expand button in the modal header. Purely a layout change on the
-// already-open modal — flips the full-screen CSS class, re-applies that mode's
-// panel width, and (best-effort) asks the browser for true native fullscreen too.
-function toggleReviewMode(){
-  var overlay=document.getElementById('detail-overlay');
-  if(!overlay||!overlay.classList.contains('open'))return;
-  _dmReviewModeActive=!overlay.classList.contains('review-mode');
-  overlay.classList.toggle('review-mode',_dmReviewModeActive);
-  _dmSyncReviewBtn(_dmReviewModeActive);
+// Applies the current mode's saved (or default) panel sizes to the open modal.
+function _dmApplyPanelSizes(){
   var rightPanel=document.getElementById('dm-panel-right');
   if(rightPanel){
     var saved=parseInt(localStorage.getItem(_dmReviewPanelWidthKey()),10);
@@ -18268,6 +18265,17 @@ function toggleReviewMode(){
     if(savedH&&!isNaN(savedH))leftPanel.style.setProperty('--dm-left-h',savedH+'px');
     else leftPanel.style.removeProperty('--dm-left-h');
   }
+}
+// Toggled by the expand button in the modal header. Purely a layout change on the
+// already-open modal — flips the full-screen CSS class, re-applies that mode's
+// panel width, and (best-effort) asks the browser for true native fullscreen too.
+function toggleReviewMode(){
+  var overlay=document.getElementById('detail-overlay');
+  if(!overlay||!overlay.classList.contains('open'))return;
+  _dmReviewModeActive=!overlay.classList.contains('review-mode');
+  overlay.classList.toggle('review-mode',_dmReviewModeActive);
+  _dmSyncReviewBtn(_dmReviewModeActive);
+  _dmApplyPanelSizes();
   if(_dmReviewModeActive){
     if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(function(){});}
   }else if(document.fullscreenElement&&document.exitFullscreen){
@@ -18285,6 +18293,7 @@ if(!window._tjReviewFullscreenListenerRegistered){
       if(overlay)overlay.classList.remove('review-mode');
       _dmReviewModeActive=false;
       _dmSyncReviewBtn(false);
+      _dmApplyPanelSizes();
     }
   });
 }
