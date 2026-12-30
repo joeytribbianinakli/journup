@@ -39221,8 +39221,8 @@ async function aixReviewInParts(head,body,tail,signal){
   while(from<body.length){
     var to=from+9000;
     if(to<body.length){var cut=body.lastIndexOf('\n',to);if(cut>from+4500)to=cut;}
-    var titles=body.slice(0,from).match(/^## .*$/gm); // a part that starts mid-entry keeps its heading
-    parts.push((titles?titles[titles.length-1]+' (continued)\n':'')+body.slice(from,to));from=to;
+    var titles=body.slice(0,from).match(/^(## |SKIPPED SETUPS ).*$/gm),part=body.slice(from,to); // a part that starts mid-entry keeps its heading
+    parts.push((titles&&!/^\s*(## |SKIPPED SETUPS )/.test(part)?titles[titles.length-1]+' (continued)\n':'')+part);from=to;
   }
   var notes=[];
   for(var i=0;i<parts.length;i++)notes.push(await aiCallRetry('This is part '+(i+1)+' of '+parts.length+' of my written entries. Do not write the review yet. List the points on strengths, mistakes, lessons, goals and progress, each with the session or period it came from, keeping my specific reasons. Under 300 words.\n\n'+parts[i],signal,AIX_SYSTEM));
