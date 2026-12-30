@@ -23,6 +23,10 @@
  *   Requires two Worker secrets, set directly in the Cloudflare dashboard —
  *   never sent from the page: CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
  *
+ * NVIDIA relay for the journal's AI analysis (NVIDIA refuses calls from a web page):
+ *   GET /nvidia/v1/models and POST /nvidia/v1/chat/completions
+ *   Your NVIDIA key is passed through and is not stored.
+ *
  * Alert list versioning (stops a stale device overwriting a newer list):
  *   KV 'alerts' stays a plain array (GET /alerts is unchanged). A separate KV
  *   key 'alerts_ver' holds an opaque version token ('0' when never set).
@@ -55,7 +59,7 @@ function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Worker-Secret',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Worker-Secret, Authorization',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -87,6 +91,18 @@ async function handleRequest(request) {
   var url = new URL(request.url);
   var path = url.pathname.replace(/\/+$/, '');
   var method = request.method;
+
+  if ((path === '/nvidia/v1/models' && method === 'GET') || (path === '/nvidia/v1/chat/completions' && method === 'POST')) {
+    var nvHead = { 'Authorization': request.headers.get('Authorization') || '', 'Content-Type': 'application/json' };
+    var nvRes = await fetch('https://integrate.api.nvidia.com' + path.slice(7), {
+      method: method, headers: nvHead, body: method === 'POST' ? await request.text() : undefined
+    });
+    // the reply is streamed straight back, with its status
+    return new Response(nvRes.body, {
+      status: nvRes.status,
+      headers: Object.assign({ 'Content-Type': nvRes.headers.get('Content-Type') || 'application/json' }, corsHeaders(origin))
+    });
+  }
 
   if (path === '/config' && method === 'POST') {
     var body = await request.json().catch(function() { return null; });
