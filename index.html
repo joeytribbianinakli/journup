@@ -19286,20 +19286,28 @@ async function drillOpen(row){
   var all=await dbGetAll('trades');
   var when=function(t){return String(t.entryTime||t.loggedAt||'');};
   var list=all.filter(function(t){return ids.indexOf(String(t.id))!==-1;}).sort(function(a,b){return when(b).localeCompare(when(a));});
+  // Analytics page only: an extra column with each trade's Issues notes
+  var withIssues=!!row.closest('#page-trade-analytics'),numToId={};
+  if(withIssues)all.forEach(function(t){if(t.num)numToId[t.num]=t.id;});
+  function issuesCell(t){
+    var raw=String(t.issuesNotes||''),has=raw.replace(/^\s*\d+\.\s*/gm,'').trim();
+    return'<td style="white-space:normal;min-width:240px;text-align:left">'+(has?_richNoteBlock(raw,numToId):'—')+'</td>';
+  }
   var body=list.map(function(t){
     var n=row.closest('#page-review')?null:_trdNetMap[t.id], // Review shows P/L before fees
       pl=n?n.net:parseFloat(t.plDollar)||0;
     var res=t.winLoss===1?'Win':t.winLoss===0?'Loss':t.winLoss===0.5?'BE':'Open';
-    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td>'+res+'</td><td class="mono">'+(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—')+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':'')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td></tr>';
+    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td'+(withIssues&&res!=='Open'?' style="font-weight:700;color:var('+(res==='Win'?'--green':res==='Loss'?'--red':'--amber,#d99a1e')+')"':'')+'>'+res+'</td><td class="mono">'+(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—')+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':'')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td>'+(withIssues?issuesCell(t):'')+'</tr>';
   }).join('');
   drillClose();
   var m=document.createElement('div');
   m.id='drill-modal';m.className='modal-overlay open';m.style.zIndex='190'; // below the trade popup, so closing it returns here
-  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:640px;max-height:80vh;display:flex;flex-direction:column">'
+  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:'+(withIssues?'980px':'640px')+';max-height:80vh;display:flex;flex-direction:column">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)"><b style="font-size:13px">'+escHtml(title)+' ('+list.length+')</b><button class="btn btn-ghost btn-sm" onclick="drillClose()">Close</button></div>'
-    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>Target R</th><th>R</th><th>P/L</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
+    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>Target R</th><th>R</th><th>P/L</th>'+(withIssues?'<th>Issues</th>':'')+'</tr></thead><tbody>'+body+'</tbody></table></div></div>';
   m.addEventListener('click',function(e){
     if(e.target===m){drillClose();return;}
+    if(e.target.closest('a'))return; // a link inside the notes does its own job
     var tr=e.target.closest('tr[data-tid]');if(!tr)return;
     var order=list.map(function(t){return t.id;});
     _dmNavIds=order;_dmNavIndex=order.map(String).indexOf(tr.getAttribute('data-tid'));
@@ -19982,7 +19990,7 @@ function _cmpBox(title,color,list,sub){
 }
 function _cmpPair(a,b,note,c){return'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px">'+a+b+(c||'')+'</div><div style="font-size:11px;color:var(--text3);margin:6px 0 16px">'+note+'</div>';}
 function _cmpSeg(items,on,fn){return'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">'+items.map(function(x){var a=x[0]===on;return'<button type="button" class="cmp-pill'+(a?' active':'')+'" aria-pressed="'+a+'" data-k="'+escHtml(x[0])+'" onclick="'+fn+'">'+escHtml(x[1])+'</button>';}).join('')+'</div>';}
-function _cmpCell(r,label,color,value){return r?'<div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;align-items:baseline;padding:3px 0;font-size:12px;line-height:1.5"><span><span class="badge badge-'+({accent:'blue',text3:'gray'}[color]||color)+'">'+escHtml(label)+'</span></span><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;min-width:0"><a href="#" class="cmp-l" onclick="_cmpPick('+r.i+');return false">'+escHtml(r.near)+'</a><span style="font-size:11px;color:var(--text3);margin-left:auto">'+value.replace(' average','')+'</span></div></div>':'';}
+function _cmpCell(r,label,color,value){return r?'<div style="display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:8px;align-items:baseline;padding:3px 0;font-size:12px;line-height:1.5"><span><span class="badge badge-'+({accent:'blue',text3:'gray'}[color]||color)+'">'+escHtml(label)+'</span></span><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;min-width:0"><a href="#" class="cmp-l" onclick="_cmpPick('+r.i+');return false">'+escHtml(r.near)+'</a><span style="font-size:11px;color:var(--text3);margin-left:auto">'+value.replace(' average','')+'</span></div></div>':'';}
 function _cmpShareText(r,time){var n=r.on[1];var to=time?' → ':' vs ';return r.on[0]+to+n+(n===1?' trade':' trades')+' · '+Math.round(r.share[0]*100)+'%'+to+Math.round(r.share[1]*100)+'%';}
 function _cmpCatGrid(rows,cells){
   var cats=new Map(),groups=new Map();
@@ -20851,26 +20859,29 @@ function _renderCategoryAnalytics(trades,field,emptyLabel,statsElId,wrChartId,pl
     buckets[k].push(t);
   });
   var keys=Object.keys(buckets).sort(function(a,b){return buckets[b].length-buckets[a].length;});
-  // ── Stat cards: total categories, top by volume, best/worst by P/L (min 3 trades) ──
+  // ── Stat cards: total categories, top by volume, best/worst by P/L (under 3 trades gets a warning) ──
   var byVolume=keys[0]||null;
   var bestKey=null,bestPL=-Infinity,worstKey=null,worstPL=Infinity;
   var bestWRKey=null,bestWR=-1;
   keys.forEach(function(k){
     var arr=buckets[k],pl=avgPLof(arr),wr=winRate(arr);
-    if(arr.length>=3&&pl!=null){
+    if(pl!=null){
       if(pl>bestPL){bestPL=pl;bestKey=k;}
       if(pl<worstPL){worstPL=pl;worstKey=k;}
     }
     if(wr!=null&&wr>bestWR){bestWR=wr;bestWRKey=k;}
   });
+  if(bestPL===worstPL)worstKey=null; // one category, or all equal: nothing is weaker
+  // Yellow warning (tap or hover) on any pick that rests on fewer than 3 trades
+  function few(k){return k&&buckets[k].length<3?'<span class="th-info" tabindex="0" aria-label="Fewer than 3 trades" style="background:none;color:#d99a1e;font-size:13px;font-style:normal;width:16px;height:16px">⚠\uFE0E<span class="th-info-tip">Fewer than 3 trades, so treat this as a hint only.</span></span>':'';}
   var statsEl=document.getElementById(statsElId);
   if(statsEl){
     statsEl.innerHTML=
       '<div class="stat-card"><div class="stat-label">'+label+' categories</div><div class="stat-value">'+keys.length+'</div><div class="stat-sub">'+trades.length+' trades in current filter</div></div>'+
       '<div class="stat-card"><div class="stat-label">Most traded</div><div class="stat-value" style="font-size:15px">'+(byVolume?escHtml(byVolume):'—')+'</div><div class="stat-sub">'+(byVolume?buckets[byVolume].length+' trades':'no trades')+'</div></div>'+
-      '<div class="stat-card '+(bestWRKey?'green':'')+'"><div class="stat-label">Best win rate</div><div class="stat-value" style="font-size:15px">'+(bestWRKey?escHtml(bestWRKey):'—')+'</div><div class="stat-sub">'+(bestWRKey?bestWR.toFixed(0)+'% · '+buckets[bestWRKey].length+' trade'+(buckets[bestWRKey].length===1?'':'s'):'no trades')+'</div></div>'+
-      '<div class="stat-card '+(bestKey?'green':'')+'"><div class="stat-label">Best avg P/L</div><div class="stat-value" style="font-size:15px">'+(bestKey?escHtml(bestKey):'—')+'</div><div class="stat-sub">'+(bestKey?_viewSym+bestPL.toFixed(2)+' avg · '+buckets[bestKey].length+' trades':'need 3+ trades in a category')+'</div></div>'+
-      '<div class="stat-card '+(worstKey?'red':'')+'"><div class="stat-label">Weakest avg P/L</div><div class="stat-value" style="font-size:15px">'+(worstKey?escHtml(worstKey):'—')+'</div><div class="stat-sub">'+(worstKey?_viewSym+worstPL.toFixed(2)+' avg · '+buckets[worstKey].length+' trades':'need 3+ trades in a category')+'</div></div>';
+      '<div class="stat-card '+(bestWRKey?'green':'')+'"><div class="stat-label">Best win rate</div><div class="stat-value" style="font-size:15px">'+(bestWRKey?escHtml(bestWRKey):'—')+'</div><div class="stat-sub">'+(bestWRKey?bestWR.toFixed(0)+'% · '+buckets[bestWRKey].length+' trade'+(buckets[bestWRKey].length===1?'':'s')+few(bestWRKey):'no trades')+'</div></div>'+
+      '<div class="stat-card '+(bestKey?'green':'')+'"><div class="stat-label">Best avg P/L</div><div class="stat-value" style="font-size:15px">'+(bestKey?escHtml(bestKey):'—')+'</div><div class="stat-sub">'+(bestKey?_viewSym+bestPL.toFixed(2)+' avg · '+buckets[bestKey].length+' trades'+few(bestKey):'no P/L yet')+'</div></div>'+
+      '<div class="stat-card '+(worstKey?'red':'')+'"><div class="stat-label">Weakest avg P/L</div><div class="stat-value" style="font-size:15px">'+(worstKey?escHtml(worstKey):'—')+'</div><div class="stat-sub">'+(worstKey?_viewSym+worstPL.toFixed(2)+' avg · '+buckets[worstKey].length+' trades'+few(worstKey):'nothing to compare')+'</div></div>';
   }
   // ── Win rate by category (bar) — horizontal layout (matches Pairs charts) when requested ──
   var wrData=keys.map(function(k){var wr=winRate(buckets[k]);return wr!=null?parseFloat(wr.toFixed(1)):0;});
