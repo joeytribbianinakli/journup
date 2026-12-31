@@ -15605,7 +15605,8 @@ var ALL_HISTORY_COLS=[
   {key:'durationMin',label:'Duration', sortVal:function(t){return t.durationMin||0;},             render:function(t){if(!t.durationMin)return'<td>—</td>';var total=t.durationMin,days=Math.floor(total/1440),h=Math.floor((total%1440)/60),m=total%60;if(days>0){var label=days+'d'+(h>0?' '+h+'h':'');return'<td><span style="display:inline-flex;align-items:center;gap:4px;background:rgba(155,127,240,.12);border:1px solid rgba(155,127,240,.25);color:var(--purple);border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;font-family:DM Mono,monospace;white-space:nowrap">⏱ '+label+'</span></td>';}return'<td style="font-size:12px;color:var(--text2)">'+(h>0?h+'h ':'')+m+'m</td>';}},
   {key:'rating',    label:'User rating',    sortVal:function(t){return(t.rating||'').length;},         render:function(t){return'<td><span class="stars">'+(t.rating||'')+'</span></td>';}},
   {key:'setupRating',label:'Setup rating',sortVal:function(t){var r=computeSetupRating(t.checklist,_clAllItemsCache);if(!r)return-1;var tiers=_setupRatingsCache||DEFAULT_SETUP_RATINGS;var idx=tiers.findIndex(function(x){return x.name===r;});return idx===-1?-1:tiers.length-idx;},render:function(t){var info=computeSetupScoreInfo(t.checklist,_clAllItemsCache);return'<td style="white-space:nowrap">'+(info.name?'<span class="badge" style="'+srBadgeStyle(info.color)+';max-width:110px;overflow:hidden;text-overflow:ellipsis" title="'+escHtml(info.name)+'">'+escHtml(info.name)+'</span>':'<span style="color:var(--text3)">—</span>')+'</td>';}},
-  {key:'error',     label:'Error type',sortVal:function(t){return tradeErrorList(t).join(', ');},                  render:function(t){var el=tradeErrorList(t);return'<td style="font-size:11px;color:var(--text2)">'+(el.length?escHtml(el.join(', ')):'—')+'</td>';}},
+  {key:'error',     label:'Mistakes',sortVal:function(t){return tradeErrorList(t).join(', ');},                  render:function(t){var el=tradeErrorList(t);return'<td style="font-size:11px;color:var(--text2)">'+(el.length?escHtml(el.join(', ')):'—')+'</td>';}},
+  {key:'exitCriteria',label:'Exit criteria',sortVal:function(t){return _exitCritLabel(t.tpExitA)||'';},render:function(t){return'<td style="font-size:11px;color:var(--text2);white-space:nowrap">'+escHtml(_exitCritLabel(t.tpExitA)||'—')+'</td>';}},
   {key:'model',     label:'Model',     sortVal:function(t){return t.model||'';},                  render:function(t){return'<td style="font-size:11px;color:var(--text2)">'+escHtml(t.model||'—')+'</td>';}},
   {key:'method',    label:'Method',    sortVal:function(t){return t.method||'';},                 render:function(t){return'<td style="font-size:11px;color:var(--text2)">'+escHtml(t.method||'—')+'</td>';}},
   {key:'ltf',       label:'LTF',       sortVal:function(t){return t.ltf||'';},                    render:function(t){return'<td style="font-size:11px;color:var(--text2)">'+escHtml(t.ltf||'—')+'</td>';}},
@@ -15679,7 +15680,16 @@ function histSetPageSize(val){
 // Default visible columns for history table (used when no saved config exists)
 var DEFAULT_HIST_COL_KEYS=['num','sessionName','pair','assetType','type','result','plDollar','plPct','actualRR','entryTime','marketSession','entryPrice','exitPrice','stopLoss','qty','riskpct','strategy','durationMin','rating','setupRating','error','loggedAt','fees','netPL'];
 var _histColConfigCache=null;
+// Layouts saved before the Exit criteria column existed get it once, shown after Target RR
 async function getHistColConfig(){
+  var cfg=await _readHistColConfig();
+  if(!cfg.some(function(c){return c.key==='exitCriteria';})){
+    var i=cfg.findIndex(function(c){return c.key==='targetRR';});
+    cfg.splice(i<0?cfg.length:i+1,0,{key:'exitCriteria',visible:true});
+  }
+  return cfg;
+}
+async function _readHistColConfig(){
   if(_histColConfigCache)return _histColConfigCache;
   // Try IndexedDB settings first, fall back to localStorage migration
   try{
@@ -19286,25 +19296,25 @@ async function drillOpen(row){
   var all=await dbGetAll('trades');
   var when=function(t){return String(t.entryTime||t.loggedAt||'');};
   var list=all.filter(function(t){return ids.indexOf(String(t.id))!==-1;}).sort(function(a,b){return when(b).localeCompare(when(a));});
-  // Analytics page only: an extra column with each trade's Issues notes
-  var withIssues=!!row.closest('#page-trade-analytics'),numToId={};
-  if(withIssues)all.forEach(function(t){if(t.num)numToId[t.num]=t.id;});
-  function issuesCell(t){
-    var raw=String(t.issuesNotes||''),has=raw.replace(/^\s*\d+\.\s*/gm,'').trim();
+  // Analytics page only: an extra column with each trade's Mistakes notes
+  var withMistakes=!!row.closest('#page-trade-analytics'),numToId={};
+  if(withMistakes)all.forEach(function(t){if(t.num)numToId[t.num]=t.id;});
+  function mistakesCell(t){
+    var raw=String(t.mistakes||''),has=raw.replace(/^\s*\d+\.\s*/gm,'').trim();
     return'<td style="white-space:normal;min-width:240px;text-align:left">'+(has?_richNoteBlock(raw,numToId):'—')+'</td>';
   }
   var body=list.map(function(t){
     var n=row.closest('#page-review')?null:_trdNetMap[t.id], // Review shows P/L before fees
       pl=n?n.net:parseFloat(t.plDollar)||0;
     var res=t.winLoss===1?'Win':t.winLoss===0?'Loss':t.winLoss===0.5?'BE':'Open';
-    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td'+(withIssues&&res!=='Open'?' style="font-weight:700;color:var('+(res==='Win'?'--green':res==='Loss'?'--red':'--amber,#d99a1e')+')"':'')+'>'+res+'</td><td class="mono">'+(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—')+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':'')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td>'+(withIssues?issuesCell(t):'')+'</tr>';
+    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td'+(withMistakes&&res!=='Open'?' style="font-weight:700;color:var('+(res==='Win'?'--green':res==='Loss'?'--red':'--amber,#d99a1e')+')"':'')+'>'+res+'</td><td class="mono">'+(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—')+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':'')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td>'+(withMistakes?mistakesCell(t):'')+'</tr>';
   }).join('');
   drillClose();
   var m=document.createElement('div');
   m.id='drill-modal';m.className='modal-overlay open';m.style.zIndex='190'; // below the trade popup, so closing it returns here
-  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:'+(withIssues?'980px':'640px')+';max-height:80vh;display:flex;flex-direction:column">'
+  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:'+(withMistakes?'980px':'640px')+';max-height:80vh;display:flex;flex-direction:column">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)"><b style="font-size:13px">'+escHtml(title)+' ('+list.length+')</b><button class="btn btn-ghost btn-sm" onclick="drillClose()">Close</button></div>'
-    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>Target R</th><th>R</th><th>P/L</th>'+(withIssues?'<th>Issues</th>':'')+'</tr></thead><tbody>'+body+'</tbody></table></div></div>';
+    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>Target R</th><th>R</th><th>P/L</th>'+(withMistakes?'<th>Mistakes</th>':'')+'</tr></thead><tbody>'+body+'</tbody></table></div></div>';
   m.addEventListener('click',function(e){
     if(e.target===m){drillClose();return;}
     if(e.target.closest('a'))return; // a link inside the notes does its own job
