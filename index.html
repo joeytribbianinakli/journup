@@ -39854,7 +39854,7 @@ function aixAsk(c){
   var o=aixModal();o.classList.add('open');o.firstChild.classList.add('aix-ask');
   _aix.job={};_aix.choice=c;_aix.label='';_aix.done=false;
   ['aix-copy','aix-again','aix-min'].forEach(function(id){document.getElementById(id).style.display='none';});
-  document.getElementById('aix-model').textContent='';
+  aiPickRefresh();
   document.getElementById('aix-title').textContent='Analysis options';
   document.getElementById('aix-sub').textContent=c.name;
   var opt=function(id,label,on){return'<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:normal;color:inherit;cursor:pointer"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+' style="width:13px;height:13px;margin:0;padding:0;flex:none">'+label+'</label>';};
@@ -39917,11 +39917,11 @@ async function aixOpen(where,sessionId){
       if(_aix.job!==token)return;
     }
     var choice={jobs:jobs,askRetro:askRetro,retroN:base.retroN,skippedN:base.skippedN,name:where==='review'?base.sub.split(' · ')[0]:(base.ses&&base.ses.name)||base.sub.split(' · ')[0]};
-    if(askRetro||askSkip)jobs.forEach(function(j){j.choice=choice;});
+    if(askRetro||askSkip||where==='history')jobs.forEach(function(j){j.choice=choice;});
     // A saved report for any of these choices opens straight away: the one kept last first, then this page load's.
     var hit=jobs.find(function(j){return aixSavedFor(j,true);})||jobs.find(function(j){return aixSavedFor(j);});
     if(hit){aixStart(hit,aixSavedFor(hit));return;}
-    if(askRetro||askSkip){aixAsk(choice);return;}
+    if(askRetro||askSkip||where==='history'){aixAsk(choice);return;}
     aixStart(base);
   }catch(e){if(_aix.job===token)document.getElementById('aix-body').innerHTML='<div class="ai-error-box">'+escHtml(e.message)+'</div>';}
 }
