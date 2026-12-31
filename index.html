@@ -1446,6 +1446,15 @@ tr[data-drill]{cursor:pointer}tr[data-drill]:hover td{background:var(--bg3)}
 .ai-collapse-toolbar{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-bottom:10px}
 .ai-collapse-toolbar-label{font-size:10px;color:var(--text3);margin-right:2px}
 .ai-coach-body{padding:12px;display:flex;flex-direction:column;gap:8px}
+.ai-points ul,.ai-points ol{margin:0 0 6px;padding-left:20px;list-style-position:outside}
+.ai-points ul{list-style-type:disc}
+.ai-points ol{list-style-type:decimal}
+.ai-points li{margin:0 0 6px;padding-left:2px;line-height:1.6;overflow-wrap:anywhere}
+.ai-points li>ul{margin:4px 0 0}
+.ai-points li::marker{color:var(--accent)}
+.ai-points-head{font-weight:700;margin:8px 0 5px}
+.ai-points>:first-child{margin-top:0}
+.ai-points>:last-child,.ai-points li:last-child{margin-bottom:0}
 /* ── Pairs tab bar: instrument tab strip used in Price Alerts / Calculator ── */
 /* ── Pair chips: selectable instrument chips ── */
 .pair-chip-group{margin-bottom:10px}
@@ -31649,27 +31658,27 @@ function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF,opts){
             else{preText=body.slice(0,bIdx).trim();badText=body.slice(bIdx,gIdx).trim();goodText=body.slice(gIdx).trim();}
           } else if(gIdx!==-1){preText=body.slice(0,gIdx).trim();goodText=body.slice(gIdx).trim();}
           else{preText=body.slice(0,bIdx).trim();badText=body.slice(bIdx).trim();}
-          if(preText)html+='<div style="color:var(--text2);font-size:12px;margin-bottom:8px;white-space:pre-wrap">'+escHtml(preText)+'</div>';
+          if(preText)html+='<div style="color:var(--text2);font-size:12px;margin-bottom:8px" class="ai-points">'+aiPoints(preText)+'</div>';
           if(goodText){
             html+='<div style="background:rgba(52,201,122,.07);border-left:3px solid var(--green);border-radius:0 var(--radius) var(--radius) 0;padding:8px 12px;margin-bottom:6px">';
             html+='<div style="font-size:10px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px">✓ What went well</div>';
-            html+='<div style="color:var(--text2);font-size:12px;white-space:pre-wrap">'+escHtml(goodText.replace(goodMarker,'').trim())+'</div>';
+            html+='<div class="ai-points" style="color:var(--text2);font-size:12px">'+aiPoints(goodText.replace(goodMarker,'').trim())+'</div>';
             html+='</div>';
           }
           if(badText){
             html+='<div style="background:rgba(232,85,85,.07);border-left:3px solid var(--red);border-radius:0 var(--radius) var(--radius) 0;padding:8px 12px">';
             html+='<div style="font-size:10px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px">✗ What needs work</div>';
-            html+='<div style="color:var(--text2);font-size:12px;white-space:pre-wrap">'+escHtml(badText.replace(badMarker,'').trim())+'</div>';
+            html+='<div class="ai-points" style="color:var(--text2);font-size:12px">'+aiPoints(badText.replace(badMarker,'').trim())+'</div>';
             html+='</div>';
           }
         } else {
-          html+='<div style="white-space:pre-wrap;color:var(--text2);font-size:12px">'+escHtml(body)+'</div>';
+          html+='<div class="ai-points" style="color:var(--text2);font-size:12px">'+aiPoints(body)+'</div>';
         }
         html+='</div></div>'; // close child card
       });
     } else {
       // Fallback: plain text inside parent body
-      html+='<div style="white-space:pre-wrap;color:var(--text2);font-size:12px">'+escHtml(aiText)+'</div>';
+      html+='<div class="ai-points" style="color:var(--text2);font-size:12px">'+aiPoints(aiText)+'</div>';
     }
     html+='</div></div>'; // close parent card body + card
   }
@@ -31688,6 +31697,30 @@ function aiRenderResults(m,scores,aiText,sessionInfo,totalCount,typeF,opts){
     h.appendChild(chev);
     h.addEventListener('click',function(e){e.stopPropagation();aiToggleCard(h);});
   });
+}
+// Shows report lines as bulleted / numbered lists. Display only: the report text is not changed.
+function aiPoints(text){
+  var html='',open='',inLi=false,sub=false;
+  function endSub(){if(sub){html+='</ul>';sub=false;}}
+  function endLi(){endSub();if(inLi){html+='</li>';inLi=false;}}
+  function endList(){endLi();if(open){html+='</'+open+'>';open='';}}
+  String(text||'').split('\n').forEach(function(line){
+    var t=line.trim();
+    if(!t)return;
+    var num=t.match(/^(\d{1,3})[.)]\s+(.*)$/),mark=t.match(/^[-*•–]\s+(.*)$/);
+    var item=num?num[2]:mark?mark[1]:t;
+    if(!num&&/:\**$/.test(item)){endList();html+='<div class="ai-points-head">'+escHtml(item)+'</div>';return;}
+    if(!num&&inLi&&open==='ol'&&/^\s/.test(line)){
+      if(!sub){html+='<ul>';sub=true;}
+      html+='<li>'+escHtml(item)+'</li>';return;
+    }
+    var tag=num?'ol':'ul';
+    endLi();
+    if(open!==tag){endList();html+='<'+tag+'>';open=tag;}
+    html+=(num?'<li value="'+num[1]+'">':'<li>')+escHtml(item);inLi=true;
+  });
+  endList();
+  return html;
 }
 // Toggle a single AI result card open/collapsed
 function aiToggleCard(header){
