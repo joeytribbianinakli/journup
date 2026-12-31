@@ -17305,7 +17305,13 @@ async function _renderHistoryImpl(){
   // Use a render-generation token so a stale async fill doesn't overwrite a newer render
   if(!window._histRenderGen) window._histRenderGen = 0;
   var myGen = ++window._histRenderGen;
-  (async function(){
+  _fillFeeCells(wrap,function(){return window._histRenderGen !== myGen;},_histCcyBadge).then(function(done){
+    if(done)syncHistTopScrollbar(); // fee/net-P/L text can change column widths — recheck overflow
+  });
+}
+// Fills the .hist-fee-cell / .hist-netpl-cell cells inside `wrap` (History table and trade list popup).
+// Resolves false if isStale() said a newer render took over.
+async function _fillFeeCells(wrap,isStale,badge){
     var feeMap = {}; // assetType -> fees object (promise resolved)
     var feeCells = wrap.querySelectorAll('.hist-fee-cell');
     // Pre-index net-P/L cells by trade id once, instead of re-running querySelectorAll
@@ -17320,7 +17326,7 @@ async function _renderHistoryImpl(){
       netCellsByTradeId[ncTid].push(allNetCells[k]);
     }
     for(var i=0;i<feeCells.length;i++){
-      if(window._histRenderGen !== myGen) return; // abort — a newer render has started
+      if(isStale()) return false; // abort — a newer render has started
       var cell = feeCells[i];
       var asset = cell.dataset.asset;
       var entry = parseFloat(cell.dataset.entry)||0;
@@ -17332,7 +17338,7 @@ async function _renderHistoryImpl(){
       if(!asset||!entry||!qty){cell.innerHTML='<span style="color:var(--text3)">—</span>';continue;}
       if(!feeMap[asset]) feeMap[asset] = _getAssetFeesForType(asset);
       var assetFees = await feeMap[asset];
-      if(window._histRenderGen !== myGen) return; // abort after await
+      if(isStale()) return false; // abort after await
       var _fopts = null;
       if(cell.dataset.fopts){ try{ var _fo = JSON.parse(cell.dataset.fopts); _fopts = { manualFees:_fo.m, marginRate:_fo.r, marginBorrowed:_fo.b }; }catch(e){ _fopts = null; } }
       _fopts = _fopts || {}; var _ht=(await dbGetAllCached('trades')).find(function(x){return x.id===tid;});
@@ -17353,16 +17359,15 @@ async function _renderHistoryImpl(){
           // No fees configured — show gross P/L directly
           if(grossPL === 0){ nc.innerHTML='<span style="color:var(--text3)">—</span>'+ptag; continue; }
           var pctStr0 = acctBal ? '<span style="color:'+(grossPL>=0?'var(--green)':'var(--red)')+';font-size:11px;margin-left:3px">('+(grossPL>=0?'+':'')+((grossPL/acctBal)*100).toFixed(2)+'%)</span>' : '';
-          nc.innerHTML=_histCcyBadge(nc.dataset.ccy==='CAD')+'<span style="color:'+(grossPL>=0?'var(--green)':'var(--red)')+'">'+( grossPL>=0?'+':'-')+Math.abs(grossPL).toFixed(2)+'</span>'+pctStr0+ptag;
+          nc.innerHTML=badge(nc.dataset.ccy==='CAD')+'<span style="color:'+(grossPL>=0?'var(--green)':'var(--red)')+'">'+( grossPL>=0?'+':'-')+Math.abs(grossPL).toFixed(2)+'</span>'+pctStr0+ptag;
           continue;
         }
         var netPL = parseFloat((grossPL - feeTotal).toFixed(2));
         var pctStr = acctBal ? '<span style="color:'+(netPL>=0?'var(--green)':'var(--red)')+';font-size:11px;margin-left:3px">('+(netPL>=0?'+':'')+((netPL/acctBal)*100).toFixed(2)+'%)</span>' : '';
-        nc.innerHTML=_histCcyBadge(nc.dataset.ccy==='CAD')+'<span style="color:'+(netPL>=0?'var(--green)':'var(--red)')+'">'+( netPL>=0?'+':'-')+Math.abs(netPL).toFixed(2)+'</span>'+pctStr+ptag;
+        nc.innerHTML=badge(nc.dataset.ccy==='CAD')+'<span style="color:'+(netPL>=0?'var(--green)':'var(--red)')+'">'+( netPL>=0?'+':'-')+Math.abs(netPL).toFixed(2)+'</span>'+pctStr+ptag;
       }
     }
-    syncHistTopScrollbar(); // fee/net-P/L text can change column widths — recheck overflow
-  })();
+    return true;
 }
 // ── History table: mirrored top scrollbar ───────────────────────────
 // The History table can grow wider than the viewport (many optional columns), and
@@ -19289,6 +19294,37 @@ function drillAttr(arr){
   return ' data-drill="'+escHtml(arr.map(function(t){return t.id;}).join(','))+'" tabindex="0" title="Show these trades"';
 }
 function drillClose(){var m=document.getElementById('drill-modal');if(m)m.remove();}
+// Trade list popup columns. Saved layout = settings key 'drill-cols' (synced in tj_config.json).
+function _drillCols(saved,withMistakes){
+  var mono=function(v){return'<td class="mono">'+v+'</td>';};
+  var all=[
+    {key:'num',label:'Trade',cell:function(t){return mono('#'+escHtml(t.num||''));}},
+    {key:'pair',label:'Pair',cell:function(t){return'<td>'+escHtml(t.pair||'')+'</td>';}},
+    {key:'date',label:'Date',cell:function(t,c){return mono(escHtml(c.when.slice(0,10)));}},
+    {key:'result',label:'Result',cell:function(t,c){return'<td'+(c.colour&&c.res!=='Open'?' style="font-weight:700;color:var('+(c.res==='Win'?'--green':c.res==='Loss'?'--red':'--amber,#d99a1e')+')"':'')+'>'+c.res+'</td>';}},
+    {key:'targetRR',label:'Target R',cell:function(t){return mono(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—');}},
+    {key:'actualRR',label:'R',cell:function(t){return mono((t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':''));}},
+    {key:'pl',label:'P/L',cell:function(t,c){return'<td class="mono" style="color:'+(c.pl<0?'var(--red)':'var(--green)')+'">'+(c.pl<0?'-':'+')+Math.abs(c.pl).toFixed(2)+'</td>';}},
+    {key:'exitCriteria',label:'Exit criteria',cell:function(t){return'<td style="white-space:nowrap">'+escHtml(_exitCritLabel(t.tpExitA)||'—')+'</td>';}},
+    {key:'mistakes',label:'Mistakes',cell:function(t){var tags=tradeErrorList(t);return'<td style="white-space:nowrap;text-align:left">'+(tags.length?tags.map(escHtml).join('<br>'):'—')+'</td>';}}
+  ];
+  all.forEach(function(c){c.visible=c.key!=='mistakes'||withMistakes;});
+  // Optional extras reuse the History table's cells
+  var skip=['num','pair','entryTime','result','targetRR','actualRR','plDollar','exitCriteria','error'];
+  ALL_HISTORY_COLS.forEach(function(h){
+    if(skip.indexOf(h.key)===-1)all.push({key:h.key,label:h.label,visible:false,cell:function(t){return h.render(t);}});
+  });
+  if(!Array.isArray(saved))return all;
+  var out=[];
+  saved.forEach(function(s){
+    var i=all.findIndex(function(c){return c.key===s.key;});
+    if(i<0)return;
+    var c=all.splice(i,1)[0];
+    if(typeof s.visible==='boolean'){c.visible=s.visible;c.explicit=true;}
+    out.push(c);
+  });
+  return out.concat(all);
+}
 async function drillOpen(row){
   var ids=row.getAttribute('data-drill').split(',');
   var card=row.closest('.card,.rv-tables>div'),head=card&&card.querySelector('.card-title,.rv-h');
@@ -19296,26 +19332,84 @@ async function drillOpen(row){
   var all=await dbGetAll('trades');
   var when=function(t){return String(t.entryTime||t.loggedAt||'');};
   var list=all.filter(function(t){return ids.indexOf(String(t.id))!==-1;}).sort(function(a,b){return when(b).localeCompare(when(a));});
-  // Analytics page only: an extra column with each trade's tagged mistakes
+  // Analytics page only: Mistakes is shown by default there, and Result is colour-coded
   var withMistakes=!!row.closest('#page-trade-analytics');
-  function mistakesCell(t){
-    var tags=tradeErrorList(t);
-    return'<td style="white-space:nowrap;text-align:left">'+(tags.length?tags.map(escHtml).join('<br>'):'—')+'</td>';
+  var isReview=!!row.closest('#page-review'); // Review shows P/L before fees
+  var sessNames={};
+  try{(await dbGetAll('sessions')).forEach(function(x){sessNames[x.id]=x.name;});}catch(e){}
+  list.forEach(function(t){t._sessionName=sessNames[t.sessionId]||'';});
+  var saved=null;
+  try{saved=await getSetting('drill-cols',null);}catch(e){}
+  var cols=_drillCols(saved,withMistakes),draft=null; // draft: unsaved edits while the Columns panel is open
+  var feeCol=ALL_HISTORY_COLS.find(function(h){return h.key==='fees';}),fillGen=0;
+  var hasCad=list.some(function(t){return tradeCcy(t)==='CAD';});
+  var badge=function(isCad){return hasCad?'<span style="font-size:9px;font-weight:700;color:var(--text3);background:var(--bg4);border-radius:3px;padding:1px 5px;margin-right:6px;vertical-align:middle">'+(isCad?'CA':'US')+'</span>':'';};
+  function tableHtml(){
+    var vis=cols.filter(function(c){return c.visible;});
+    // Net P/L is calculated from the fee cell, so add a hidden one when Fees isn't shown
+    var needFee=vis.some(function(c){return c.key==='netPL';})&&!vis.some(function(c){return c.key==='fees';});
+    var body=list.map(function(t){
+      var n=isReview?null:_trdNetMap[t.id];
+      var ctx={pl:n?n.net:parseFloat(t.plDollar)||0,res:t.winLoss===1?'Win':t.winLoss===0?'Loss':t.winLoss===0.5?'BE':'Open',when:when(t),colour:withMistakes};
+      return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer">'+vis.map(function(c){return c.cell(t,ctx);}).join('')+(needFee?feeCol.render(t).replace('<td ','<td style="display:none" '):'')+'</tr>';
+    }).join('');
+    return'<table class="data"><thead><tr>'+vis.map(function(c){return'<th>'+escHtml(c.label)+'</th>';}).join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
   }
-  var body=list.map(function(t){
-    var n=row.closest('#page-review')?null:_trdNetMap[t.id], // Review shows P/L before fees
-      pl=n?n.net:parseFloat(t.plDollar)||0;
-    var res=t.winLoss===1?'Win':t.winLoss===0?'Loss':t.winLoss===0.5?'BE':'Open';
-    return'<tr data-tid="'+escHtml(t.id)+'" tabindex="0" style="cursor:pointer"><td class="mono">#'+escHtml(t.num||'')+'</td><td>'+escHtml(t.pair||'')+'</td><td class="mono">'+escHtml(when(t).slice(0,10))+'</td><td'+(withMistakes&&res!=='Open'?' style="font-weight:700;color:var('+(res==='Win'?'--green':res==='Loss'?'--red':'--amber,#d99a1e')+')"':'')+'>'+res+'</td><td class="mono">'+(parseFloat(t.targetRR)>0?parseFloat(t.targetRR).toFixed(2)+'R':'—')+'</td><td class="mono">'+(t.actualRR!=null?(+t.actualRR).toFixed(2)+'R':'—')+(t.grossRR!=null&&t.actualRR!=null&&(+t.grossRR).toFixed(2)!==(+t.actualRR).toFixed(2)?' <span style="color:var(--text3);font-size:10px">('+(+t.grossRR).toFixed(2)+'R gross)</span>':'')+'</td><td class="mono" style="color:'+(pl<0?'var(--red)':'var(--green)')+'">'+(pl<0?'-':'+')+Math.abs(pl).toFixed(2)+'</td>'+(withMistakes?mistakesCell(t):'')+'</tr>';
-  }).join('');
+  function panelHtml(){
+    return'<div style="padding:12px 16px;display:flex;flex-direction:column;gap:6px">'
+      +draft.map(function(c,i){
+        return'<div class="col-mgr-row" style="gap:10px">'
+          +'<label style="flex:1;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text)"><input type="checkbox" data-dc-check="'+i+'"'+(c.visible?' checked':'')+' style="accent-color:var(--accent);width:14px;height:14px">'+escHtml(c.label)+'</label>'
+          +'<button class="btn btn-ghost btn-sm" data-dc="up" data-i="'+i+'" aria-label="Move up"'+(i?'':' disabled')+'>↑</button>'
+          +'<button class="btn btn-ghost btn-sm" data-dc="down" data-i="'+i+'" aria-label="Move down"'+(i<draft.length-1?'':' disabled')+'>↓</button></div>';
+      }).join('')+'</div>';
+  }
   drillClose();
   var m=document.createElement('div');
   m.id='drill-modal';m.className='modal-overlay open';m.style.zIndex='190'; // below the trade popup, so closing it returns here
-  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:'+(withMistakes?'760px':'640px')+';max-height:80vh;display:flex;flex-direction:column">'
-    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)"><b style="font-size:13px">'+escHtml(title)+' ('+list.length+')</b><button class="btn btn-ghost btn-sm" onclick="drillClose()">Close</button></div>'
-    +'<div style="overflow:auto"><table class="data"><thead><tr><th>Trade</th><th>Pair</th><th>Date</th><th>Result</th><th>Target R</th><th>R</th><th>P/L</th>'+(withMistakes?'<th>Mistakes</th>':'')+'</tr></thead><tbody>'+body+'</tbody></table></div></div>';
+  m.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-height:80vh;display:flex;flex-direction:column">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)"><b style="font-size:13px">'+escHtml(title)+' ('+list.length+')</b><div class="drill-actions" style="display:flex;gap:6px;flex-shrink:0"></div></div>'
+    +'<div class="drill-body" style="overflow:auto"></div></div>';
+  function paint(){
+    var n=cols.filter(function(c){return c.visible;}).length;
+    m.firstChild.style.maxWidth=n<=7?'640px':n===8?'760px':'920px';
+    var btn=function(act,label,cls){return'<button class="btn '+(cls||'btn-ghost')+' btn-sm" data-dc="'+act+'">'+label+'</button>';};
+    m.querySelector('.drill-actions').innerHTML=draft
+      ?btn('reset','Reset')+btn('cancel','Cancel')+btn('save','Save','btn-primary')
+      :btn('cols','Columns')+'<button class="btn btn-ghost btn-sm" onclick="drillClose()">Close</button>';
+    var box=m.querySelector('.drill-body'),top=box.scrollTop;
+    box.innerHTML=draft?panelHtml():tableHtml();
+    box.scrollTop=draft?top:0;
+    var gen=++fillGen;
+    if(!draft)_fillFeeCells(box,function(){return gen!==fillGen;},badge).then(function(done){
+      // trades missing entry/qty have nothing to calculate
+      if(done)box.querySelectorAll('.hist-netpl-cell').forEach(function(c){if(c.textContent==='…')c.textContent='—';});
+    });
+  }
+  paint();
+  m.addEventListener('change',function(e){
+    var i=e.target.getAttribute('data-dc-check');
+    if(i!=null&&draft){draft[i].visible=e.target.checked;draft[i].explicit=true;}
+  });
+  async function colAction(act,i){
+    if(act==='cols')draft=cols.map(function(c){return Object.assign({},c);});
+    else if(act==='cancel')draft=null;
+    else if(act==='reset')draft=_drillCols(null,withMistakes).map(function(c){return Object.assign(c,{explicit:false});});
+    else if(act==='up'||act==='down'){var j=act==='up'?i-1:i+1;if(j<0||j>=draft.length)return;var x=draft[i];draft[i]=draft[j];draft[j]=x;}
+    else if(act==='save'){
+      if(!draft.some(function(c){return c.visible;})){toast('Show at least one column','err');return;}
+      // Mistakes visibility is stored only once chosen, so its page-based default survives a plain reorder
+      var cfg=draft.map(function(c){return c.key==='mistakes'&&!c.explicit?{key:c.key}:{key:c.key,visible:c.visible};});
+      try{await setSetting('drill-cols',cfg);}catch(e){toast('Could not save columns','err');return;}
+      ghAutoSyncConfig(); // settings key → tj_config.json
+      cols=draft;draft=null;toast('Columns saved','ok');
+    }
+    paint();
+  }
   m.addEventListener('click',function(e){
     if(e.target===m){drillClose();return;}
+    var dc=e.target.closest('[data-dc]');
+    if(dc){colAction(dc.getAttribute('data-dc'),parseInt(dc.getAttribute('data-i'),10));return;}
     if(e.target.closest('a'))return; // a link inside the notes does its own job
     var tr=e.target.closest('tr[data-tid]');if(!tr)return;
     var order=list.map(function(t){return t.id;});
