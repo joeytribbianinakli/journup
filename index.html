@@ -19296,12 +19296,11 @@ async function drillOpen(row){
   var all=await dbGetAll('trades');
   var when=function(t){return String(t.entryTime||t.loggedAt||'');};
   var list=all.filter(function(t){return ids.indexOf(String(t.id))!==-1;}).sort(function(a,b){return when(b).localeCompare(when(a));});
-  // Analytics page only: an extra column with each trade's Mistakes notes
-  var withMistakes=!!row.closest('#page-trade-analytics'),numToId={};
-  if(withMistakes)all.forEach(function(t){if(t.num)numToId[t.num]=t.id;});
+  // Analytics page only: an extra column with each trade's tagged mistakes
+  var withMistakes=!!row.closest('#page-trade-analytics');
   function mistakesCell(t){
-    var raw=String(t.mistakes||''),has=raw.replace(/^\s*\d+\.\s*/gm,'').trim();
-    return'<td style="white-space:normal;min-width:240px;text-align:left">'+(has?_richNoteBlock(raw,numToId):'—')+'</td>';
+    var tags=tradeErrorList(t);
+    return'<td style="white-space:normal;min-width:160px;text-align:left">'+(tags.length?tags.map(escHtml).join('<br>'):'—')+'</td>';
   }
   var body=list.map(function(t){
     var n=row.closest('#page-review')?null:_trdNetMap[t.id], // Review shows P/L before fees
