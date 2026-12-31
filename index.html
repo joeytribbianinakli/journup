@@ -1213,6 +1213,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
 .trd-tab-panel>.trd-tab-toolbar{position:absolute;top:2px;right:2px;margin:0}
 .trd-tab-head+.trd-sec-head{margin-top:0}
 .trd-tab-head{margin:0 2px 16px;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.trd-tab-head:has(>.trd-tab-summary:empty:only-child){display:none}
 .trd-tab-summary{margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
 .trd-tab-summary:empty{display:none}
 .trd-sum-row{display:grid;grid-template-columns:140px minmax(0,1fr) minmax(0,1fr);gap:6px 18px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
@@ -19974,8 +19975,10 @@ function _cmpUnique(list){var m=new Map();list.forEach(function(r){var x=m.get(r
 function _cmpR2Html(v){return'<b style="color:var(--'+(v>0?'green':v<0?'red':'text2')+')">'+_cmpR2(v)+'</b>';}
 function _cmpLink(r){return'<a href="#" class="cmp-l" onclick="_cmpPick('+r.i+');return false">'+escHtml(r.full)+'</a>'+_cmpSame(r.names);}
 function _cmpBox(title,color,list,sub){
+  function row(r,i){return'<div style="padding:8px 0'+(i?';border-top:1px solid var(--border)':'')+'">'+_cmpLink(r)+'<div style="font-size:11px;color:var(--text2)">'+sub(r)+'</div></div>';}
   return'<div class="card" style="margin:0"><div class="card-header"><span class="card-title" style="color:var(--'+color+')">'+escHtml(title)+'</span></div><div class="card-body" style="padding-top:2px;padding-bottom:4px;font-size:12px;line-height:1.5">'+
-    (list.length?list.map(function(r,i){return'<div style="padding:8px 0'+(i?';border-top:1px solid var(--border)':'')+'">'+_cmpLink(r)+'<div style="font-size:11px;color:var(--text2)">'+sub(r)+'</div></div>';}).join(''):'<div style="padding:8px 0;color:var(--text3)">Nothing stands out yet.</div>')+'</div></div>';
+    (list.length?list.slice(0,3).map(row).join(''):'<div style="padding:8px 0;color:var(--text3)">Nothing stands out yet.</div>')+
+    '</div></div>';
 }
 function _cmpPair(a,b,note,c){return'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px">'+a+b+(c||'')+'</div><div style="font-size:11px;color:var(--text3);margin:6px 0 16px">'+note+'</div>';}
 function _cmpSeg(items,on,fn){return'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">'+items.map(function(x){var a=x[0]===on;return'<button type="button" class="cmp-pill'+(a?' active':'')+'" aria-pressed="'+a+'" data-k="'+escHtml(x[0])+'" onclick="'+fn+'">'+escHtml(x[1])+'</button>';}).join('')+'</div>';}
@@ -20009,16 +20012,27 @@ function _cmpRec(r){return r.won+' won, '+r.lost+' lost'+(r.n-r.won-r.lost?', '+
 function _cmpStat(r,slip){return r.n+' trades · '+_cmpRec(r)+' · '+(slip?'<b style="color:var(--amber)">'+_cmpR2(r.avg)+'</b>':_cmpR2Html(r.avg))+' average';}
 function _cmpTakeaways(stats){
   var pool=stats.filter(function(r){return !/^Emotion (during|on)/.test(r.dim);});
-  function top(l,sort){return _cmpUnique(l.sort(sort)).slice(0,3);}
-  var good=top(pool.filter(function(r){return !_cmpSlip(r)&&r.near!=='Any mistake'&&r.n>=3&&r.restN>=3&&r.rest!=null&&r.avg>0&&r.avg>r.rest&&r.won>r.lost;}),function(a,z){return(z.avg-z.rest)*z.n-(a.avg-a.rest)*a.n;});
-  // A mistake is a mistake even when the trade won.
-  var slips=top(pool.filter(_cmpSlip),function(a,z){return z.n-a.n||z.lost-a.lost||a.avg-z.avg;});
-  var losing=top(pool.filter(function(r){return !_cmpSlip(r)&&r.near!=='Any mistake'&&r.lost>0&&(r.avg<0||r.lost>r.won);}),function(a,z){return a.avg-z.avg||z.lost-a.lost;});
+  function top(l,sort){return _cmpUnique(l.sort(sort));}
+  function trait(r){return !_cmpSlip(r)&&r.near!=='Any mistake'&&r.n>=3&&r.restN>=3&&r.rest!=null;}
+  // Impact: gap in average R against all other trades, times the number of trades.
+  function gap(r){return r.rest==null?0:(r.avg-r.rest)*r.n;}
+  var good=top(pool.filter(function(r){return trait(r)&&r.avg>0&&r.avg>r.rest&&r.won>r.lost;}),function(a,z){return gap(z)-gap(a);});
+  // A mistake is a mistake even when the trade won. Those that trail the other trades most come first, then the most frequent.
+  var slips=top(pool.filter(_cmpSlip),function(a,z){return Math.max(0,-gap(z))-Math.max(0,-gap(a))||z.n-a.n||z.lost-a.lost;});
+  var losing=top(pool.filter(function(r){return trait(r)&&r.avg<r.rest&&r.lost>0&&(r.avg<0||r.lost>r.won);}),function(a,z){return gap(a)-gap(z);});
+  function stat(r,slip){return _cmpStat(r,slip)+(r.rest==null?'':' (other trades '+_cmpR2(r.rest)+')')+(r.n<5?' · <i>few trades</i>':'');}
+  function ul(items){return'<ul style="margin:2px 0 6px;padding-left:18px;list-style:disc;line-height:1.7"><li>'+items.join('</li><li>')+'</li></ul>';}
+  var how='<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--accent);font-weight:600">How are these worked out?</summary><div style="padding-top:4px"><b>Data used</b>'+
+    ul(['Your saved closed trades (won, lost, BE)','Page filters and “Only include” apply','Skipped trades: only if the filter includes them','Result per trade: its actual R'])+
+    '<b>Grouped by</b>'+
+    ul(['<b>Setup:</b> strategy, model, entry method, LTF, led-to-trade','<b>Market:</b> asset type, pair, direction','<b>Risk:</b> risk size, SL, TP','<b>Discipline:</b> checklist, mistakes, previous result, trade of the day','<b>You:</b> setup rating, emotion before','<b>Timing:</b> entry time, weekday, session','<b>Left out:</b> hold time, exit type, trailed SL, changed TP, month (mostly follow the result or are just dates)'])+
+    '<b>Ranking</b>'+
+    ul(['<b>Impact</b> = average R gap vs other trades × number of trades','<b>Working well:</b> 3+ trades, winning, beats the rest','<b>Mistakes:</b> 2+ trades, worst impact, then most frequent','<b>Not working:</b> 3+ trades, losing, trails the rest','<b>Few trades</b> (under 5) = only a hint'])+'</div></details>';
   return _cmpPair(
-    _cmpBox('Working well','green',good,function(r){return _cmpStat(r);}),
-    _cmpBox('Mistakes to fix','amber,#d99a1e',slips,function(r){return _cmpStat(r,true);}),
-    'Mistakes and skipped checklist items count even when the trade won. Small groups are only a hint.',
-    _cmpBox('Not working','red',losing,function(r){return _cmpStat(r);}));
+    _cmpBox('Working well','green',good,function(r){return stat(r);}),
+    _cmpBox('Mistakes to fix','amber,#d99a1e',slips,function(r){return stat(r,true);}),
+    'Mistakes and skipped checklist items count even when the trade won.'+how,
+    _cmpBox('Not working','red',losing,function(r){return stat(r);}));
 }
 // Best and worst of each category, in the same style as the takeaways.
 function _cmpByCategory(stats){
