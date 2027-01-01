@@ -1193,6 +1193,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.55}
    below) since the tab itself is already the decluttering step. trdSwitchTab() in JS
    toggles panels+buttons and re-sizes any Chart.js instances that were drawn while
    hidden (they size to 0×0 until resized). ── */
+.trd-tabsep{align-self:center;width:1px;height:20px;background:var(--border2);margin:0 8px}.trd-tablabel{align-self:center;font-size:12px;color:var(--text3);margin-right:4px}
 .trd-tabnav{display:flex;flex-wrap:wrap;gap:6px;margin:2px 2px 22px}
 .trd-tabnav-btn,.cmp-pill{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap}
 .trd-tabnav-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.65;flex-shrink:0}
@@ -2544,6 +2545,11 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
           Trade Info
         </button>
+        <button class="trd-tabnav-btn" data-tab="compare" onclick="trdSwitchTab('compare',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>
+          Edge &amp; Leaks
+        </button>
+        <span class="trd-tabsep" aria-hidden="true"></span><span class="trd-tablabel">Trends</span>
         <button class="trd-tabnav-btn" data-tab="composition" onclick="trdSwitchTab('composition',this)">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           Markets, Pairs &amp; Direction
@@ -2564,11 +2570,10 @@ html.sb-anim .trade-tracker:not([style*="left"]){transition:left .24s var(--sb-e
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           Timing &amp; Session Patterns
         </button>
-        <button class="trd-tabnav-btn" data-tab="compare" onclick="trdSwitchTab('compare',this)">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>
-          Edge &amp; Leaks
-        </button>
+        <span class="trd-tabend"><span class="trd-tabsep" aria-hidden="true"></span>
+        <button class="trd-tabnav-btn" data-tab="lab" onclick="trdSwitchTab('lab',this)">Scenario Lab</button></span>
       </div>
+      <div class="trd-tab-panel" data-tab="lab"><div id="slab"></div></div>
       <div class="trd-tab-panel active" data-tab="overview">
       <div class="analytics-group-label first">Overview</div>
       <div class="trd-tab-head" style="display:none"><div class="trd-tab-summary" id="trd-sum-overview" style="margin:0;padding:0;border:0"></div></div>
@@ -20379,6 +20384,7 @@ async function _renderTradeAnalyticsImpl(){
   setViewSym(trades);
   var tradesNet=await _trdNetCopies(trades); // P/L charts & tables below are net of fees (same as Overview)
   _renderQualityAnalytics(tradesNet);
+  try{slabFeed(tradesNet,allSess);}catch(e){console.error('Scenario Lab failed',e);}
   _renderVolumeAnalytics(trades);
   _renderOutcomeAnalytics(tradesNet);
   _renderRMultipleAnalytics(tradesNet);
@@ -40214,6 +40220,203 @@ function aixShow(job,text,cut,page){
   new MutationObserver(later).observe(box,{attributes:true,attributeFilter:['style','class']});
   window.addEventListener('resize',later);
   later();
+})();
+</script>
+<style>
+#slab{display:flex;flex-direction:column;gap:14px}
+.sl-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px}
+.sl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sl-b{font:inherit;font-size:12px;width:auto;padding:6px 12px;border-radius:999px;border:1px solid var(--border2);background:transparent;color:var(--text);cursor:pointer}
+.sl-b.on{background:rgba(77,127,255,.14);border-color:var(--accent);color:var(--accent)}
+.sl-b.q{border-color:transparent;color:var(--text3)}
+.sl-pop{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+.sl-m{color:var(--text3);font-size:12px}.sl-g{width:80px}
+#slab input{width:110px;font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text)}
+.sl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sl-val{font-size:24px;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums}
+.sl-up{color:var(--green,#22c55e)}.sl-dn{color:var(--red,#ef4444)}
+#slab summary{cursor:pointer;font-size:13px}
+#slab table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+#slab td,#slab th{padding:5px 8px;text-align:left;border-bottom:1px solid var(--border)}
+.sl-anchor{position:relative;display:inline-block}
+.sl-chip{display:inline-flex;align-items:stretch;border:1px solid var(--border2);border-radius:9px;background:var(--bg3);overflow:hidden}
+.sl-chip button,.sl-opt{font:inherit;font-size:12px;width:auto;border:0;background:transparent;color:var(--text);padding:7px 9px;cursor:pointer}
+.sl-chip button+button{border-left:1px solid var(--border)}
+.sl-chip button:hover,.sl-opt:hover{background:rgba(77,127,255,.14)}
+.sl-chip .k,.sl-chip .o,.sl-chip .x{color:var(--text3)}.sl-chip .v{color:var(--accent);font-weight:600}
+#slab .sl-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:60;margin:0;padding:8px;gap:2px;width:250px;max-width:86vw;max-height:330px;overflow:auto;background:var(--bg2);border:1px solid var(--border2);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+#slab .sl-menu{width:360px}.sl-cols{columns:2;column-gap:8px}.sl-cols>div{break-inside:avoid;margin-bottom:8px}.sl-cols .sl-m{display:block;padding:2px 8px}
+.sl-opt{display:flex;gap:8px;width:100%;text-align:left;border-radius:7px;flex-shrink:0}
+.sl-opt i{font-style:normal;width:12px;color:var(--accent)}.sl-opt span{flex:1}
+#slab tr[onclick]{cursor:pointer}#slab tr[onclick]:hover{background:rgba(77,127,255,.1)}
+.sl-grp{padding:8px 0;border-bottom:1px solid var(--border)}
+#slab .sl-grp{border:0;padding:3px 0;gap:6px}
+#slab .sl-chip{border-radius:999px;background:var(--bg2)}
+#slab .sl-chip button{border:0;padding:6px 4px 6px 12px}#slab .sl-chip button.x{padding:6px 10px 6px 6px}
+#slab .sl-chip button .v{margin-left:4px}
+#slab .sl-plus{width:28px;height:28px;padding:0;font-size:16px;color:var(--text3)}
+#slab input.sl-find{width:100%;box-sizing:border-box;margin-bottom:8px;flex-shrink:0}
+#slab .sl-b{font-size:12px}
+#slab .sl-chip button{font-size:12px}
+#slab .sl-chip button.x{font-size:15px;line-height:1;padding:4px 10px 4px 6px;color:var(--text2,var(--text))}
+.sl-del{width:22px;height:22px;padding:0;margin-left:4px;border-radius:50%;border:1px solid var(--border2);background:transparent;color:var(--text3);font-size:14px;line-height:1;cursor:pointer}
+#slab .sl-chip button.x:hover,.sl-del:hover{color:var(--red,#ef4444);background:rgba(239,68,68,.12);border-color:var(--red,#ef4444)}
+.sl-switch{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;color:var(--text3);background:transparent;border:0;padding:4px 8px;cursor:pointer}
+.sl-switch i{position:relative;width:24px;height:14px;border-radius:999px;background:var(--border2)}
+.sl-switch i:after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
+.sl-switch[aria-checked="true"] i{background:var(--accent)}.sl-switch[aria-checked="true"] i:after{left:12px}
+.sl-tabs{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border);border-radius:8px;overflow:hidden}.sl-tabs button{font:inherit;font-size:11px;width:auto;border:0;background:transparent;color:var(--text3);padding:5px 10px;cursor:pointer}.sl-tabs button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.trd-tabend{display:inline-flex;gap:6px}
+</style>
+<script>
+(function(){
+var KEY='tj_scenarios',T=[],F={},SV={},CL=[],S={c:[],open:null,tips:[],g:[],cur:0,rest:true,m:'r',sets:[],ch:null},sess={};
+/* Only what is on the log form, named as it is there. Values always come from the trades. */
+var DEF={Setup:[['Pair','pair'],['Type','type'],['Asset type','assetType'],['Strategy',function(t){return tradeStrategyName(t);}],['Entry model','model'],['Entry method','method'],['LTF entry','ltf']],
+Plan:[['TP placement','tpTpPlace'],['SL placement','tpSlPlace'],['Partials','tpCriteria'],['Exit criteria','tpExitA'],['SL trailing','tpTrail'],['TP changed','tpTpChg'],['Risk %','riskpct',1],['Target R','targetRR',1]],
+Review:[['Result',function(t){return{1:'Win',0:'Loss',0.5:'Breakeven'}[t.winLoss];}],['Actual R','actualRR',1],['Rating','rating'],['Mistakes',function(t){return tradeActiveErrors(t);}],['Emotion before','emoBefore'],['Emotion after placing','emoAfter'],['Emotion after close','emoComplete']],
+Checklist:[],Timing:[['Trading session',function(t){var m=analyticsSession(t.entryTime,t.assetType);return m&&m.label;}],['Month',function(t){var d=new Date(t.entryTime);return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'long'});}],['Journal session',function(t){return sess[t.sessionId];}],['Weekday',function(t){var d=new Date(t.entryTime);return isNaN(d)?'':d.toLocaleDateString('en-US',{weekday:'long'});}],['Entry hour',function(t){var d=new Date(t.entryTime);return isNaN(d)?'':('0'+d.getHours()).slice(-2)+':00';}],['Hold (minutes)','durationMin',1]]};
+function esc(v){return String(v).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
+function build(){F={};Object.keys(DEF).forEach(function(g){DEF[g].forEach(function(d){
+  var get=function(t){var v=typeof d[1]==='function'?d[1](t):t[d[1]];if(v==null||v==='')return[];if(d[2])return isNaN(+v)?[]:[+v];
+    return Array.isArray(v)?v:String(v).split(',').map(function(x){return x.trim();}).filter(Boolean);};
+  if(T.some(function(t){return get(t).length;}))F[d[0]]={g:g,get:get,num:!!d[2]};});});
+  CL.forEach(function(it){var n=clItemText(it);if(!n)return;while(F[n])n+=' (checklist)';
+    var get=function(t){return t.checklist&&Object.keys(t.checklist).length?[clIsYes(clGetVal(t.checklist,it))?'Met':'Not met']:[];};
+    if(T.some(function(t){return get(t).length;}))F[n]={g:'Checklist',get:get,num:false};});}
+function set(v){return v!=null&&v!=='';}
+function ready(c){var f=F[c.f];return!!f&&(f.num?set(c.min)||set(c.max):c.v.length>0);}
+function hit(t,c){var f=F[c.f],a=f.get(t);
+  if(f.num)return a.length>0&&(!set(c.min)||a[0]>=+c.min)&&(!set(c.max)||a[0]<=+c.max);
+  var y=c.v.some(function(v){return a.indexOf(v)>-1;});return c.not?!y:y;}
+function match(list,cs){cs=cs.filter(ready);return cs.length?list.filter(function(t){var f=function(c){return hit(t,c);};return cs.every(f);}):list;}
+function stats(a){var w=0,k=0,pl=0,gp=0,gl=0,r=0,rn=0,peak=0,dd=0;
+  a.forEach(function(t){var p=+t.plDollar||0,x=parseFloat(t.actualRR);pl+=p;if(p>0)gp+=p;else gl-=p;if(set(t.winLoss)){k++;if(t.winLoss===1)w++;}
+    if(!isNaN(x)){r+=x;rn++;peak=Math.max(peak,r);dd=Math.max(dd,peak-r);}});
+  return{n:a.length,wr:k?w/k*100:null,pl:a.length?pl:null,r:rn?r:null,er:rn?r/rn:null,pf:gl?gp/gl:null,dd:rn?dd:null};}
+function fmt(v,d,u){if(v==null)return'–';var n=Math.abs(v).toFixed(d),g=v<0?'-':'';return u==='$'?g+_viewSym+n:g+n+u;}
+function text(c){var f=F[c.f];if(!ready(c))return c.f;
+  if(f.num)return c.f+' '+(set(c.min)&&set(c.max)?c.min+' to '+c.max:set(c.min)?'at least '+c.min:'at most '+c.max);
+  return c.f+(c.not?' is not ':': ')+c.v.join(' or ');}
+function b(a,label,on,i,v,cls){return'<button class="sl-b'+(on?' on':'')+(cls?' '+cls:'')+'" data-a="'+a+'" data-i="'+esc(i==null?'':i)+'" data-v="'+esc(v==null?'':v)+'">'+esc(label)+'</button>';}
+function saved(){return SV;}
+async function store(o){SV=o;try{await setSetting('scenario-lab',o);ghAutoSyncConfig();}catch(e){toast('Could not save scenario','err');}}
+async function loadSaved(){
+  var v=await getSetting('scenario-lab',null),local=null;
+  try{local=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  if(local){await store(Object.assign({},local,v||{}));try{localStorage.removeItem(KEY);}catch(e){}}
+  else SV=v||{};
+}
+/* Is a column's average R different from all other trades, or could it be luck? (Welch t-test) */
+function trust(a){
+  var has=new Set(a),x=[],y=[];T.forEach(function(t){var r=parseFloat(t.actualRR);if(!isNaN(r))(has.has(t)?x:y).push(r);});
+  if(x.length<10||y.length<10)return'<span class="sl-m">Too few trades to tell</span>';
+  var m=function(q){return q.reduce(function(p,r){return p+r;},0)/q.length;},va=function(q,u){return q.reduce(function(p,r){return p+(r-u)*(r-u);},0)/(q.length-1);};
+  var mx=m(x),my=m(y),se=Math.sqrt(va(x,mx)/x.length+va(y,my)/y.length),d=se?(mx-my)/se:0;
+  return Math.abs(d)<2?'<span class="sl-m">Could be luck</span>':'<span class="'+(d>0?'sl-up">Likely better':'sl-dn">Likely worse')+'</span>';
+}
+function norm(c){if(c.op){if(F[c.f]&&F[c.f].num)c[c.op==='<='?'max':'min']=c.v;c.not=c.op==='not';delete c.op;}c.v=[].concat(c.v==null||c.v===''?[]:c.v);return c;}
+function pop(){
+  if(S.open==='add')return'<div class="sl-pop sl-menu"><input class="sl-find" placeholder="Search fields" aria-label="Search fields"><div class="sl-cols">'+Object.keys(DEF).map(function(g){var n=Object.keys(F).filter(function(k){return F[k].g===g;});
+    return n.length?'<div'+(g==='Checklist'?' style="column-span:all"':'')+'><span class="sl-m">'+g+'</span>'+n.map(function(k){return'<button class="sl-opt" data-a="field" data-i="'+esc(k)+'">'+esc(k)+'</button>';}).join('')+'</div>':'';}).join('')+'</div></div>';
+  var i=S.open,c=S.c[i];if(!c||!F[c.f])return'';var h='<div class="sl-pop">';
+  if(F[c.f].num)h+=['min','max'].map(function(k){return'<label class="sl-m sl-row" style="padding:4px">'+(k==='min'?'At least':'At most')+' <input type="number" step="any" data-a="'+k+'" data-i="'+i+'" value="'+esc(set(c[k])?c[k]:'')+'"></label>';}).join('');
+  else{var m={};T.forEach(function(t){F[c.f].get(t).forEach(function(v){m[v]=(m[v]||0)+1;});});
+    h+='<button class="sl-opt" data-a="flip" data-i="'+i+'"><i>'+(c.not?'☑':'☐')+'</i><span>Exclude instead (is not)</span></button><div class="sl-m" style="padding:4px 8px 6px">Tick one or more. A trade with any ticked value counts.</div>'+Object.keys(m).sort(function(a,z){return c.f==='Trading session'?(SESSION_ORDER_MAP[a]||0)-(SESSION_ORDER_MAP[z]||0):a.localeCompare(z,undefined,{numeric:true});}).map(function(v){var on=c.v.indexOf(v)>-1;return'<button class="sl-opt" aria-pressed="'+on+'" data-a="val" data-i="'+i+'" data-v="'+esc(v)+'"><i>'+(on?'☑':'☐')+'</i><span>'+esc(v)+'</span><em class="sl-m">'+m[v]+'</em></button>';}).join('');}
+  if(ready(c)&&S.c.filter(ready).length>1){var o=stats(match(T,S.c.filter(function(x){return x!==c;})));h+='<div class="sl-m" style="padding:6px">Without this filter: '+o.n+' trades, '+fmt(o.wr,0,'%')+' win rate, '+fmt(o.er,2,'R')+' average</div>';}
+  return h+'<div class="sl-row" style="justify-content:flex-end">'+b('done','Done',1)+'</div></div>';
+}
+function chip(c,i){var f=F[c.f],val=!ready(c)?'choose':f.num?text(c).slice(c.f.length+1):(c.not?'not ':'')+c.v.slice(0,2).join(' or ')+(c.v.length>2?' +'+(c.v.length-2):'');
+  return'<span class="sl-anchor"><span class="sl-chip"><button data-a="edit" data-i="'+i+'"><span class="k">'+esc(c.f)+'</span> <span class="v">'+esc(val)+'</span></button><button class="x" data-a="del" data-i="'+i+'" aria-label="Remove filter">×</button></span>'+(S.open===i?pop():'')+'</span>';}
+var COL=['var(--accent)','#f5a623','#a78bfa','#2dd4bf','#f472b6','#a3e635'];
+function name(g){return g.filter(ready).map(text).join(' and ');}
+function bar(g){var kc=S.c,ko=S.open,n=0;S.c=S.g[g];if(g!==S.cur)S.open=null;
+  var h=S.c.map(function(c,i){if(!F[c.f])return'';n++;return chip(c,i);}).join('');
+  h+='<span class="sl-anchor">'+b('add',n?'+':'+ Add filter',S.open==='add',null,null,n?'sl-plus':'')+(S.open==='add'?pop():'')+'</span>';
+  S.c=kc;S.open=ko;return h;}
+var METRICS={r:['Total R','R',2],pl:['Net P/L','$',2],dd:['Drawdown','R',2],wr:['Win rate','%',1],er:['Average R','R',2]};
+function chart(sets){S.sets=sets;
+  return'<div class="card"><div class="card-header" style="flex-wrap:wrap;gap:8px"><span class="card-title">'+METRICS[S.m][0]+' over time</span><span class="sl-tabs">'+Object.keys(METRICS).map(function(m){return'<button data-a="metric" data-v="'+m+'" aria-pressed="'+(S.m===m)+'">'+METRICS[m][0]+'</button>';}).join('')+'</span></div><div class="card-body"><div class="chart-wrap" style="height:220px"><canvas id="sl-chart" role="img" aria-label="'+METRICS[S.m][0]+' over time"></canvas></div></div></div>';}
+function colour(c){var m=/var\((--[\w-]+)/.exec(c);return m?getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim()||'#888':c;}
+function paint(){
+  if(S.ch){S.ch.destroy();S.ch=null;}
+  var cv=document.getElementById('sl-chart');if(!cv||!cv.getContext)return;
+  var M=METRICS[S.m],C=chartColors(),time=T.slice().sort(function(m,n){return String(m.entryTime).localeCompare(String(n.entryTime));});
+  var data=S.sets.map(function(q){var has=new Set(q.a),w=0,k=0,r=0,rn=0,pl=0,peak=0,c=colour(q.col),one=S.sets.length===1;
+    var d=time.map(function(t){
+      if(has.has(t)){var x=parseFloat(t.actualRR);pl+=+t.plDollar||0;if(set(t.winLoss)){k++;if(t.winLoss===1)w++;}if(!isNaN(x)){r+=x;rn++;peak=Math.max(peak,r);}}
+      var v={r:r,pl:pl,dd:r-peak,wr:k?w/k*100:null,er:rn?r/rn:null}[S.m];return v==null?null:+v.toFixed(2);});
+    return{label:q.label,data:d,borderColor:c,backgroundColor:one?C.accentBg:'transparent',borderWidth:2,pointRadius:curvePointRadius(d.length),pointHoverRadius:curvePointHoverRadius(d.length),fill:one,tension:0.3,cubicInterpolationMode:'monotone'};});
+  var tick={color:C.tick,font:{size:10}};
+  S.ch=safeChart(cv.getContext('2d'),{type:'line',data:{labels:time.map(function(t){return tradeCloseLabel(t);}),datasets:data},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:data.length>1,labels:{boxWidth:10,font:{size:10},color:C.tick}},tooltip:{callbacks:{label:function(a){return a.dataset.label+': '+fmt(a.parsed.y,M[2],M[1]);}}}},
+    scales:{x:{ticks:Object.assign({maxTicksLimit:10},tick),grid:{color:C.grid}},y:{ticks:Object.assign({callback:function(v){return fmt(v,M[1]==='R'?1:0,M[1]);}},tick),grid:{color:C.grid}}}}});
+  if(typeof charts!=='undefined')charts.slab=S.ch;
+}
+var ROWS=[['Trades','n',0,''],['Win rate','wr',1,'%',1],['Average R','er',2,'R',1],['Total R','r',2,'R'],['Net P/L','pl',2,'$'],['Profit factor','pf',2,'',1],['Max drawdown','dd',2,'R',-1]];
+function draw(){
+  var el=document.getElementById('slab');if(!el)return;
+  if(!S.g.length)S.g=[S.c];S.g[S.cur]=S.c;
+  var sv=saved(),names=Object.keys(sv),multi=S.g.length>1,used=S.g.some(function(g){return g.some(ready);});
+  var old=el.querySelector&&el.querySelector('.sl-pop'),top=old?old.scrollTop:0;
+  var h='<div>';
+  S.g.forEach(function(q,g){h+='<div class="sl-row sl-grp" data-g="'+g+'"><b style="width:16px;color:'+COL[g%COL.length]+'">'+String.fromCharCode(65+g)+'</b>'+bar(g)+(multi?'<button class="sl-del" data-a="gdel" data-i="'+g+'" title="Remove this comparison" aria-label="Remove this comparison">×</button>':'')+'</div>';});
+  h+='<div class="sl-row" style="padding-top:10px">'+b('gadd','+ Compare',0,'','','q')+'<button class="sl-switch" role="switch" aria-checked="'+S.rest+'" data-a="rest"><i></i>Compare with all other trades</button>'+'<span style="flex:1"></span>'+(used?b('save','Save',0,'','','q')+b('clear','Clear',0,'','','q'):'')+'</div>'+(names.length?'<div class="sl-row" style="margin-top:8px"><span class="sl-m">Saved</span>'+names.map(function(n){return b('load',n,0,n)+b('drop','×',0,n,'','q');}).join('')+'</div>':'')+'</div>';
+  var done=function(html){el.innerHTML=html;paint();var p=el.querySelector&&el.querySelector('.sl-pop');if(!p)return;p.scrollTop=top;var r=p.getBoundingClientRect(),over=r.right-window.innerWidth+12;if(over>0)p.style.left=-Math.min(over,r.left-8)+'px';};
+  var G=[],union=new Set();
+  S.g.forEach(function(g,i){if(!g.some(ready))return;var a=match(T,g);a.forEach(function(t){union.add(t);});G.push({label:String.fromCharCode(65+i),col:COL[i%COL.length],a:a,name:name(g)});});
+  if(!G.length)return done(h+'<div class="sl-m">Choose a condition to see how those trades perform against the rest of your '+T.length+' trades.</div>');
+  if(S.rest)G.push({label:'Rest',col:'var(--text3)',a:T.filter(function(t){return!union.has(t);}),name:'Trades in none of the conditions'});
+  var st=G.map(function(q){return stats(q.a);});
+  h+='<div class="sl-box" style="overflow-x:auto"><table><tr><th></th>'+G.map(function(q){return'<th><span style="color:'+q.col+'">'+q.label+'</span><div class="sl-m">'+esc(q.name)+'</div></th>';}).join('')+'</tr>';
+  ROWS.forEach(function(r){var v=st.map(function(x){return x[r[1]];}),ok=v.filter(function(x){return x!=null;}),best=r[4]&&ok.length>1?(r[4]>0?Math.max:Math.min).apply(null,ok):null;
+    h+='<tr><td class="sl-m">'+r[0]+'</td>'+v.map(function(x){return'<td'+(best!==null&&x===best?' class="sl-up"><b>'+fmt(x,r[2],r[3])+'</b>':'>'+fmt(x,r[2],r[3]))+'</td>';}).join('')+'</tr>';});
+  h+='<tr><td class="sl-m">Reliability</td>'+G.map(function(q){return'<td>'+trust(q.a)+'</td>';}).join('')+'</tr></table><div class="sl-m" style="margin-top:8px">'+(ok2(G)?'Green marks the best. ':'')+(multi?'A trade can belong to more than one condition. ':'')+'Reliability compares average R with all other trades and needs at least 10 on each side.'+'</div></div>';
+  h+=chart(G,'Total R over time:');
+  S.tips=[];var g0=S.g[0];
+  if(!multi){var A=G[0].a,x=st[0],have=g0.map(function(c){return c.f;});Object.keys(F).forEach(function(f){if(F[f].num||f==='Result'||have.indexOf(f)>-1)return;var seen=new Set();A.forEach(function(t){F[f].get(t).forEach(function(v){seen.add(v);});});
+      seen.forEach(function(v){var c={f:f,v:[v]},q=stats(A.filter(function(t){return hit(t,c);}));if(q.n>=5&&q.n<x.n&&q.er>x.er)S.tips.push({c:c,s:q});});});
+    S.tips.sort(function(m,n){return n.s.er-m.s.er;});S.tips=S.tips.slice(0,3);}
+  if(S.tips.length)h+='<div class="sl-row"><span class="sl-m">Narrow A to raise average R:</span>'+S.tips.map(function(p,i){return b('tip','+ '+text(p.c)+'  ('+fmt(p.s.er,2,'R')+', '+p.s.n+' trades)',0,i);}).join('')+'</div>';
+  done(h+'<div class="sl-row"><span class="sl-m">View trades</span>'+G.map(function(q,i){return q.a.length?b('view',q.label+' ('+q.a.length+')',0,i):'';}).join('')+'</div>');
+}
+function ok2(G){return G.length>1;}
+function close(){S.open=null;S.c=S.c.filter(ready);}
+function on(e){
+  var x=e.target.closest('#slab [data-a]');
+  if(!x){if(e.type==='click'&&S.open!==null&&!e.target.closest('#slab')){close();draw();}return;}
+  var a=x.dataset.a,i=x.dataset.i,v=x.dataset.v;if((e.type==='click')!==(x.tagName==='BUTTON'))return;
+  var row=x.closest&&x.closest('[data-g]');
+  if(row&&+row.dataset.g!==S.cur){close();S.g[S.cur]=S.c;S.cur=+row.dataset.g;S.c=S.g[S.cur];}
+  var c=S.c[i],sv;
+  if(a==='view'){var set_=S.sets[i],attrs={'data-drill':set_.a.map(function(t){return t.id;}).join(','),'data-label':'Scenario Lab: '+(set_.label==='Rest'?'all other trades':set_.name)};
+    setTimeout(function(){drillOpen({getAttribute:function(n){return attrs[n]||null;},closest:function(q){return document.getElementById('slab').closest(q);}});},0);return;}
+  if(a==='metric'){S.m=v;draw();return;}
+  if(a==='rest'){S.rest=!S.rest;draw();return;}
+  if(a==='gadd'){close();if(!S.c.length){S.open='add';draw();return;}S.g[S.cur]=S.c;S.g.push([]);S.cur=S.g.length-1;S.c=S.g[S.cur];S.open='add';draw();return;}
+  if(a==='gdel'){close();S.g[S.cur]=S.c;S.g.splice(+i,1);S.cur=0;S.c=S.g[0];draw();return;}
+  if(a==='add'){var was=S.open==='add';close();S.open=was?null:'add';}
+  else if(a==='field'){S.c.push({f:i,v:[]});S.open=S.c.length-1;}
+  else if(a==='edit'){var was2=S.open===+i;close();var n=S.c.indexOf(c);S.open=was2||n<0?null:n;}
+  else if(a==='flip')c.not=!c.not;
+  else if(a==='val'){var p=c.v.indexOf(v);if(p<0)c.v.push(v);else c.v.splice(p,1);}
+  else if(a==='is'||a==='not')c.not=a==='not';
+  else if(a==='min'||a==='max')c[a]=x.value;
+  else if(a==='done')close();
+  else if(a==='del'){S.c.splice(i,1);close();if(!S.c.length&&S.g.length>1){S.g.splice(S.cur,1);S.cur=0;S.c=S.g[0];}}
+  else if(a==='clear'){S.c=[];S.open=null;S.cur=0;S.g=[S.c];}
+  else if(a==='tip'){close();S.c.push(JSON.parse(JSON.stringify(S.tips[i].c)));}
+  else{sv=saved();
+    if(a==='load'&&sv[i]){var q=sv[i];S.open=null;S.cur=0;S.g=(q.g||[q.c]).map(function(z){return z.map(function(w){return norm(w);});});S.c=S.g[0];}
+    else if(a==='save'){close();S.g[S.cur]=S.c;var key=S.g.map(name).filter(Boolean).join(' vs ');if(key){sv[key]={g:S.g};store(sv);}}
+    else if(a==='drop'){delete sv[i];store(sv);}}
+  draw();
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.open!==null){close();draw();}});
+document.addEventListener('input',function(e){if(!e.target.classList||!e.target.classList.contains('sl-find'))return;var q=e.target.value.toLowerCase();e.target.parentNode.querySelectorAll('.sl-cols>div').forEach(function(g){var any=false;g.querySelectorAll('.sl-opt').forEach(function(o){var ok=o.textContent.toLowerCase().indexOf(q)>-1;o.style.display=ok?'':'none';any=any||ok;});g.style.display=any?'':'none';});});
+document.addEventListener('click',on);document.addEventListener('change',on);
+window.slabFeed=async function(trades,sessions){try{await loadSaved();CL=await loadClAllItemsCache();}catch(e){console.warn('Scenario Lab settings',e);}T=trades;sess={};sessions.forEach(function(s){sess[s.id]=s.name;});build();draw();};
 })();
 </script>
 </body>
