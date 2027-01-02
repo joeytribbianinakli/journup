@@ -23369,43 +23369,7 @@ if(!window._tjKeydownListenerRegistered){
   if(aix&&aix.classList.contains('open')){if(_aix.done)aixMin();else aixDismiss();} // Esc keeps a finished report minimized
   });
 } // end _tjKeydownListenerRegistered guard
-// ══ Auto-numbered list textareas ══════════════════
-// The analysis/reflection textareas (setup notes, led-to-trade, mistakes, lessons, etc.)
-// are pre-filled with a "1. " starting point. This makes Enter continue the numbering
-// (2., 3., ...) like a normal numbered list, and pressing Enter again on an empty
-// numbered line (e.g. after "3. " with nothing typed) drops the numbering instead of
-// piling up empty items — mirrors the list behavior in Word/Google Docs/Notion.
-var AUTO_NUMBER_TEXTAREA_IDS=['setup-notes','led-to-trade','why-skipped-notes','issues-notes',
-  'post-analysis','f-news','l-mistakes','l-lessons','l-good'];
-if(!window._tjAutoNumberListenerRegistered){
-  window._tjAutoNumberListenerRegistered=true;
-  document.addEventListener('keydown',function(e){
-    if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
-    var el=e.target;
-    if(!el||el.tagName!=='TEXTAREA'||AUTO_NUMBER_TEXTAREA_IDS.indexOf(el.id)===-1)return;
-    var val=el.value,pos=el.selectionStart;
-    if(pos!==el.selectionEnd)return; // leave text-replacement selections to default behavior
-    var lineStart=val.lastIndexOf('\n',pos-1)+1;
-    var currentLine=val.slice(lineStart,pos);
-    var m=currentLine.match(/^(\d+)\.\s(.*)$/);
-    if(!m)return; // not sitting on a numbered line — normal newline
-    e.preventDefault();
-    var num=parseInt(m[1],10),content=m[2];
-    var newVal,newPos;
-    if(content.trim()===''){
-      // Empty numbered item — pressing Enter again exits the list instead of adding "n+1. "
-      newVal=val.slice(0,lineStart)+val.slice(pos);
-      newPos=lineStart;
-    }else{
-      var insert='\n'+(num+1)+'. ';
-      newVal=val.slice(0,pos)+insert+val.slice(pos);
-      newPos=pos+insert.length;
-    }
-    el.value=newVal;
-    el.selectionStart=el.selectionEnd=newPos;
-    el.dispatchEvent(new Event('input',{bubbles:true}));
-  });
-}
+// Enter-to-continue lists for all textareas is handled by the "Auto lists" script at the end of the file.
 // ══ Post-trade break prompt ══════════════════════════
 // See saveTrade()'s call to offerBreak() for exactly when this fires (new + completed
 // trades only). Three views inside one modal, swapped via display:none/block. Duration and
@@ -40454,22 +40418,24 @@ window.slabFeed=async function(trades,sessions){try{await loadSaved();CL=await l
     try{ok=document.execCommand(text?'insertText':'delete',false,text||null);}catch(e){}
     if(!ok){el.setRangeText(text,from,to,'end');el.dispatchEvent(new Event('input',{bubbles:true}));}
   }
-  // Textareas: Enter continues a list; Enter on an empty item ends it
+  // Textareas: Enter continues a list; Enter on an empty item ends it; Shift+Enter is a plain newline
+  var shift=false;
+  document.addEventListener('keydown',function(e){shift=e.shiftKey;},true);
   document.addEventListener('beforeinput',function(e){
     var el=e.target;
-    if(e.defaultPrevented||!isArea(el)||(e.inputType!=='insertLineBreak'&&e.inputType!=='insertParagraph'))return;
+    if(shift||e.defaultPrevented||!isArea(el)||(e.inputType!=='insertLineBreak'&&e.inputType!=='insertParagraph'))return;
     var v=el.value,from=el.selectionStart,to=el.selectionEnd,start=v.lastIndexOf('\n',from-1)+1;
-    var m=v.slice(start,from).match(/^([ \t]*)(?:(\d{1,3})([.)])|([•\-*])) /);
+    var m=v.slice(start,from).match(/^([ \t]*)(?:(\d+)([.)])|([•\-*]))[ \t\u00a0]/);
     if(!m)return;
     e.preventDefault();
     var lines=v.slice(to).split('\n');
-    if(from-start===m[0].length&&from===to&&!lines[0].trim()){put(el,start,from+lines[0].length,'');return;}
+    if(!v.slice(start+m[0].length,from).trim()&&from===to&&!lines[0].trim()){put(el,start,from+lines[0].length,'');return;}
     var n=+m[2],mark=m[1]+(m[2]?(n+1)+m[3]:m[4])+' ';
     // Renumber the items that follow so there are no duplicates
     var last=0,next=n+1,out=lines.slice();
     for(var i=1;m[2]&&i<lines.length;i++){
       if(!lines[i].trim())continue;
-      var x=lines[i].match(/^([ \t]*)(\d{1,3})([.)])(?=\s)/);
+      var x=lines[i].match(/^([ \t]*)(\d+)([.)])(?=\s)/);
       if(x&&x[1]===m[1]&&+x[2]===next&&x[3]===m[3]){out[i]=m[1]+(++next)+m[3]+lines[i].slice(x[0].length);last=i;}
       else if(lines[i].match(/^[ \t]*/)[0].length<=m[1].length)break;
     }
@@ -40562,6 +40528,41 @@ window.slabFeed=async function(trades,sessions){try{await loadSaved();CL=await l
   }
   ed.addEventListener('click',open);
   ed.addEventListener('auxclick',function(ev){if(ev.button===1)open(ev);});
+})();
+</script>
+<style>
+.day-tag{position:absolute;pointer-events:none;font-size:10px;font-weight:700;line-height:16px;padding:0 5px;border-radius:4px;background:var(--bg4);color:var(--text2);white-space:nowrap}
+.day-tag.weekend{background:var(--red);color:#fff}
+</style>
+<script>
+// ══ Weekday tag inside the Entry / Exit date boxes (red on Sat/Sun). Out of the layout flow, so nothing moves ══
+(function(){
+  var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var items=['f-etime-date','f-xtime-date'].map(function(id){
+    var inp=document.getElementById(id);
+    if(!inp)return null;
+    var tag=document.createElement('span');
+    tag.className='day-tag';tag.hidden=true;
+    inp.parentNode.style.position='relative';
+    inp.parentNode.appendChild(tag);
+    return{inp:inp,tag:tag,last:''};
+  }).filter(Boolean);
+  // Polling also catches dates set by code (editing a trade, clearing the form) and resizes
+  setInterval(function(){
+    items.forEach(function(it){
+      var i=it.inp,key=[i.value,i.offsetLeft,i.offsetTop,i.offsetWidth].join();
+      if(key===it.last)return;
+      it.last=key;
+      var p=i.value.split('-'),ok=p.length===3&&+p[0]>=1900&&i.offsetWidth>0;
+      it.tag.hidden=!ok;
+      if(!ok)return;
+      var d=new Date(+p[0],p[1]-1,+p[2]).getDay();
+      it.tag.textContent=DAYS[d];
+      it.tag.classList.toggle('weekend',d===0||d===6);
+      it.tag.style.left=(i.offsetLeft+i.offsetWidth-it.tag.offsetWidth-34)+'px';
+      it.tag.style.top=(i.offsetTop+(i.offsetHeight-it.tag.offsetHeight)/2)+'px';
+    });
+  },250);
 })();
 </script>
 </body>
