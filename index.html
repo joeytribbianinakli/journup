@@ -40439,5 +40439,130 @@ document.addEventListener('click',on);document.addEventListener('change',on);
 window.slabFeed=async function(trades,sessions){try{await loadSaved();CL=await loadClAllItemsCache();}catch(e){console.warn('Scenario Lab settings',e);}T=trades;sess={};sessions.forEach(function(s){sess[s.id]=s.name;});build();draw();};
 })();
 </script>
+<style>
+::highlight(retro-trade-ref){color:var(--accent);text-decoration:underline}
+.retro-editor a{color:var(--accent);cursor:pointer}
+</style>
+<script>
+// ══ Auto lists (all textareas + retro editor) and clickable trade refs in the retro editor ══
+(function(){
+  var SKIP={'sc-json-editor':1,'pa-tpl-input':1}; // code / message-template fields
+  function isArea(el){return el&&el.tagName==='TEXTAREA'&&!el.readOnly&&!el.disabled&&!SKIP[el.id];}
+  function put(el,from,to,text){
+    el.setSelectionRange(from,to);
+    var ok=false;
+    try{ok=document.execCommand(text?'insertText':'delete',false,text||null);}catch(e){}
+    if(!ok){el.setRangeText(text,from,to,'end');el.dispatchEvent(new Event('input',{bubbles:true}));}
+  }
+  // Textareas: Enter continues a list; Enter on an empty item ends it
+  document.addEventListener('beforeinput',function(e){
+    var el=e.target;
+    if(e.defaultPrevented||!isArea(el)||(e.inputType!=='insertLineBreak'&&e.inputType!=='insertParagraph'))return;
+    var v=el.value,from=el.selectionStart,to=el.selectionEnd,start=v.lastIndexOf('\n',from-1)+1;
+    var m=v.slice(start,from).match(/^([ \t]*)(?:(\d{1,3})([.)])|([•\-*])) /);
+    if(!m)return;
+    e.preventDefault();
+    var lines=v.slice(to).split('\n');
+    if(from-start===m[0].length&&from===to&&!lines[0].trim()){put(el,start,from+lines[0].length,'');return;}
+    var n=+m[2],mark=m[1]+(m[2]?(n+1)+m[3]:m[4])+' ';
+    // Renumber the items that follow so there are no duplicates
+    var last=0,next=n+1,out=lines.slice();
+    for(var i=1;m[2]&&i<lines.length;i++){
+      if(!lines[i].trim())continue;
+      var x=lines[i].match(/^([ \t]*)(\d{1,3})([.)])(?=\s)/);
+      if(x&&x[1]===m[1]&&+x[2]===next&&x[3]===m[3]){out[i]=m[1]+(++next)+m[3]+lines[i].slice(x[0].length);last=i;}
+      else if(lines[i].match(/^[ \t]*/)[0].length<=m[1].length)break;
+    }
+    var tail=last?out.slice(0,last+1).join('\n'):'';
+    put(el,from,last?to+lines.slice(0,last+1).join('\n').length:to,'\n'+mark+tail);
+    el.setSelectionRange(from+1+mark.length,from+1+mark.length);
+  });
+
+  var ed=document.getElementById('retro-editor');
+  if(!ed)return;
+
+  // Retro editor: "1. " starts a numbered list, "- " or "* " a bullet list
+  ed.addEventListener('input',function(e){
+    if(e.inputType!=='insertText'||(e.data!==' '&&e.data!=='\u00a0'))return;
+    var sel=window.getSelection();
+    if(!sel.rangeCount||!sel.isCollapsed)return;
+    var node=sel.anchorNode,off=sel.anchorOffset;
+    if(node.nodeType!==3||node.parentNode.closest('li,h1,h2,h3,a'))return;
+    var m=node.nodeValue.slice(0,off).match(/^(?:(\d{1,3})[.)]|[-*•])[ \u00a0]$/);
+    if(!m)return;
+    // The marker must be at the start of a line
+    for(var n=node;n!==ed;n=n.parentNode){
+      var p=n.previousSibling;
+      while(p&&p.nodeType===3&&!p.nodeValue)p=p.previousSibling;
+      if(p){if(!/^(BR|HR|UL|OL|DIV|P|H[1-6]|BLOCKQUOTE)$/.test(p.nodeName))return;break;}
+      if(/^(DIV|P|BLOCKQUOTE)$/.test(n.parentNode.nodeName))break;
+    }
+    var r=document.createRange();
+    r.setStart(node,0);r.setEnd(node,off);
+    sel.removeAllRanges();sel.addRange(r);
+    document.execCommand('delete');
+    document.execCommand(m[1]?'insertOrderedList':'insertUnorderedList');
+    if(m[1]&&+m[1]!==1&&sel.anchorNode){
+      var a=sel.anchorNode,li=(a.nodeType===1?a:a.parentNode).closest('li');
+      if(li&&!li.previousElementSibling&&ed.contains(li)){li.parentNode.setAttribute('start',m[1]);retroOnInput();}
+    }
+  });
+
+  // Retro editor: make "#<num>" clickable without changing the saved HTML
+  var refs=[],timer;
+  async function scan(){
+    var ids={},found=[];
+    (await dbGetAll('trades')).forEach(function(t){if(t.num)ids[t.num]=t.id;});
+    var w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),node,m;
+    while((node=w.nextNode())){
+      if(node.parentNode.closest('a'))continue;
+      var re=/#(\d+)\b/g;
+      while((m=re.exec(node.nodeValue))){
+        if(!ids[m[1]])continue;
+        var r=document.createRange();
+        r.setStart(node,m.index);r.setEnd(node,m.index+m[0].length);
+        found.push({range:r,id:ids[m[1]],text:m[0]});
+      }
+    }
+    refs=found;
+    if(window.CSS&&CSS.highlights&&window.Highlight){
+      var h=new Highlight();
+      found.forEach(function(f){h.add(f.range);});
+      CSS.highlights.set('retro-trade-ref',h);
+    }
+  }
+  function later(){clearTimeout(timer);timer=setTimeout(function(){scan().catch(function(){});},150);}
+  new MutationObserver(later).observe(ed,{childList:true,subtree:true,characterData:true});
+
+  function hit(ev){
+    var a=ev.target.closest&&ev.target.closest('a[href*="#trade="]');
+    if(a&&ed.contains(a)){try{return decodeURIComponent(a.getAttribute('href').split('#trade=')[1]);}catch(e){return null;}}
+    var f=refs.find(function(f){
+      return f.range.toString()===f.text&&Array.from(f.range.getClientRects()).some(function(b){
+        return ev.clientX>=b.left&&ev.clientX<=b.right&&ev.clientY>=b.top&&ev.clientY<=b.bottom;});
+    });
+    return f?f.id:null;
+  }
+  ed.addEventListener('mousemove',function(ev){ed.style.cursor=hit(ev)?'pointer':'';});
+
+  // The trade popup sits below the session popup, so lower the session popup while it is open.
+  // The session popup stays open, so unsaved edits are kept.
+  var modal=document.getElementById('session-modal'),detail=document.getElementById('detail-overlay');
+  new MutationObserver(function(){if(!detail.classList.contains('open'))modal.style.zIndex='';})
+    .observe(detail,{attributes:true,attributeFilter:['class']});
+  async function open(ev){
+    var id=hit(ev);
+    if(!id||!window.getSelection().isCollapsed)return;
+    ev.preventDefault();ev.stopPropagation();
+    if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.button===1){window.open(tradeRefUrl(id),'_blank');return;}
+    if(!(await dbGet('trades',id)))return;
+    ed.blur();
+    modal.style.zIndex='199';
+    openDetail(id).catch(function(err){modal.style.zIndex='';console.error(err);});
+  }
+  ed.addEventListener('click',open);
+  ed.addEventListener('auxclick',function(ev){if(ev.button===1)open(ev);});
+})();
+</script>
 </body>
 </html>
