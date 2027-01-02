@@ -29724,7 +29724,8 @@ function calRenderStreakBar(trades){
         (byDay[k]||[]).forEach(function(t){
           if(!t.exitPrice)tPending++;
           else if(t.winLoss===1)tWon++;
-          else tLost++;
+          else if(t.winLoss===0)tLost++;
+          else tPending++;
         });
       });
       summaryEl.style.display='flex';
@@ -39029,7 +39030,7 @@ function rvStatsHtml(trades,fees,sessMap){
      +assetTile('Worst traded asset',worstA,'rv-neg'))+'</div>';
   function grp(title,keyFn,nameFn,editable){
     var m={};trades.forEach(function(t){var k=keyFn(t)||'—';(m[k]=m[k]||[]).push(t);});
-    var rows=Object.keys(m).map(function(k){var a=m[k],c=a.filter(function(t){return t.winLoss===1||t.winLoss===0;}),w=a.filter(function(t){return t.winLoss===1;}).length,rr=a.filter(function(t){return t.actualRR!=null;});
+    var rows=Object.keys(m).map(function(k){var a=m[k],c=a.filter(function(t){return t.winLoss!=null;}),w=a.filter(function(t){return t.winLoss===1;}).length,rr=a.filter(function(t){return t.actualRR!=null;});
       return{id:editable&&sessMap[k]?k:'',arr:editable?null:a,name:nameFn?nameFn(k):k,n:a.length,wr:c.length?w/c.length*100:null,avg:rr.length?rvSum(rr,function(t){return t.actualRR;})/rr.length:null,tot:rvSum(a,function(t){return t.actualRR;})};}).sort(function(a,b){return b.n-a.n;});
     var more=rows.length>8?'<tr><td colspan="5" style="text-align:left;color:var(--text3)">+ '+(rows.length-8)+' more</td></tr>':'';
     return'<div><div class="rv-h">'+title+'</div><table class="rv-t"><thead><tr><th>&nbsp;</th><th>#</th><th>Win%</th><th>Avg R</th><th>Σ R</th></tr></thead><tbody>'
